@@ -9,12 +9,12 @@ const base = { stance: "zerk", targets: 1, targetPct: 100, rage: 30, ready: {}, 
 
 test("press: 85 rage with everything ready spends in Berserker first, it does not swap and burn 60 rage", () => {
   const r = ask({ rage: 85, ready: { bloodthirst: true, whirlwind: true, spearing: true } });
-  assert.equal(r.ability, "whirlwind"); assert.equal(r.stance, null); assert.match(r.why, /spend first/);
+  assert.equal(r.ability, "whirlwind"); assert.equal(r.stance, null); assert.match(r.why, /spend first/i);
   assert.equal(ask({ rage: 60, ready: { bloodthirst: true, spearing: true } }).ability, "bloodthirst");
 });
 test("press: Spearing Strike from Berserker names the stance and the rage it costs, once both strikes are on cooldown", () => {
   const r = ask({ rage: 40, ready: { spearing: true } });
-  assert.deepEqual([r.ability, r.stance], ["spearing", "battle"]); assert.match(r.why, /costs 15 rage, you keep 25/);
+  assert.deepEqual([r.ability, r.stance], ["spearing", "battle"]); assert.match(r.why, /costs 15 rage, you keep 25/); assert.match(r.why, /Free, and gives 15 rage/);
   assert.match(ask({ rage: 20, ready: { spearing: true } }).why, /No rage lost/);
 });
 test("press: in Battle Stance it never tells you to swap to Battle Stance, and gets you out when nothing is left", () => {
@@ -25,7 +25,7 @@ test("press: in Battle Stance it never tells you to swap to Battle Stance, and g
 });
 test("press: the 40 rage rule works both ways: above it, burn rage in the stance you are in", () => {
   const z = ask({ rage: 60, ready: { spearing: true } }), b = ask({ stance: "battle", rage: 60 });
-  for (const r of [z, b]) { assert.equal(r.ability, "wait"); assert.equal(r.stance, null); assert.match(r.why, /Over 40 rage/); }
+  for (const r of [z, b]) { assert.equal(r.ability, "hamstring"); assert.equal(r.stance, null); assert.match(r.why, /Over 40 rage/); }
   for (const s of ["zerk", "battle"]) assert.equal(P.nextQueue({ ...base, stance: s, rage: 60 }).ability, "heroic_strike");
 });
 test("press: Overpower waits above 40 rage in Berserker, but is free in Battle Stance", () => {
@@ -33,6 +33,14 @@ test("press: Overpower waits above 40 rage in Berserker, but is free in Battle S
   assert.equal(ask({ rage: 40, proc: { overpower: true } }).stance, "battle");
   assert.equal(ask({ rage: 90, stance: "battle", proc: { overpower: true } }).ability, "overpower");
 });
+test("press: with 100 rage and nothing ready it spends, it never says wait or build rage", () => {
+  for (const stance of ["zerk", "battle"]) for (const targets of [1, 3]) { const r = ask({ stance, targets, rage: 100 }); assert.notEqual(r.ability, "wait", stance + targets); assert.doesNotMatch(r.why, /build rage|save rage/i); }
+});
+test("press: Rend is offered on packs, with the life it needs", () => {
+  const r = ask({ stance: "battle", targets: 3, rend: false }); assert.equal(r.ability, "rend"); assert.match(r.why, /25 s/);
+  assert.equal(ask({ stance: "battle", targets: 3, rend: false, targetPct: 10 }).ability, "execute");
+});
+test("press: Spearing Strike is offered at 0 rage, because it is free", () => { assert.equal(ask({ stance: "battle", rage: 0, ready: { spearing: true } }).ability, "spearing"); });
 test("press: Whirlwind is never offered as a Battle Stance button", () => {
   for (const targets of [1, 4]) for (let rage = 0; rage <= 100; rage += 5) { const r = ask({ stance: "battle", targets, rage, ready: { whirlwind: true } }); if (r.ability === "whirlwind") assert.equal(r.stance, "zerk"); }
 });

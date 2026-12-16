@@ -35,12 +35,22 @@
     for (const pool of Object.values(g.ladder)) for (const r of pool[scen] || []) if (key(r.kit) === want) return r.dps;
     return null;
   }
-  function estimate(g, p, scen, kit) {
+  // DPS of one enchant over another on the same slot type; an empty slot counts as the weakest one simmed
+  function enchDelta(g, scen, type, from, to) {
+    if (from === to) return 0;
+    const f = scen === "mt" ? "gain_mt" : "gain", es = U.own(g.enchants, String(type)) || [], low = Math.min(0, ...es.map(e => e[f] == null ? 0 : e[f]));
+    const v = i => { if (!i) return low; const e = es.find(x => x.id === i); return !e || e[f] == null ? null : e[f]; }, a = v(from), b = v(to);
+    return a === null || b === null ? null : Math.round((b - a) * 10) / 10;
+  }
+  function estimate(g, p, scen, kit, items) {
     const exact = simmed(g, scen, kit); if (exact !== null && p.group !== "Tank") return { dps: exact, changed: 0, unknown: 0 };
     const base = kitOf(p, scen); let dps = base.dps, changed = 0, unknown = 0;
     if (p.group === "Tank") { for (const s of SLOTS) if (id(base.kit, s) !== id(kit, s)) changed++; return { dps: base.dps, changed, unknown: changed }; }
     for (const s of SLOTS) {
-      if (id(base.kit, s) === id(kit, s)) continue;
+      if (id(base.kit, s) === id(kit, s)) {
+        const a = (base.kit[s] || [0, 0])[1], b = (kit[s] || [0, 0])[1], it = items && items[String(id(kit, s))]; if (a === b || !it) continue;
+        changed++; const x = enchDelta(g, scen, it.t, a, b); if (x === null) unknown++; else dps += x; continue;
+      }
       changed++; const d = delta(g, scen, s, id(base.kit, s), id(kit, s), p.key); if (d === null) unknown++; else dps += d;
     }
     return { dps: Math.round(dps * 10) / 10, changed, unknown };
@@ -75,8 +85,8 @@
       gold += a.ask || a.mats || 0; if (!a.seen) unseen.push(id(kit, s)); }
     return { gold, unseen };
   }
-  const KIND = [["raid", "Raid"], ["pvp", "PvP rank"], ["exalted", "Exalted"], ["unseen", "Never on AH"]];
-  const flags = it => ({ raid: it.k === "raid" || it.k === "token", pvp: it.k === "pvp", honor: it.k === "honor", exalted: it.rep === "Exalted", unseen: !!(it.ah && !it.ah.seen) });
+  const KIND = [["raid", "Raid"], ["pvp", "PvP rank"], ["exalted", "Exalted"], ["unseen", "Not on AH yet"]];
+  const flags = it => ({ raid: it.k === "raid" || it.k === "token" || /rep: The Watchers/.test(it.src || ""), pvp: it.k === "pvp", honor: it.k === "honor", exalted: it.rep === "Exalted", unseen: !!(it.ah && !it.ah.seen) });
   function options(g, items, scen, slot, kit, hide, query, key) {
     const t = table(g, scen, key), from = id(kit, slot), other = TWIN[slot] ? id(kit, TWIN[slot]) : 0, seen = new Set(), out = [];
     for (const k of Object.keys(t)) {
@@ -95,6 +105,6 @@
     const k = {}; p.forEach((x, i) => { const [a, b] = x.split("."); k[SLOTS[i]] = [parseInt(a, 36), b ? parseInt(b, 36) : 0]; }); return k;
   }
   const same = (a, b) => SLOTS.every(s => id(a, s) === id(b, s));
-  const api = { SLOTS, LABEL, TWIN, SCENS, KIND, id, copy, preset, kitOf, gain, delta, simmed, estimate, tankKey, table, gearStats, sheet, cost, flags, options, pack, unpack, same };
+  const api = { SLOTS, LABEL, TWIN, SCENS, KIND, id, copy, preset, kitOf, gain, delta, simmed, enchDelta, estimate, tankKey, table, gearStats, sheet, cost, flags, options, pack, unpack, same };
   if (node) module.exports = api; else root.GuideModel = api;
 })(typeof window !== "undefined" ? window : globalThis);

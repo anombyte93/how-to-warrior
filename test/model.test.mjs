@@ -51,7 +51,7 @@ test("gear: 17 slots in two columns, named; a swapped slot is marked", () => {
   assert.doesNotMatch(G.columns(g, items, k, b), /slot changed/); k.head = [226860, 0]; assert.equal((G.columns(g, items, k, b).match(/slot changed/g) || []).length, 1);
 });
 test("chips: never-listed crafts say so with the material cost; listed ones show a price", () => {
-  assert.match(G.chips(items["273946"]), /never on AH · mats \d+g/); assert.match(G.chips(items["279259"]), /class='tag gold'>\d+g/);
+  assert.match(G.chips(items["273946"]), /not on AH yet · mats \d+g/); assert.match(G.chips(items["279259"]), /class='tag gold'>\d+g/);
 });
 test("cost: adds prices and counts the never-listed pieces", () => {
   const c = M.cost({ head: [12640, 0], legs: [22385, 0] }, items); assert.deepEqual(c.unseen, [22385]); assert.equal(c.gold, items["12640"].ah.ask + items["22385"].ah.mats);
@@ -81,11 +81,27 @@ test("item lists: measured on the kit they are shown for, so nothing beats a bes
   for (const p of g.presets) for (const s of Object.keys(p.kits)) {
     const t = ((g.gear.swaps || {})[p.key] || {})[s]; if (p.group === "Tank") { assert.ok(!t || Object.values(t).every(Array.isArray), "a tank list holds threat and effective health, never Fury DPS"); if (!t) assert.equal(M.options(g, items, s, "hands", p.kits[s].kit, NO, "", p.key).length, 0); continue; }
     assert.ok(t, "no swap run for " + p.key + " " + s);
-    const hide = p.group === "Pre-raid" ? { raid: true, pvp: true, exalted: true, unseen: p.key !== "pre_unseen" } : { pvp: true, exalted: true };
+    const hide = p.group === "Pre-raid" ? { raid: true, pvp: true, exalted: true, unseen: true } : { pvp: true, exalted: true, raid: p.key === "pre_unseen" };
     for (const sl of M.SLOTS) for (const o of M.options(g, items, s, sl, p.kits[s].kit, hide, "", p.key)) assert.ok(o.d === null || o.d < 5, p.key + " " + s + " " + sl + " " + items[String(o.id)].n + " +" + o.d);
   }
 });
 test("tank item lists: raid pieces are in them, not only old low-level items", () => {
   for (const p of g.presets.filter(x => x.group === "Tank")) { const t = ((g.gear.swaps || {})[p.key] || {}).st; if (!t) continue;
     for (const sl of ["hands", "chest", "legs", "head", "finger1"]) { const o = M.options(g, items, "st", sl, p.kits.st.kit, NO, "", p.key).filter(x => x.id !== M.id(p.kits.st.kit, sl)); assert.ok(o.some(x => items[String(x.id)].k === "raid" || items[String(x.id)].k === "token"), p.key + " " + sl); } }
+});
+test("pre-raid: nothing from a raid faction, and crafts nobody has listed sit in their own group and ranking", () => {
+  const unseen = k => M.SLOTS.filter(s => { const a = items[String(M.id(k, s))].ah; return a && !a.seen; }), W = k => M.SLOTS.filter(s => /The Watchers/.test(items[String(M.id(k, s))].src));
+  assert.deepEqual(g.presets.filter(p => p.group === "Pre-raid").map(p => p.key), ["pre_now", "pre_crafted"]); assert.equal(pre("pre_unseen").group, "Not on AH yet");
+  for (const s of ["st", "mt"]) {
+    for (const r of g.ladder.pre[s]) { assert.deepEqual(unseen(r.kit), []); assert.deepEqual(W(r.kit), []); }
+    for (const r of g.ladder.soon[s]) { assert.ok(unseen(r.kit).length > 0); assert.deepEqual(W(r.kit), []); }
+  }
+  assert.equal(M.flags(items["275976"]).raid, true);
+});
+test("every Fury preset wears the best glove enchant", () => {
+  const best = g.enchants["7"].slice().sort((a, b) => b.gain - a.gain)[0].id; for (const p of g.presets.filter(x => x.group !== "Tank")) for (const s of ["st", "mt"]) assert.equal(p.kits[s].kit.hands[1], best, p.key + " " + s);
+});
+test("estimate: changing an enchant moves the number", () => {
+  const p = g.presets.find(x => x.key === "phase1"), k = M.copy(p.kits.st.kit); k.hands = [k.hands[0], 927]; const e = M.estimate(g, p, "st", k, items);
+  assert.ok(e.dps < p.kits.st.dps - 2, String(e.dps)); assert.equal(e.changed, 1);
 });

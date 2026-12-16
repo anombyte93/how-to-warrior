@@ -17,8 +17,11 @@
   }
   const q = v => CSS.escape(String(v)), refocus = s => { const el = $(s); if (el) el.focus({ preventScroll: true }); };
 
+  // a pre-raid list opens without raid pieces, and without crafts nobody has listed
+  const hideFor = gr => { ui.hide.raid = !!POOL[gr]; ui.hide.unseen = gr === "Pre-raid"; };
+  const POOL = { "Pre-raid": "pre", "Not on AH yet": "soon" };
   const preset = () => opt.p === "mine" && imp ? { key: "mine", group: "Yours", label: "My gear", kits: { st: mineKit("st"), mt: mineKit("mt") } } : M.preset(g, opt.p);
-  function mineKit(sc) { const b = M.preset(g, "phase1"), e = M.estimate(g, b, sc, imp.kit); return { kit: imp.kit, dps: e.dps }; }
+  function mineKit(sc) { const b = M.preset(g, "phase1"), e = M.estimate(g, b, sc, imp.kit, items); return { kit: imp.kit, dps: e.dps }; }
   const base = () => M.kitOf(preset(), opt.scen).kit;
   function save() {
     opt.k = M.same(kit, base()) ? "" : M.pack(kit);
@@ -72,12 +75,12 @@
     if ((b = at("[data-ench]"))) { const s = slot; kit[s] = [M.id(kit, s), Number(b.dataset.ench)]; close(); wear(kit); refocus("[data-slot='" + s + "']"); return; }
     if ((b = at("[data-ptab]"))) { ui.tab = b.dataset.ptab; drawPicker(); refocus("[data-ptab='" + ui.tab + "']"); return; }
     if ((b = at("[data-hide]"))) { const k = b.dataset.hide; ui.hide[k] = !ui.hide[k]; drawPicker(); refocus("[data-hide='" + k + "']"); return; }
-    if ((b = at("[data-preset]"))) { opt.p = b.dataset.preset; const gr = preset().group; if (gr === "Tank") opt.scen = "st"; else opt.pool = gr === "Pre-raid" ? "pre" : "raid"; wear(base()); refocus("[data-preset='" + q(opt.p) + "']"); return; }
+    if ((b = at("[data-preset]"))) { opt.p = b.dataset.preset; const gr = preset().group; if (gr === "Tank") opt.scen = "st"; else { opt.pool = POOL[gr] || "raid"; hideFor(gr); } wear(base()); refocus("[data-preset='" + q(opt.p) + "']"); return; }
     if ((b = at("[data-swap]"))) { const [s, i] = b.dataset.swap.split(":"); kit[s] = [Number(i), (kit[s] || [0, 0])[1]]; wear(kit); return; }
     if (at("[data-reset]")) { wear(base()); return; }
     if (at("[data-sim]")) { simulate(); return; }
     if ((b = at("[data-rank]"))) { const r = K.rows(g, opt.pool, opt.scen)[Number(b.dataset.rank)]; if (!r) return;
-      opt.p = opt.pool === "pre" ? "pre_unseen" : "phase1"; wear(r.kit); refocus("[data-rank='" + q(b.dataset.rank) + "']"); return; }
+      opt.p = { pre: "pre_crafted", soon: "pre_unseen" }[opt.pool] || "phase1"; wear(r.kit); refocus("[data-rank='" + q(b.dataset.rank) + "']"); return; }
     if ((b = at("[data-wear]"))) { const x = F.find(g, b.dataset.wear); if (x) { opt.p = "phase1"; opt.pool = "raid"; wear(x.kit); jump("gear", true); } return; }
     if ((b = at("[data-boss]"))) { const was = b.dataset.boss; opt.boss = opt.boss === was ? "" : was; drawFights(); save(); refocus("[data-boss='" + q(was) + "']");
       if (opt.boss) $("[data-sec='boss']").scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
@@ -118,7 +121,7 @@
     let saved = opt.w ? "https://wowsims.com/forever/warrior/dps/#" + opt.w : null; if (!saved) try { saved = localStorage.getItem(STORE); } catch (_) {}
     if (saved) { $("#paste").value = saved; await readGear(saved, false); }
     if (opt.p === "mine" && !imp || opt.p !== "mine" && !g.presets.some(p => p.key === opt.p)) opt.p = "phase1";
-    kit = M.unpack(opt.k) || M.copy(base()); const first = opt.tab; drawAll(); if (first !== "gear" && PAGES.includes(first)) jump(first);
+    kit = M.unpack(opt.k) || M.copy(base()); const first = opt.tab; hideFor(preset().group); drawAll(); if (first !== "gear" && PAGES.includes(first)) jump(first);
     window.addEventListener("scroll", () => { if (!spy.t) spy.t = setTimeout(() => { spy.t = 0; spy(); }, 120); }, { passive: true });
   }
   init();

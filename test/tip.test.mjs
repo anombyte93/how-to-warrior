@@ -19,3 +19,11 @@ test("tooltips: a worn enchant travels with the item; bad values make no tooltip
   for (const bad of ["", "item:0", "item:1'><script>", "npc:5", null, "item:"]) { assert.equal(T.parse(bad), null); if (bad !== "item:0") assert.equal(U.tip(bad), ""); }
   assert.equal(T.parse("set:261").page, "https://www.wowhead.com/forever/item-set=261");
 });
+test("enchant list: every row shows the worn item with that enchant; gains count from the worn one, signed once", () => {
+  for (const slot of ["hands", "legs", "mh", "feet"]) {
+    const h = G.pickerList(g, items, "st", slot, kit, { tab: "ench", hide: {}, q: "" }, "phase1"), n = (h.match(/data-ench=/g) || []).length;
+    assert.ok(n > 1, slot); assert.equal(tips(h).length, n, slot); assert.ok(!/\+-|\+\u2212/.test(h), slot + " has a double sign");
+    for (const t of tips(h)) { const p = T.parse(t); assert.equal(p.id, M.id(kit, slot)); assert.ok(p.ench > 0); }
+    assert.equal((h.match(/>worn</g) || []).length, 1, slot + " marks the worn enchant");
+  }
+});

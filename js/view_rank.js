@@ -3,7 +3,7 @@
   "use strict";
   const node = typeof module !== "undefined" && module.exports;
   const U = node ? require("./ui.js") : root.GuideUI, M = node ? require("./model.js") : root.GuideModel, G = node ? require("./view_gear.js") : root.ViewGear;
-  const POOLS = [["raid", "Raid"], ["pre", "Pre-raid"]];
+  const POOLS = [["raid", "Raid"], ["pre", "Pre-raid"], ["soon", "Not on AH yet"]];
   const rows = (g, pool, scen) => U.own(U.own(g.ladder, pool), scen) || [];
   function diff(top, kit) {   // slot-blind: the same two rings in the other order are no change
     const have = new Set(M.SLOTS.map(s => M.id(top, s)));

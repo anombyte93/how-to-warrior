@@ -9,7 +9,7 @@
   const gold = n => Math.round(n).toLocaleString("en") + "g";
   function chips(it) {
     const f = M.flags(it), o = [];
-    if (f.unseen) o.push("<span class='tag bad' title='No auction in 6 weeks of scans on one realm'>never on AH" + (it.ah.mats ? " · mats " + gold(it.ah.mats) : "") + "</span>");
+    if (f.unseen) o.push("<span class='tag bad' title='No auction in 6 weeks of scans on one realm'>not on AH yet" + (it.ah.mats ? " · mats " + gold(it.ah.mats) : "") + "</span>");
     else if (it.ah && it.ah.ask) o.push("<span class='tag gold'>" + gold(it.ah.ask) + "</span>");
     if (f.raid) o.push("<span class='tag raid'>raid</span>");
     if (it.rep) o.push("<span class='tag" + (f.exalted ? " bad" : "") + "'>" + U.esc(it.rep) + "</span>");
@@ -46,7 +46,7 @@
   const n0 = v => Math.round(v).toLocaleString("en"), pc = v => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2) + "%";
   // the middle of the gear page, laid out like the wowsims sidebar: Simulate, the run, then Stats in folding groups
   function mid(g, items, p, scen, kit, dirty, shut) {
-    const c = M.cost(kit, items), tank = p.group === "Tank", b = M.kitOf(p, scen), e = M.estimate(g, p, scen, kit), v = M.sheet(g, items, kit), est = tank ? dirty : e.changed > 0, d = e.dps - b.dps;
+    const c = M.cost(kit, items), tank = p.group === "Tank", b = M.kitOf(p, scen), e = M.estimate(g, p, scen, kit, items), v = M.sheet(g, items, kit), est = tank ? dirty : e.changed > 0, d = e.dps - b.dps;
     const run = tank ? "<div class='big'><b>" + n0(b.tps) + "</b><small>TPS</small></div><div class='big two'><b>" + n0(b.ehp) + "</b><small>effective health</small></div>"
       : "<div class='big'><b>" + (est ? "≈" : "") + e.dps.toFixed(1) + "</b><small>DPS</small></div><span class='ref " + (d > 0.05 ? "up" : d < -0.05 ? "down" : "") + "'>" + (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(1) + " (" + (d >= 0 ? "+" : "−") + Math.abs(d / b.dps * 100).toFixed(1) + "%) vs " + U.esc(p.label) + "</span>";
     const stats = tank
@@ -59,15 +59,15 @@
       "<div class='seg' role='group' aria-label='Fight'>" + M.SCENS.map(([k, l]) => "<button type='button' data-opt='scen' data-val='" + k + "' aria-pressed='" + (k === scen) + "'" + (tank && k !== "st" ? " disabled" : "") + ">" + l + "</button>").join("") + "</div>" +
       "<div class='run'><span>" + (est ? "Your swaps" : "Simmed kit") + "</span><span class='" + (est ? "est" : "ok") + "'>" + (est ? (tank ? "Press Simulate" : e.unknown ? "Estimate, " + e.unknown + " unknown" : "Estimate") : (((g.meta.n || {})[scen]) || 20000).toLocaleString("en") + " fights") + "</span></div>" + run +
       (dirty ? "<button type='button' class='ghost' data-reset>Undo my swaps</button>" : "") + "<div class='stats'><h4>Stats</h4>" + stats +
-      (c.gold ? grp("buy", "To buy", stat("Auction + crafts", gold(c.gold), "gold") + (c.unseen.length ? stat("Never on AH", c.unseen.length, "down") : ""), shut) : "") + (v.sets.length ? grp("sets", "Set bonuses", v.sets.map(x => "<div class='set'>" + U.esc(x) + "</div>").join(""), shut) : "") + "</div>";
+      (c.gold ? grp("buy", "To buy", stat("Auction + crafts", gold(c.gold), "gold") + (c.unseen.length ? stat("Not on AH yet", c.unseen.length, "down") : ""), shut) : "") + (v.sets.length ? grp("sets", "Set bonuses", v.sets.map(x => "<div class='set'>" + U.esc(x) + "</div>").join(""), shut) : "") + "</div>";
   }
   function side(g, items, p, scen, kit) {
     return next(g, items, p, scen, kit);
   }
   const sg = (v, unit) => { const r = unit ? Math.round(v) : v; return "<span class='d " + (r > 0 ? "up" : r < 0 ? "down" : "") + "'>" + (r > 0 ? "+" : r < 0 ? "−" : "") + (unit ? n0(Math.abs(r)) + " <small>" + unit + "</small>" : U.fmt(Math.abs(r))) + "</span>"; };
   function row(g, items, o, cur, kind) {
-    if (kind === "ench") return "<li><button type='button' class='opt' data-ench='" + o.id + "' aria-pressed='" + (o.id === cur) + "'>" + U.ic(o.icon, 40, "") + "<span class='tx'><span class='nm q2'>" + U.esc(o.text || o.name) +
-      "</span><span class='src'>" + U.esc([o.text && o.text !== o.name ? o.name : "", o.source || ""].filter(Boolean).join(", ")) + "</span></span><span class='d'>" + (o.gain == null ? "" : "+" + U.fmt(o.gain)) + "</span></button></li>";
+    if (kind === "ench") return "<li><button type='button' class='opt' data-ench='" + o.id + "'" + U.tip(o.on ? "item:" + o.on + ":" + o.id : "") + " aria-pressed='" + (o.id === cur) + "'>" + U.ic(o.icon, 40, "") + "<span class='tx'><span class='nm q2'>" + U.esc(o.text || o.name) +
+      "</span><span class='src'>" + U.esc([o.text && o.text !== o.name ? o.name : "", o.source || ""].filter(Boolean).join(", ")) + "</span></span>" + (o.id === cur ? "<span class='d'>worn</span>" : o.d === null ? "<span class='d'></span>" : sg(o.d)) + "</button></li>";
     const it = items[String(o.id)];
     return "<li><button type='button' class='opt' data-item='" + o.id + "'" + U.tip("item:" + o.id) + " aria-pressed='" + (o.id === cur) + "'><span class='iw q" + (it.q || 0) + "'>" + U.ic(it.i, 40, "") + (it.l ? "<i>" + it.l + "</i>" : "") +
       "</span><span class='tx'><span class='nm q" + (it.q || 0) + "'>" + U.esc(it.n) + "</span><span class='src'>" + U.esc(it.src || "") + "</span><span class='tg'>" + chips(it) + "</span></span>" +
@@ -75,8 +75,10 @@
   }
   function pickerList(g, items, scen, slot, kit, ui, key) {
     if (ui.tab === "ench") {
-      const it = items[String(M.id(kit, slot))] || {}, seen = new Set();
-      const es = (U.own(g.enchants, String(it.t)) || []).filter(e => e.dmg && !seen.has(e.text || e.name) && seen.add(e.text || e.name)).slice(0, 12).map(e => Object.assign({ icon: U.own(g.enchant_icon, it.t + "|" + e.id) }, e));
+      const on = M.id(kit, slot), it = items[String(on)] || {}, cur = (kit[slot] || [0, 0])[1], all = U.own(g.enchants, String(it.t)) || [], me = all.find(e => e.id === cur), tank = M.tankKey(g, key);
+      const seen = new Set(me ? [me.text || me.name] : []), d = e => tank ? null : M.enchDelta(g, scen, it.t, cur, e.id);      // a Fury gain says nothing to a tank
+      const es = (me ? [me] : []).concat(all.filter(e => e.dmg && !seen.has(e.text || e.name) && seen.add(e.text || e.name)).slice(0, 12))
+        .map(e => Object.assign({ icon: U.own(g.enchant_icon, it.t + "|" + e.id), on, d: d(e) }, e)).sort((a, b) => b.d - a.d);
       return es.length ? es.map(e => row(g, items, e, (kit[slot] || [0, 0])[1], "ench")).join("") : "<li class='muted'>No damage enchant for this slot.</li>";
     }
     const os = M.options(g, items, scen, slot, kit, ui.hide, ui.q, key);

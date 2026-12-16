@@ -1,29 +1,36 @@
 // "What do I press?": the sim's rotation (wowsims/forever default Fury list) plus the 40 rage rule both ways, which simmed 7 to 10
 // DPS better on a boss and 6 to 9 with adds (20,000 fights, two kits), as one decision, stance included.
-// state = { stance: "zerk"|"battle", rage, targets, targetPct, ready: {bloodthirst, whirlwind, spearing}, proc: {overpower}, rend: up? }
+// state = { stance: "zerk"|"battle", rage, targets, targetPct, ready: {bloodthirst, whirlwind, spearing, reckless_swings}, proc: {overpower},
+//           rend: up?, soon: Bloodthirst or Whirlwind comes back within one global cooldown }
 (function (root) {
   "use strict";
-  const COST = { bloodthirst: 30, whirlwind: 25, execute: 15, overpower: 5, spearing: 15, rend: 10, heroic_strike: 15, cleave: 20 };
+  const COST = { bloodthirst: 30, whirlwind: 25, execute: 15, overpower: 5, spearing: 0, rend: 10, heroic_strike: 12, cleave: 20, hamstring: 10, reckless_swings: 0 };
+  const GAIN = { spearing: 15 };      // Spearing Strike is free and adds 15 rage, landed or not
   const KEEP = 25;          // rage kept through a stance swap with Improved Tactical Mastery 3/3 (10 + 15)
   const SWAP_MAX = 40;      // swap stance, in or out, only at this much rage or less
+  const HAM_MIN = 10;       // Hamstring fills an empty global cooldown: every hit can set off Windfury
   const left = rage => Math.min(rage, KEEP);
   const ans = (ability, why, stance) => ({ ability, why: why || "", stance: stance || null });
   function nextPress(s) {
     const rage = s.rage || 0, r = s.ready || {}, battle = s.stance === "battle", pack = (s.targets || 1) > 1, exec = (s.targetPct ?? 100) < 20,
-      can = a => rage >= COST[a], op = !!(s.proc || {}).overpower && can("overpower"),
-      wwReady = !!r.whirlwind, btReady = !!r.bloodthirst, quiet = !wwReady && !btReady, loss = rage - left(rage);
-    const to = (a, why) => battle ? ans(a) : ans(a, why || (loss ? "Swapping costs " + loss + " rage, you keep " + KEEP : "No rage lost"), "battle");
-    if (pack && wwReady && can("whirlwind") && (!battle || rage <= SWAP_MAX)) return battle ? ans("whirlwind", "Whirlwind needs Berserker Stance", "zerk") : ans("whirlwind");
-    if (op && (battle || rage <= SWAP_MAX)) return to("overpower");
-    if (r.spearing && can("spearing") && (battle || quiet && !exec && rage <= SWAP_MAX)) return to("spearing");
+      can = a => rage >= COST[a], lit = !!(s.proc || {}).overpower, op = lit && can("overpower"),
+      wwReady = !!r.whirlwind, btReady = !!r.bloodthirst, quiet = !wwReady && !btReady, gap = quiet && !s.soon, loss = rage - left(rage), low = rage <= SWAP_MAX;
+    const to = (a, why) => battle ? ans(a, why) : ans(a, (why ? why + ". " : "") + (loss ? "Swapping costs " + loss + " rage, you keep " + KEEP : "No rage lost"), "battle");
+    if (pack && wwReady && can("whirlwind") && (!battle || low)) return battle ? ans("whirlwind", "Whirlwind needs Berserker Stance", "zerk") : ans("whirlwind");
+    if (op && (battle || low)) return to("overpower");
+    if (r.spearing && (battle ? !(btReady && rage > 100 - GAIN.spearing) : gap && !exec && low)) return to("spearing", "Free, and gives 15 rage");
     if (exec && can("execute")) return ans("execute");
-    if (wwReady && can("whirlwind") && !battle) return ans("whirlwind", r.spearing || op ? "Stay in Berserker: spend first, swap after" : "");
-    if (btReady && can("bloodthirst")) return ans("bloodthirst", battle && wwReady ? "Works in any stance: spend, then swap back" : r.spearing && !battle ? "Stay in Berserker: spend first, swap after" : "");
-    if (!pack && !exec && s.rend === false && can("rend") && (battle || rage <= SWAP_MAX && quiet)) return to("rend");
-    if (battle && rage > SWAP_MAX) return ans("wait", "Over 40 rage: stay in Battle Stance and burn it first");
-    if (battle) return ans("berserker_stance", loss ? "Nothing left for Battle Stance. You keep " + KEEP + " rage" : "Nothing left for Battle Stance. No rage lost");
-    if (quiet && !exec && rage > SWAP_MAX && (r.spearing || (s.proc || {}).overpower)) return ans("wait", "Over 40 rage: burn it first, then swap to Battle Stance");
-    if (wwReady || btReady) return ans("wait", "Save rage for " + (wwReady ? "Whirlwind (25)" : "Bloodthirst (30)"));
+    if (wwReady && can("whirlwind") && !battle) return ans("whirlwind", !low && (r.spearing || lit) ? "Spend first, swap stance after" : "");
+    if (btReady && can("bloodthirst")) return ans("bloodthirst", battle && wwReady ? "Works in any stance: spend, then swap back" : !battle && !low && (r.spearing || lit) ? "Spend first, swap stance after" : "");
+    if (!exec && s.rend === false && can("rend") && (battle || low && gap)) return to("rend", pack ? "Only on a mob that will live 25 s or more" : "");
+    if (battle && low) return ans("berserker_stance", loss ? "Nothing left for Battle Stance. You keep " + KEEP + " rage" : "Nothing left for Battle Stance. No rage lost");
+    const swapFor = !battle && !exec && !low ? (lit ? "Overpower" : r.spearing ? "Spearing Strike" : s.rend === false ? "Rend" : "") : "";
+    const dump = battle ? "Over 40 rage: burn it here, then go back to Berserker" : swapFor ? "Over 40 rage: burn it, then swap for " + swapFor : "";
+    if (!pack && !exec && (battle || gap) && rage >= HAM_MIN) return ans("hamstring", dump || "Fills the gap: every hit can set off Windfury");
+    if (gap && r.reckless_swings) return ans("reckless_swings", "Your next 4 hits give 5 rage each");
+    const q = nextQueue(s); if (q.ability !== "none") return ans(q.ability, dump || "Nothing else is ready: it goes off on your next swing");
+    if (exec) return ans("wait", "Execute needs 15 rage");
+    if (wwReady || btReady) return ans("wait", "Save rage for " + (wwReady && !battle ? "Whirlwind (25)" : "Bloodthirst (30)"));
     return ans("wait");
   }
   // Heroic Strike / Cleave sit on the next swing, so they are a separate answer from the button above
@@ -33,6 +40,15 @@
     if (!exec && rage >= 40 || rage > 60 && !r.whirlwind && !r.bloodthirst) return ans("heroic_strike");
     return ans("none");
   }
-  const api = { nextPress, nextQueue, COST, KEEP, SWAP_MAX };
+  // "What to do when": the same decision asked over and over with everything ready, so the picture can never disagree with the widget
+  function order(stance, rage, targets, targetPct) {
+    const s = { stance, rage, targets: targets || 1, targetPct: targetPct ?? 100, ready: { bloodthirst: true, whirlwind: true, spearing: true, reckless_swings: true }, proc: { overpower: true }, rend: false }, out = [];
+    for (let i = 0; i < 10; i++) {
+      const a = nextPress(s); if (out.some(x => x.ability === a.ability)) break; out.push(a);
+      if (a.ability === "overpower") s.proc.overpower = false; else if (a.ability === "rend") s.rend = true; else if (s.ready[a.ability]) s.ready[a.ability] = false; else break;
+    }
+    const q = nextQueue(s).ability; return { steps: out, queue: q === "none" || out.some(x => x.ability === q) ? null : q };
+  }
+  const api = { nextPress, nextQueue, order, COST, GAIN, KEEP, SWAP_MAX, HAM_MIN };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.GuidePress = api;
 })(typeof window !== "undefined" ? window : globalThis);

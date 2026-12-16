@@ -4,7 +4,7 @@
   "use strict";
   const C = window.GuideCustom, W = window.WowsimsLink, U = window.GuideUI, M = window.GuideModel, G = window.ViewGear, K = window.ViewRank,
     T = window.ViewTalents, V = window.ViewRotation, F = window.ViewFights;
-  const STORE = "htw-import", PAGES = ["gear", "rank", "fights", "rotation", "talents", "settings"];
+  const STORE = "htw-import", PAGES = ["gear", "rotation", "fights", "talents", "settings"];
   let g, items, imp = null, kit = null, slot = null;
   const opt = { tab: "gear", p: "phase1", scen: "st", pool: "raid", talents: "spec", rot: "st", raid: "Hyjal Summit", boss: "", k: "", w: "" };
   const ui = { tab: "item", q: "", shut: window.matchMedia("(max-width: 860px)").matches ? { attr: true, phys: true, def: true, sets: true, buy: true } : {}, hide: { raid: false, pvp: true, exalted: true, unseen: false } };
@@ -13,8 +13,7 @@
   // what a tooltip adds from the kit on screen: the enchant on it, and how much of its set is worn
   function tipInfo(p) {
     const it = p.kind === "item" ? items[String(p.id)] || {} : {}, sid = p.kind === "set" ? p.id : it.set, worn = M.SLOTS.map(s => items[String(M.id(kit, s))]).filter(x => x && sid && String(x.set) === String(sid)).map(x => x.n);
-    const e = p.ench && (U.own(g.enchants, String(it.t)) || []).find(x => x.id === p.ench);
-    return { ench: e ? e.name.replace(/^Enchant [^-]+- /, "") : "", set: sid ? { count: worn.length, worn } : null };
+    return { set: sid ? { count: worn.length, worn } : null };
   }
   const q = v => CSS.escape(String(v)), refocus = s => { const el = $(s); if (el) el.focus({ preventScroll: true }); };
 
@@ -29,13 +28,19 @@
   function drawKit() {
     const p = preset(), dirty = !M.same(kit, base());
     put("side", G.side(g, items, p, opt.scen, kit)); put("cols", G.columns(g, items, kit, base())); put("mid", G.mid(g, items, p, opt.scen, kit, dirty, ui.shut));
-    put("presets", G.presets(g, opt.p, !!imp)); put("rank", K.render(g, items, opt.pool, opt.scen, kit)); save();
+    put("presets", G.presets(g, opt.p, !!imp)); put("rank", K.render(g, items, opt.pool, opt.scen, kit, p)); save();
   }
   function drawFights() { put("fights", F.tiles(g, opt.raid, opt.boss)); put("boss", opt.boss ? F.detail(g, items, opt.boss) : ""); }
   function drawTab() {
     if (!PAGES.includes(opt.tab)) opt.tab = "gear";
-    document.querySelectorAll("[data-page]").forEach(s => { s.hidden = s.dataset.page !== opt.tab; });
     document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === opt.tab)));
+  }
+  // one page: a tab jumps to its part, and the bar follows the scroll
+  const part = k => $("[data-page='" + k + "']");
+  function jump(k, smooth) { opt.tab = k; drawTab(); save(); if (k === "gear") window.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" }); else part(k).scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" }); }
+  function spy() {
+    const end = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+    const k = end ? PAGES[PAGES.length - 1] : PAGES.filter(x => part(x).getBoundingClientRect().top <= 140).pop() || "gear"; if (k !== opt.tab) { opt.tab = k; drawTab(); save(); }
   }
   function drawAll() {
     drawTab(); drawKit(); drawFights(); put("rotation", V.render(g, opt.rot, press)); put("talents", T.render(g, opt.talents));
@@ -61,19 +66,19 @@
     if ((b = at("button.yt[data-yt]"))) { const src = U.embed(b.dataset.yt, b.dataset.start); if (!src) return;
       const f = document.createElement("iframe"); f.className = "ytf"; f.src = src; f.title = b.getAttribute("aria-label") || "video";
       f.allow = "autoplay; encrypted-media; picture-in-picture"; f.allowFullscreen = true; f.referrerPolicy = "strict-origin-when-cross-origin"; b.replaceWith(f); f.focus(); return; }
-    if ((b = at("[data-tab]"))) { opt.tab = b.dataset.tab; drawTab(); save(); window.scrollTo(0, 0); return; }
+    if ((b = at("[data-tab]"))) { jump(b.dataset.tab, true); return; }
     if ((b = at("[data-slot]"))) return openPicker(b.dataset.slot);
     if ((b = at("[data-item]"))) { const s = slot; kit[s] = [Number(b.dataset.item), (kit[s] || [0, 0])[1]]; close(); wear(kit); refocus("[data-slot='" + s + "']"); return; }
     if ((b = at("[data-ench]"))) { const s = slot; kit[s] = [M.id(kit, s), Number(b.dataset.ench)]; close(); wear(kit); refocus("[data-slot='" + s + "']"); return; }
     if ((b = at("[data-ptab]"))) { ui.tab = b.dataset.ptab; drawPicker(); refocus("[data-ptab='" + ui.tab + "']"); return; }
     if ((b = at("[data-hide]"))) { const k = b.dataset.hide; ui.hide[k] = !ui.hide[k]; drawPicker(); refocus("[data-hide='" + k + "']"); return; }
-    if ((b = at("[data-preset]"))) { opt.p = b.dataset.preset; if (preset().group === "Tank") opt.scen = "st"; wear(base()); refocus("[data-preset='" + q(opt.p) + "']"); return; }
+    if ((b = at("[data-preset]"))) { opt.p = b.dataset.preset; const gr = preset().group; if (gr === "Tank") opt.scen = "st"; else opt.pool = gr === "Pre-raid" ? "pre" : "raid"; wear(base()); refocus("[data-preset='" + q(opt.p) + "']"); return; }
     if ((b = at("[data-swap]"))) { const [s, i] = b.dataset.swap.split(":"); kit[s] = [Number(i), (kit[s] || [0, 0])[1]]; wear(kit); return; }
     if (at("[data-reset]")) { wear(base()); return; }
     if (at("[data-sim]")) { simulate(); return; }
     if ((b = at("[data-rank]"))) { const r = K.rows(g, opt.pool, opt.scen)[Number(b.dataset.rank)]; if (!r) return;
       opt.p = opt.pool === "pre" ? "pre_unseen" : "phase1"; wear(r.kit); refocus("[data-rank='" + q(b.dataset.rank) + "']"); return; }
-    if ((b = at("[data-wear]"))) { const x = F.find(g, b.dataset.wear); if (x) { opt.p = "phase1"; opt.tab = "gear"; drawTab(); wear(x.kit); window.scrollTo(0, 0); } return; }
+    if ((b = at("[data-wear]"))) { const x = F.find(g, b.dataset.wear); if (x) { opt.p = "phase1"; opt.pool = "raid"; wear(x.kit); jump("gear", true); } return; }
     if ((b = at("[data-boss]"))) { const was = b.dataset.boss; opt.boss = opt.boss === was ? "" : was; drawFights(); save(); refocus("[data-boss='" + q(was) + "']");
       if (opt.boss) $("[data-sec='boss']").scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
     if ((b = at("[data-stance]"))) { press.stance = b.dataset.stance; put("rotation", V.render(g, opt.rot, press)); refocus("[data-stance='" + press.stance + "']"); return; }
@@ -113,7 +118,8 @@
     let saved = opt.w ? "https://wowsims.com/forever/warrior/dps/#" + opt.w : null; if (!saved) try { saved = localStorage.getItem(STORE); } catch (_) {}
     if (saved) { $("#paste").value = saved; await readGear(saved, false); }
     if (opt.p === "mine" && !imp || opt.p !== "mine" && !g.presets.some(p => p.key === opt.p)) opt.p = "phase1";
-    kit = M.unpack(opt.k) || M.copy(base()); drawAll();
+    kit = M.unpack(opt.k) || M.copy(base()); const first = opt.tab; drawAll(); if (first !== "gear" && PAGES.includes(first)) jump(first);
+    window.addEventListener("scroll", () => { if (!spy.t) spy.t = setTimeout(() => { spy.t = 0; spy(); }, 120); }, { passive: true });
   }
   init();
 })();

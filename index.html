@@ -15,17 +15,16 @@
 </aside>
 <div class="app">
   <nav class="tabsbar" role="tablist" aria-label="Sections">
-    <button type="button" data-tab="gear">Gear</button><button type="button" data-tab="rank">Ranking</button><button type="button" data-tab="fights">Fights</button>
-    <button type="button" data-tab="rotation">Rotation</button><button type="button" data-tab="talents">Talents</button><button type="button" data-tab="settings">Consumables</button>
+    <button type="button" data-tab="gear">Gear</button><button type="button" data-tab="rotation">Rotation</button><button type="button" data-tab="fights">Fights</button>
+    <button type="button" data-tab="talents">Talents</button><button type="button" data-tab="settings">Consumables</button>
     <button type="button" class="imp" data-import>Import my gear</button>
   </nav>
   <main>
     <section data-page="gear"><div data-sec="cols"></div></section>
-    <section data-page="rank" hidden><div data-sec="rank"></div></section>
-    <section data-page="fights" hidden><div data-sec="fights"></div><div data-sec="boss"></div></section>
-    <section data-page="rotation" hidden><div data-sec="rotation"></div></section>
-    <section data-page="talents" hidden><div data-sec="talents"></div></section>
-    <section data-page="settings" hidden><div data-sec="cons"></div></section>
+    <section data-page="rotation"><h2>Rotation</h2><div data-sec="rotation"></div></section>
+    <section data-page="fights"><h2>Fights</h2><div data-sec="fights"></div><div data-sec="boss"></div></section>
+    <section data-page="talents"><h2>Talents</h2><div data-sec="talents"></div></section>
+    <section data-page="settings"><h2>Consumables</h2><div data-sec="cons"></div></section>
   </main>
   <footer>Unofficial fan tool, not affiliated with Blizzard, Wowhead or wowsims. <button type="button" class="lnk" data-about>How the numbers were made</button></footer>
 </div>

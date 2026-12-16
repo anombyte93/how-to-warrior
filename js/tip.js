@@ -5,7 +5,7 @@
   const PATH = { item: "item", spell: "spell", set: "item-set" }, KEEP = { TABLE: 1, TBODY: 1, TR: 1, TD: 1, TH: 1, B: 1, SPAN: 1, DIV: 1, BR: 1, SMALL: 1 };
   function parse(tip) {
     const m = /^(item|spell|set):(\d{1,7})(?::(\d{1,6}))?$/.exec(String(tip || "")); if (!m || !Number(m[2])) return null;
-    return { kind: m[1], id: Number(m[2]), ench: Number(m[3]) || 0, data: "https://nether.wowhead.com/tooltip/" + PATH[m[1]] + "/" + m[2] + "?dataEnv=16&locale=0", page: "https://www.wowhead.com/forever/" + PATH[m[1]] + "=" + m[2] };
+    return { kind: m[1], id: Number(m[2]), ench: Number(m[3]) || 0, data: "https://nether.wowhead.com/tooltip/" + PATH[m[1]] + "/" + m[2] + "?dataEnv=16&locale=0" + (m[1] === "item" && m[3] ? "&ench=" + m[3] : ""), page: "https://www.wowhead.com/forever/" + PATH[m[1]] + "=" + m[2] };
   }
   const api = { parse };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
@@ -21,9 +21,10 @@
   function fill(p, d) {
     const out = document.createElement("div"); out.className = "tipin";
     if (!d || !d.tooltip) { out.textContent = "No tooltip on Wowhead yet."; return out; }
-    clean(new DOMParser().parseFromString(d.tooltip, "text/html").body, out);
+    // the enchant's own line, worded as the game does: "Enchanted: Strength +8"
+    const html = d.tooltip.replace(/(<!--ee[^>]*-->)/, "$1Enchanted: ");
+    clean(new DOMParser().parseFromString(html, "text/html").body, out);
     const c = ctx(p) || {};
-    if (c.ench) { const e = document.createElement("div"); e.className = "q2"; e.textContent = "Enchanted: " + c.ench; out.append(e); }
     if (c.set) {
       for (const b of out.querySelectorAll("span, div, td")) for (const t of b.childNodes) if (t.nodeType === 3 && /\(0\/\d+\)/.test(t.textContent)) t.textContent = t.textContent.replace("(0/", "(" + c.set.count + "/");
       for (const s of out.querySelectorAll("span")) { const t = s.textContent.trim(), m = /^\((\d)\) ?Set ?:/.exec(t); if (m && s.children.length < 3) s.classList.add(c.set.count >= Number(m[1]) ? "lit" : "dim"); else if (!s.children.length && c.set.worn.includes(t)) s.classList.add("has"); }

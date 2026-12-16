@@ -24,13 +24,14 @@ const CHECK = `(() => { const bad = [], vis = e => { const r = e.getBoundingClie
   const E = async e => { const r = await S("Runtime.evaluate", { expression: e, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) errs.push("in walk: " + e.slice(0, 90) + " -> " + (r.exceptionDetails.exception?.description || "").split("\n")[0]); return r.result && r.result.value; };
   const click = s => E(`document.querySelector(${JSON.stringify(s)}).click()`), list = s => E(`[...document.querySelectorAll(${JSON.stringify(s)})].map(e => ({ ...e.dataset }))`);
   await S("Runtime.enable"); await S("Page.enable");
-  for (const [size, w, h] of [["desktop", 1500, 950], ["narrow", 1000, 800], ["phone", 390, 844]]) {
+  for (const [size, w, h] of [["desktop", 1500, 950], ["laptop", 1260, 760], ["narrow", 1000, 800], ["phone", 390, 844]]) {
     await S("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: size === "phone" });
     await S("Page.navigate", { url: "about:blank" }); await S("Page.navigate", { url: URL_ }); await wait(4500);
     const look = async (name, shot = true, full = true) => {
       await wait(shot ? 450 : 60); const bad = await E(CHECK) || ["check failed"]; faults += bad.length; if (bad.length) console.log(size, name, "\n   " + bad.slice(0, 12).join("\n   "));
-      if (!shot) return; const H = full ? Math.min(6000, await E("document.documentElement.scrollHeight")) : h;
-      const r = await S("Page.captureScreenshot", full ? { captureBeyondViewport: true, clip: { x: 0, y: 0, width: w, height: H, scale: 1 } } : {}); fs.writeFileSync(path.join(OUT, size + "-" + name + ".png"), Buffer.from(r.data, "base64")); };
+      if (!shot) return; const sec = /^(raid-|boss-)/.test(name) ? "fights" : /^rotation/.test(name) ? "rotation" : /^talents/.test(name) ? "talents" : name === "consumables" ? "settings" : name === "whole" ? "" : "gear";
+      const b = full ? await E(`(() => { const e = ${sec ? `document.querySelector("[data-page='${sec}']")` : "document.documentElement"}, r = e.getBoundingClientRect(); return { y: Math.max(0, r.top + scrollY - ${sec ? 16 : 0}), h: Math.min(9000, r.height + 32) }; })()`) : null;
+      const r = await S("Page.captureScreenshot", full ? { captureBeyondViewport: true, clip: { x: 0, y: b.y, width: w, height: b.h, scale: 1 } } : {}); fs.writeFileSync(path.join(OUT, size + "-" + name + ".png"), Buffer.from(r.data, "base64")); };
     // a real mouse over an icon: the tooltip must open, name the thing, sit inside the window and above the dialog
     const hover = async (sel, name, shot) => { if (size === "phone") return;
       const r = await E(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(); return { x: b.x + Math.min(30, b.width / 2), y: b.y + b.height / 2 }; })()`);
@@ -42,9 +43,11 @@ const CHECK = `(() => { const bad = [], vis = e => { const r = e.getBoundingClie
       await S("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: h - 2 }); await wait(80); if (await E(`document.querySelector("#tip").matches(":popover-open")`)) { faults++; console.log(size, "tooltip " + name + " stays open"); } };
     for (const s of await list(".slot[data-tip]")) await hover(`[data-slot='${s.slot}']`, "slot-" + s.slot, ["back", "trinket2"].includes(s.slot));
     await click("[data-slot='hands']"); await hover("#picker .opt:nth-of-type(1)", "picker", true); await click("#picker [data-close]");
-    await click("[data-tab='rank']"); await hover(".rk .iw", "rank"); await hover(".sx", "set", true); await click("[data-tab='rotation']"); await hover(".strip img", "spell"); await hover(".press .answer img", "answer", true);
+    await hover(".rk .iw", "rank"); await hover(".sx", "set", true); await click("[data-tab='rotation']"); await hover(".strip img", "spell"); await hover(".press .answer img", "answer", true);
     await click("[data-tab='talents']"); await hover(".tal", "talent"); await click("[data-tab='settings']"); await hover(".con", "consumable"); await click("[data-tab='gear']"); await E("window.scrollTo(0, 0)");
-    await look("gear"); await click("[data-opt='scen'][data-val='mt']"); await look("gear-adds", false); await click("[data-opt='scen'][data-val='st']");
+    for (const t of await list("[data-tab]")) { await click(`[data-tab='${t.tab}']`); await wait(900); const got = await E(`(() => { const e = document.querySelector("[data-tab][aria-selected='true']"), r = document.querySelector("[data-page='${t.tab}']").getBoundingClientRect(); return [e && e.dataset.tab, r.top < innerHeight && r.bottom > 60]; })()`);
+      if (got[0] !== t.tab || !got[1]) { faults++; console.log(size, "tab", t.tab, "did not land:", JSON.stringify(got)); } }
+    await click("[data-tab='gear']"); await wait(900); await E("window.scrollTo(0, 0)"); await look("whole"); await look("gear"); await click("[data-opt='scen'][data-val='mt']"); await look("gear-adds", false); await click("[data-opt='scen'][data-val='st']");
     for (const p of await list("[data-preset]")) { await click(`[data-preset='${p.preset}']`); await look("preset-" + p.preset, ["pre_unseen", "tank_main"].includes(p.preset));
       if (p.preset.startsWith("tank")) for (const sl of ["hands", "oh"]) { await click(`[data-slot='${sl}']`); await look(p.preset + "-picker-" + sl, true, false); await click("#picker [data-close]"); } }
     await click("[data-preset='phase1']");
@@ -52,7 +55,7 @@ const CHECK = `(() => { const bad = [], vis = e => { const r = e.getBoundingClie
       await click("[data-ptab='ench']"); await look("enchants-" + s.slot, s.slot === "hands", false); await click("#picker [data-close]"); }
     await click("[data-slot='hands']"); await E("(() => { const q = document.querySelector('#picker [data-q]'); q.value = 'zzzz'; q.dispatchEvent(new Event('input', { bubbles: true })); })()"); await look("picker-empty", true, false); await click("#picker [data-close]");
     await click("[data-slot='oh']"); await click("#picker .opt[aria-pressed='false']"); await look("swapped");
-    await click("[data-reset]"); await click("[data-tab='rank']");
+    await click("[data-reset]");
     for (const pool of ["raid", "pre"]) { await click(`[data-opt='pool'][data-val='${pool}']`); await look("rank-" + pool); } await E("document.querySelectorAll('[data-rank]')[1].click()"); await look("rank-worn", false);
     await click("[data-tab='gear']"); await look("gear-from-rank", size === "desktop"); await click("[data-tab='fights']");
     for (const r of await list("[data-opt='raid']")) { await click(`[data-opt='raid'][data-val="${r.val}"]`); await look("raid-" + r.val.replace(/\W+/g, "_")); let k = 0;

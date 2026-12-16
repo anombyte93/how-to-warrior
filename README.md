@@ -1,6 +1,10 @@
 # This Is How to Warrior
 
-A Warrior gear tool for **WoW Forever, Phase 1**, laid out like wowsims and built from its simulations:
+A Fury Warrior guide for **WoW Forever, Phase 1**, with a simulator that runs in the page:
+
+- **Guide:** overview, talents, rotation in four steps, stats, gear, consumables, races, fights and tips. The section order follows
+  [Ahlaundoh's Fury guide](https://mobalytics.gg/wow-forever/classes/fury-warrior-guide); the words and numbers are our own.
+- **Simulator:** pick a kit, change one thing, run it, see what it was worth.
 
 - **Gear:** click any slot to swap an item or enchant; the DPS, stats and gold cost follow. Presets for pre-raid, raid and tank.
 - **Ranking:** the best complete kits in order, and what each one wears instead of #1.
@@ -18,6 +22,15 @@ A Warrior gear tool for **WoW Forever, Phase 1**, laid out like wowsims and buil
 - A number marked ≈ is an estimate after a swap: simulate it for the real one.
 - Prices: one Horde realm's auction house, 16 December 2026. "Never on AH" means no listing in any scan since 6 November.
 - Horde items only for now.
+
+## The simulator in the page
+
+`sim/howto.wasm.gz` is our own build of wowsims/forever `484de46` for the browser, loaded on the first run (about 7 MB).
+We changed it where raid logs disagreed: an off-hand crit gives 2.5 times the base rage, not 3 times (two warriors' logs so far).
+It also has code for replaying real fights, which the page does not use. The guide's rotation, stats, races and consumables numbers
+(`data/study.json`) come from this build: 20,000 fights each, one seed. The kit numbers under Gear come from the unchanged sim.
+
+wowsims is MIT licensed (`sim/LICENSE-wowsims`); `sim/wasm_exec.js` is from Go (`sim/LICENSE-go`).
 
 ## Run it locally
 

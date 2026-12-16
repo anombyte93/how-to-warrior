@@ -15,7 +15,7 @@
   }
   const strip = (g, list, cls, tag) => "<ol class='strip" + (cls || "") + "'>" + list.map((st, i) => { const a = ab(g, st.ability);
     return "<li>" + U.ic(a.icon, 48, a.name, a.tip) + "<i>" + U.esc(tag ? tag(st, i) : String(i + 1)) + "</i><span class='lbl'>" + U.esc(st.short) + "</span></li>"; }).join("") + "</ol>";
-  function render(g, mode, state) {
+  function render(g, mode, state, lead) {
     mode = mode === "mt" ? "mt" : "st";
     const R = g.rotation, steps = mode === "mt" ? R.steps_mt : R.steps_st, s = state || {}, st = s.stance === "battle" ? "battle" : "zerk";
     const chk = (k, label, on) => "<label class='tog'><input type='checkbox' data-press='" + k + "'" + (on ? " checked" : "") + ">" + U.ic(ab(g, k).icon, 28, "", ab(g, k).tip) + U.esc(label) + "</label>", rd = s.ready || {};
@@ -28,7 +28,7 @@
     const rage = "<div class='rages'>" + R.rage.map(x => "<div class='rg1'><b class='" + x.tone + "'>" + U.esc(x.at) + "</b><span class='ics'>" + x.ab.map(k => U.ic(ab(g, k).icon, 34, ab(g, k).name, ab(g, k).tip)).join("") + "</span><span>" + U.esc(x.text) + "</span></div>").join("") + "</div>";
     const stuck = "<div class='stuck'>" + U.ic(ab(g, "battle_stance").icon, 48, "") + "<div><b>Stuck in Battle Stance?</b><ul>" + R.stuck.map(x => "<li>" + U.esc(x) + "</li>").join("") + "</ul></div></div>";
     const vids = [U.yt(g.videos && g.videos.fury_guide, "Fury raid rotation"), U.yt(g.videos && g.videos.spearing, "Spearing Strike after the patch")].join("");
-    return U.tabs("rot", MODES, mode) + "<h3>What do I press?</h3>" + widget + "<h3>On the pull</h3>" + strip(g, R.pull, " timed", x => x.t) + "<h3>Trash: Charge in</h3>" + strip(g, mode === "mt" ? R.open.filter(x => x.ability !== "spearing") : R.open) +
+    return U.tabs("rot", MODES, mode) + (lead || "") + "<h3>What do I press?</h3>" + widget + "<h3>On the pull</h3>" + strip(g, R.pull, " timed", x => x.t) + "<h3>Trash: Charge in</h3>" + strip(g, mode === "mt" ? R.open.filter(x => x.ability !== "spearing") : R.open) +
       "<h3>First one that is ready</h3>" + strip(g, steps) + "<h3>Stance swap: the 40 rage rule</h3>" + strip(g, R.dance) + stuck + "<h3>Your rage</h3>" + rage +
       (vids ? "<h3>Watch</h3><div class='vids'>" + vids + "</div>" : "") +
       "<details class='more'><summary>Cooldowns and potions</summary><ul>" + R.cooldowns.map(x => "<li>" + U.esc(x) + "</li>").join("") + "</ul></details>";

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>This Is How to Warrior: WoW Forever, Phase 1</title>
-<meta name="description" content="Interactive Warrior gear planner for WoW Forever Phase 1: simmed kits ranked by DPS, click any slot to swap it, every raid fight, and your own gear from a wowsims link.">
+<title>How to Warrior: Fury guide and simulator for WoW Forever, Phase 1</title>
+<meta name="description" content="Fury Warrior guide for WoW Forever Phase 1 with a working simulator in the page: rotation in four steps, talents, stats, gear, consumables, races and every raid fight.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/guide.css">
 </head>
@@ -15,16 +15,20 @@
 </aside>
 <div class="app">
   <nav class="tabsbar" role="tablist" aria-label="Sections">
-    <button type="button" data-tab="gear">Gear</button><button type="button" data-tab="rotation">Rotation</button><button type="button" data-tab="fights">Fights</button>
-    <button type="button" data-tab="talents">Talents</button><button type="button" data-tab="settings">Consumables</button>
+    <button type="button" data-tab="overview">Overview</button><button type="button" data-tab="talents">Talents</button><button type="button" data-tab="rotation">Rotation</button><button type="button" data-tab="sim">Simulator</button><button type="button" data-tab="stats">Stats</button><button type="button" data-tab="gear">Gear</button><button type="button" data-tab="settings">Consumables</button><button type="button" data-tab="races">Races</button><button type="button" data-tab="fights">Fights</button><button type="button" data-tab="tips">Tips</button>
     <button type="button" class="imp" data-import>Import my gear</button>
   </nav>
   <main>
-    <section data-page="gear"><div data-sec="cols"></div></section>
-    <section data-page="rotation"><h2>Rotation</h2><div data-sec="rotation"></div></section>
-    <section data-page="fights"><h2>Fights</h2><div data-sec="fights"></div><div data-sec="boss"></div></section>
+    <section data-page="overview"><h2>Fury Warrior</h2><div data-sec="overview"></div></section>
     <section data-page="talents"><h2>Talents</h2><div data-sec="talents"></div></section>
-    <section data-page="settings"><h2>Consumables</h2><div data-sec="cons"></div></section>
+    <section data-page="rotation"><h2>Rotation</h2><div data-sec="rotation"></div></section>
+    <section data-page="sim"><h2>Simulator</h2><div data-sec="sim"></div></section>
+    <section data-page="stats"><h2>Stats</h2><div data-sec="stats"></div></section>
+    <section data-page="gear"><h2>Gear</h2><div data-sec="cols"></div></section>
+    <section data-page="settings"><h2>Consumables and professions</h2><div data-sec="cons"></div></section>
+    <section data-page="races"><h2>Races</h2><div data-sec="races"></div></section>
+    <section data-page="fights"><h2>Fights</h2><div data-sec="fights"></div><div data-sec="boss"></div></section>
+    <section data-page="tips"><h2>Tips</h2><div data-sec="tips"></div></section>
   </main>
   <footer>Unofficial fan tool, not affiliated with Blizzard, Wowhead or wowsims. <button type="button" class="lnk" data-about>How the numbers were made</button></footer>
 </div>
@@ -45,6 +49,10 @@
 <script src="js/view_talents.js"></script>
 <script src="js/view_rotation.js"></script>
 <script src="js/view_fights.js"></script>
+<script src="js/view_guide.js"></script>
+<script src="js/sim_core.js"></script>
+<script src="js/sim_run.js"></script>
+<script src="js/view_sim.js"></script>
 <script src="js/tip.js"></script>
 <script src="js/guide.js"></script>
 </body>

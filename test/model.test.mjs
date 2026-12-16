@@ -85,3 +85,7 @@ test("item lists: measured on the kit they are shown for, so nothing beats a bes
     for (const sl of M.SLOTS) for (const o of M.options(g, items, s, sl, p.kits[s].kit, hide, "", p.key)) assert.ok(o.d === null || o.d < 5, p.key + " " + s + " " + sl + " " + items[String(o.id)].n + " +" + o.d);
   }
 });
+test("tank item lists: raid pieces are in them, not only old low-level items", () => {
+  for (const p of g.presets.filter(x => x.group === "Tank")) { const t = ((g.gear.swaps || {})[p.key] || {}).st; if (!t) continue;
+    for (const sl of ["hands", "chest", "legs", "head", "finger1"]) { const o = M.options(g, items, "st", sl, p.kits.st.kit, NO, "", p.key).filter(x => x.id !== M.id(p.kits.st.kit, sl)); assert.ok(o.some(x => items[String(x.id)].k === "raid" || items[String(x.id)].k === "token"), p.key + " " + sl); } }
+});

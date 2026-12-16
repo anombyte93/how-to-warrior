@@ -16,7 +16,7 @@
     return U.tabs("pool", POOLS, pool) + "<ol class='ladder'>" + rs.map((r, i) => {
       const d = diff(top.kit, r.kit), c = M.cost(r.kit, items);
       const ics = (i ? d : M.SLOTS.map(s => M.id(r.kit, s)).filter(Boolean)).map(x => { const it = items[String(x)] || {};
-        return "<span class='iw q" + (it.q || 0) + "' title='" + U.esc(it.n || "") + "'>" + U.ic(it.i, i ? 40 : 32, it.n || "") + "</span>"; }).join("");
+        return "<span class='iw q" + (it.q || 0) + "'" + U.tip("item:" + x) + ">" + U.ic(it.i, i ? 40 : 32, it.n || "") + "</span>"; }).join("");
       return "<li><button type='button' class='rk" + (i ? "" : " first") + "' data-rank='" + i + "' aria-pressed='" + M.same(r.kit, kit) + "'><span class='no'>" + (i + 1) + "</span>" +
         "<span class='rd'><b>" + Math.round(r.dps) + "</b><small>" + (i ? "&minus;" + U.fmt(top.dps - r.dps) : "DPS") + "</small></span><span class='ri'>" + (r.tag ? "<span class='tag'>" + U.esc(r.tag) + "</span>" : "") +
         "<span class='ics'>" + (i ? "<em>swap</em>" : "") + ics + "</span><span class='rb'><i style='width:" + (20 + 80 * (r.dps - low) / span).toFixed(0) + "%'></i></span></span>" +
@@ -26,7 +26,7 @@
   const sgn = v => "<b class='" + (v > 0.5 ? "up" : v < -0.5 ? "down" : "") + "'>" + (v > 0 ? "+" : v < 0 ? "&minus;" : "") + U.fmt(Math.abs(v)) + "</b>";
   function sets(g) {
     const s = g.set_worth || []; if (!s.length) return "";
-    return "<h4>What a set is worth (boss / with adds)</h4><div class='setw'>" + s.map(x => "<div class='sx'>" + U.ic(x.icon, 40, "") + "<span><b>" + U.esc(x.name) + " (" + x.n + ")</b><small>" + sgn(x.st) + " / " + sgn(x.mt) + (x.note ? " " + U.esc(x.note) : "") + "</small></span></div>").join("") + "</div>";
+    return "<h4>What a set is worth (boss / with adds)</h4><div class='setw'>" + s.map(x => "<div class='sx'" + U.tip(x.tip) + ">" + U.ic(x.icon, 40, "") + "<span><b>" + U.esc(x.name) + " (" + x.n + ")</b><small>" + sgn(x.st) + " / " + sgn(x.mt) + (x.note ? " " + U.esc(x.note) : "") + "</small></span></div>").join("") + "</div>";
   }
   const api = { render, sets, diff, rows, POOLS };
   if (node) module.exports = api; else root.ViewRank = api;

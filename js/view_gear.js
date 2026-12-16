@@ -20,7 +20,7 @@
   const enchName = (g, it, en) => { if (!en) return ""; const e = (U.own(g.enchants, String(it.t)) || []).find(x => x.id === en); return e ? e.name.replace(/^Enchant [^-]+- /, "") : ""; };
   function slotBtn(g, items, kit, base, s) {
     const [iid, en] = kit[s] || [0, 0], it = items[String(iid)] || {}, changed = M.id(base, s) !== iid;
-    return "<button type='button' class='slot" + (changed ? " changed" : "") + "' data-slot='" + s + "' aria-label='" + U.esc(M.LABEL[s] + ": " + (it.n || "empty")) + "'>" +
+    return "<button type='button' class='slot" + (changed ? " changed" : "") + "' data-slot='" + s + "'" + U.tip("item:" + iid + (en ? ":" + en : "")) + " aria-label='" + U.esc(M.LABEL[s] + ": " + (it.n || "empty")) + "'>" +
       "<span class='iw q" + (it.q || 0) + "'>" + U.ic(it.i, 52, "") + (it.l ? "<i>" + it.l + "</i>" : "") + "</span>" +
       "<span class='tx'><span class='nm q" + (it.q || 0) + "'>" + U.esc(it.n || M.LABEL[s]) + "</span><span class='en'>" + U.esc(enchName(g, it, en)) + "</span><span class='tg'>" + (it.n ? chips(it) : "") + "</span></span></button>";
   }
@@ -38,7 +38,7 @@
   function next(g, items, p, scen, kit) {
     if (p.key !== "mine") return "";
     const ups = C.upgrades(kit, g, items, "phase1", scen).filter(u => u.gain > 0).slice(0, 3);
-    return ups.length ? "<h4>Biggest upgrades</h4>" + ups.map(u => { const it = items[String(u.to)]; return "<button type='button' class='nx' data-swap='" + u.slot + ":" + u.to + "'><span class='iw q" + it.q + "'>" + U.ic(it.i, 34, "") +
+    return ups.length ? "<h4>Biggest upgrades</h4>" + ups.map(u => { const it = items[String(u.to)]; return "<button type='button' class='nx' data-swap='" + u.slot + ":" + u.to + "'" + U.tip("item:" + u.to) + "><span class='iw q" + it.q + "'>" + U.ic(it.i, 34, "") +
       "</span><span class='nm q" + it.q + "'>" + U.esc(it.n) + "</span><b class='up'>+" + U.fmt(u.gain) + "</b></button>"; }).join("") : "";
   }
   const stat = (k, v, cls) => "<div class='st'><span>" + k + "</span><b" + (cls ? " class='" + cls + "'" : "") + ">" + v + "</b></div>";
@@ -69,9 +69,9 @@
     if (kind === "ench") return "<li><button type='button' class='opt' data-ench='" + o.id + "' aria-pressed='" + (o.id === cur) + "'>" + U.ic(o.icon, 40, "") + "<span class='tx'><span class='nm q2'>" + U.esc(o.name) +
       "</span><span class='src'>" + U.esc(o.source || "") + "</span></span><span class='d'>" + (o.gain == null ? "" : "+" + U.fmt(o.gain)) + "</span></button></li>";
     const it = items[String(o.id)];
-    return "<li><button type='button' class='opt' data-item='" + o.id + "' aria-pressed='" + (o.id === cur) + "'><span class='iw q" + (it.q || 0) + "'>" + U.ic(it.i, 40, "") + (it.l ? "<i>" + it.l + "</i>" : "") +
+    return "<li><button type='button' class='opt' data-item='" + o.id + "'" + U.tip("item:" + o.id) + " aria-pressed='" + (o.id === cur) + "'><span class='iw q" + (it.q || 0) + "'>" + U.ic(it.i, 40, "") + (it.l ? "<i>" + it.l + "</i>" : "") +
       "</span><span class='tx'><span class='nm q" + (it.q || 0) + "'>" + U.esc(it.n) + "</span><span class='src'>" + U.esc(it.src || "") + "</span><span class='tg'>" + chips(it) + "</span></span>" +
-      (o.id === cur ? "<span class='d'>worn</span>" : o.d === null ? "<span class='d'>?</span>" : Array.isArray(o.d) ? "<span class='d two'>" + sg(o.d[1], "health") + sg(o.d[0], "threat") + "</span>" : sg(o.d)) + "</button></li>";
+      (o.id === cur ? "<span class='d'>worn</span>" : o.d === null ? "<span class='d'>?</span>" : Array.isArray(o.d) ? "<span class='d two'>" + sg(o.d[1], "eff. health") + sg(o.d[0], "threat") + "</span>" : sg(o.d)) + "</button></li>";
   }
   function pickerList(g, items, scen, slot, kit, ui, key) {
     if (ui.tab === "ench") {

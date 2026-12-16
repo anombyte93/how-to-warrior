@@ -13,15 +13,20 @@ test("press: 85 rage with everything ready spends in Berserker first, it does no
   assert.equal(ask({ rage: 60, ready: { bloodthirst: true, spearing: true } }).ability, "bloodthirst");
 });
 test("press: Spearing Strike from Berserker names the stance and the rage it costs, once both strikes are on cooldown", () => {
-  const r = ask({ rage: 60, ready: { spearing: true } });
-  assert.deepEqual([r.ability, r.stance], ["spearing", "battle"]); assert.match(r.why, /costs 35 rage, you keep 25/);
+  const r = ask({ rage: 40, ready: { spearing: true } });
+  assert.deepEqual([r.ability, r.stance], ["spearing", "battle"]); assert.match(r.why, /costs 15 rage, you keep 25/);
   assert.match(ask({ rage: 20, ready: { spearing: true } }).why, /No rage lost/);
 });
 test("press: in Battle Stance it never tells you to swap to Battle Stance, and gets you out when nothing is left", () => {
   assert.deepEqual([ask({ stance: "battle", ready: { spearing: true } }).ability, ask({ stance: "battle", ready: { spearing: true } }).stance], ["spearing", null]);
-  assert.equal(ask({ stance: "battle", rage: 80 }).ability, "berserker_stance");
+  assert.equal(ask({ stance: "battle", rage: 40 }).ability, "berserker_stance");
   assert.equal(ask({ stance: "battle", rage: 25, ready: { whirlwind: true } }).ability, "berserker_stance");
   assert.equal(ask({ stance: "battle", rage: 70, ready: { whirlwind: true, bloodthirst: true } }).ability, "bloodthirst");
+});
+test("press: the 40 rage rule works both ways: above it, burn rage in the stance you are in", () => {
+  const z = ask({ rage: 60, ready: { spearing: true } }), b = ask({ stance: "battle", rage: 60 });
+  for (const r of [z, b]) { assert.equal(r.ability, "wait"); assert.equal(r.stance, null); assert.match(r.why, /Over 40 rage/); }
+  for (const s of ["zerk", "battle"]) assert.equal(P.nextQueue({ ...base, stance: s, rage: 60 }).ability, "heroic_strike");
 });
 test("press: Overpower waits above 40 rage in Berserker, but is free in Battle Stance", () => {
   assert.notEqual(ask({ rage: 60, proc: { overpower: true } }).ability, "overpower");

@@ -31,8 +31,22 @@ const CHECK = `(() => { const bad = [], vis = e => { const r = e.getBoundingClie
       await wait(shot ? 450 : 60); const bad = await E(CHECK) || ["check failed"]; faults += bad.length; if (bad.length) console.log(size, name, "\n   " + bad.slice(0, 12).join("\n   "));
       if (!shot) return; const H = full ? Math.min(6000, await E("document.documentElement.scrollHeight")) : h;
       const r = await S("Page.captureScreenshot", full ? { captureBeyondViewport: true, clip: { x: 0, y: 0, width: w, height: H, scale: 1 } } : {}); fs.writeFileSync(path.join(OUT, size + "-" + name + ".png"), Buffer.from(r.data, "base64")); };
+    // a real mouse over an icon: the tooltip must open, name the thing, sit inside the window and above the dialog
+    const hover = async (sel, name, shot) => { if (size === "phone") return;
+      const r = await E(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(); return { x: b.x + Math.min(30, b.width / 2), y: b.y + b.height / 2 }; })()`);
+      if (!r) { faults++; console.log(size, "hover: nothing at", sel); return; }
+      await S("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: h - 2 }); await S("Input.dispatchMouseEvent", { type: "mouseMoved", x: r.x, y: r.y });
+      let t = null; for (let i = 0; i < 30 && !t; i++) { await wait(150); t = await E(`(() => { const t = document.querySelector("#tip"); if (!t || !t.matches(":popover-open")) return null; const b = t.getBoundingClientRect(); return { text: t.innerText, ok: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight }; })()`); }
+      if (!t || !t.ok || t.text.length < 25 || /No tooltip/.test(t.text)) { faults++; console.log(size, "tooltip " + name + ":", JSON.stringify(t)); }
+      if (shot) { const p = await S("Page.captureScreenshot", {}); fs.writeFileSync(path.join(OUT, size + "-tip-" + name + ".png"), Buffer.from(p.data, "base64")); }
+      await S("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: h - 2 }); await wait(80); if (await E(`document.querySelector("#tip").matches(":popover-open")`)) { faults++; console.log(size, "tooltip " + name + " stays open"); } };
+    for (const s of await list(".slot[data-tip]")) await hover(`[data-slot='${s.slot}']`, "slot-" + s.slot, ["back", "trinket2"].includes(s.slot));
+    await click("[data-slot='hands']"); await hover("#picker .opt:nth-of-type(1)", "picker", true); await click("#picker [data-close]");
+    await click("[data-tab='rank']"); await hover(".rk .iw", "rank"); await hover(".sx", "set", true); await click("[data-tab='rotation']"); await hover(".strip img", "spell"); await hover(".press .answer img", "answer", true);
+    await click("[data-tab='talents']"); await hover(".tal", "talent"); await click("[data-tab='settings']"); await hover(".con", "consumable"); await click("[data-tab='gear']"); await E("window.scrollTo(0, 0)");
     await look("gear"); await click("[data-opt='scen'][data-val='mt']"); await look("gear-adds", false); await click("[data-opt='scen'][data-val='st']");
-    for (const p of await list("[data-preset]")) { await click(`[data-preset='${p.preset}']`); await look("preset-" + p.preset, ["pre_unseen", "tank_main"].includes(p.preset)); }
+    for (const p of await list("[data-preset]")) { await click(`[data-preset='${p.preset}']`); await look("preset-" + p.preset, ["pre_unseen", "tank_main"].includes(p.preset));
+      if (p.preset.startsWith("tank")) for (const sl of ["hands", "oh"]) { await click(`[data-slot='${sl}']`); await look(p.preset + "-picker-" + sl, true, false); await click("#picker [data-close]"); } }
     await click("[data-preset='phase1']");
     for (const s of await list("[data-slot]")) { await click(`[data-slot='${s.slot}']`); await look("picker-" + s.slot, ["hands", "oh", "trinket1"].includes(s.slot), false);
       await click("[data-ptab='ench']"); await look("enchants-" + s.slot, s.slot === "hands", false); await click("#picker [data-close]"); }
@@ -50,5 +64,5 @@ const CHECK = `(() => { const bad = [], vis = e => { const r = e.getBoundingClie
     await click("[data-import]"); await look("import", true, false); await E("document.querySelector('#paste').value = 'not a link'"); await click("#read"); await look("import-error", true, false); await click("#import [data-close]");
     await click("[data-about]"); await look("about", true, false); await click("#about [data-close]");
   }
-  console.log("layout faults", faults, "| script errors", errs.length, [...new Set(errs)].slice(0, 8)); c.kill(); fs.rmSync(prof, { recursive: true, force: true }); process.exit(faults || errs.length ? 1 : 0);
+  console.log("layout faults", faults, "| script errors", errs.length, [...new Set(errs)].slice(0, 8)); c.kill(); try { fs.rmSync(prof, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch (_) { /* Chrome is still closing: a left-over temp profile is not a page fault */ } process.exit(faults || errs.length ? 1 : 0);
 })().catch(e => { console.log("FAIL", e); c.kill(); process.exit(2); });

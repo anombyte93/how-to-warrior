@@ -14,9 +14,9 @@ test("talents: 3 trees, every talent placed", () => {
 });
 test("talents: Spearing Strike ringed in the spec view, Enrage shows 3/5", () => {
   const h = T.render(g, "spec");
-  assert.match(h, /class='tal diff'[^>]*title='Spearing Strike/);
-  assert.match(h, /title='Enrage[^']*'[^>]*>.*?<b>3\/5<\/b>/s);
-  assert.doesNotMatch(T.render(g, "ibr"), /class='tal diff'[^>]*title='Spearing Strike/);
+  assert.match(h, /class='tal diff'[^>]*aria-label='Spearing Strike/);
+  assert.match(h, /aria-label='Enrage[^']*'[^>]*>.*?<b>3\/5<\/b>/s);
+  assert.doesNotMatch(T.render(g, "ibr"), /class='tal diff'[^>]*aria-label='Spearing Strike/);
 });
 test("talents: an odd value from the URL shows the recommended tree", () => {
   assert.match(T.render(g, "constructor"), /class='tal diff'/);

@@ -11,7 +11,7 @@
       const cells = tr.talents.map(x => {
         const p = x[which], diff = which === "spec" && x.spec !== x.ibr;
         const cls = "tal" + (diff ? " diff" : p ? "" : " off");
-        return "<span class='" + cls + "' title='" + U.esc(x.name + " " + p + "/" + x.max) + "' style='grid-row:" + (x.row + 1) + ";grid-column:" + (x.col + 1) + "'>" +
+        return "<span class='" + cls + "' role='img' aria-label='" + U.esc(x.name + " " + p + "/" + x.max) + "'" + U.tip("spell:" + x.spell) + " style='grid-row:" + (x.row + 1) + ";grid-column:" + (x.col + 1) + "'>" +
           U.ic(x.icon, 36, x.name) + "<b>" + p + "/" + x.max + "</b>" + (diff ? "<em>" + (x.spec > x.ibr ? "+1" : "&minus;1") + "</em>" : "") + "</span>";
       }).join("");
       const bg = /^https:\/\/wow\.zamimg\.com\//.test(tr.bg || "") ? " style=\"background-image:url('" + U.esc(tr.bg) + "')\"" : "";

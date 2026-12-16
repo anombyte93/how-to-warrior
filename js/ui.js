@@ -4,8 +4,9 @@
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const ICON_RE = /^[a-z0-9_]+$/i, YT_RE = /^[A-Za-z0-9_-]{11}$/;
   const iconUrl = (n, size) => "https://wow.zamimg.com/images/wow/icons/" + (size > 36 ? "large" : "medium") + "/" + String(n).toLowerCase() + ".jpg";
-  const ic = (n, size = 36, alt = "") => n && ICON_RE.test(n)
-    ? "<img class='ic' width='" + size + "' height='" + size + "' loading='lazy' alt='" + esc(alt) + "' src='" + iconUrl(n, size) + "'>"
+  const TIP_RE = /^(item|spell|set):\d{1,7}(:\d{1,6})?$/, tip = t => TIP_RE.test(String(t || "")) ? " data-tip='" + t + "'" : "";
+  const ic = (n, size = 36, alt = "", t = "") => n && ICON_RE.test(n)
+    ? "<img class='ic'" + tip(t) + " width='" + size + "' height='" + size + "' loading='lazy' alt='" + esc(alt) + "' src='" + iconUrl(n, size) + "'>"
     : "<span class='ic' style='width:" + size + "px;height:" + size + "px'></span>";
   const wh = id => "https://www.wowhead.com/forever/item=" + Number(id);
   const Q = ["q0", "q1", "q2", "q3", "q4", "q5"];
@@ -14,7 +15,7 @@
     if (!id) return "<span class='muted'>empty</span>";
     const name = it ? it.n : "item " + Number(id);
     return (size ? ic(it && it.i, size, name) : "") + "<a class='" + (it ? Q[it.q] || "" : "") + "' href='" + wh(id) +
-      "' target='_blank' rel='noopener' data-wowhead='item=" + Number(id) + "&domain=forever'>" + esc(name) + "</a>";
+      "' target='_blank' rel='noopener' data-tip='item:" + Number(id) + "'>" + esc(name) + "</a>";
   }
   function yt(video, label) {
     if (!video || !YT_RE.test(String(video.id || ""))) return "";
@@ -29,6 +30,6 @@
   const tabs = (group, opts, cur) => "<div class='tabs' role='tablist'>" + opts.map(([k, l]) => "<button type='button' data-opt='" + esc(group) +
     "' data-val='" + esc(k) + "' aria-pressed='" + (k === cur) + "'>" + esc(l) + "</button>").join("") + "</div>";
   const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined;
-  const api = { esc, ic, iconUrl, wh, itemLink, yt, embed, mmss, fmt, tabs, own, YT_RE };
+  const api = { esc, tip, ic, iconUrl, wh, itemLink, yt, embed, mmss, fmt, tabs, own, YT_RE };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.GuideUI = api;
 })(typeof window !== "undefined" ? window : globalThis);

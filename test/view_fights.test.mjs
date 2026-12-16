@@ -28,8 +28,9 @@ test("fights: no iframe before click; facade uses the thumbnail", () => {
 });
 test("fights: each warning is a closed chip; the sentence opens on a tap", () => {
   const b = all.find(x => x.dont_die.length > 3) || all[0], h = F.detail(g, items, b.key);
-  assert.equal((h.match(/<details class='dd'>/g) || []).length, b.dont_die.length); assert.doesNotMatch(h, /<details[^>]* open/);
-  for (const m of h.matchAll(/<summary>(.*?)<\/summary>/g)) assert.ok(m[1].replace(/<[^>]+>/g, "").split(/\s+/).length <= 6, m[1]);
+  assert.equal((h.match(/<(details|p) class='(note )?dd'>/g) || []).length, b.dont_die.length); assert.doesNotMatch(h, /<details[^>]* open/);
+  for (const m of h.matchAll(/<summary>(.*?)<\/summary>/g)) assert.ok(m[1].replace(/<span class='fu'>.*?<\/span>/g, "").replace(/<[^>]+>/g, "").split(/\s+/).length <= 6, m[1]);
+  for (const x of all) assert.ok(!/…<\/summary><span>/.test(F.detail(g, items, x.key)), "a cut-off title repeated by the sentence under it: " + x.name);
 });
 test("fights: every boss has a button that wears its kit", () => {
   for (const b of all) { assert.match(F.detail(g, items, b.key), new RegExp("data-wear='" + b.key + "'")); assert.equal(F.find(g, b.key), b); }

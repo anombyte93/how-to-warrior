@@ -10,7 +10,12 @@
   const ui = { tab: "item", q: "", shut: window.matchMedia("(max-width: 860px)").matches ? { attr: true, phys: true, def: true, sets: true, buy: true } : {}, hide: { raid: false, pvp: true, exalted: true, unseen: false } };
   const press = { stance: "zerk", rend: true, targets: 1, targetPct: 100, rage: 40, ready: { bloodthirst: true }, proc: {} };
   const $ = s => document.querySelector(s), put = (sec, html) => { $("[data-sec='" + sec + "']").innerHTML = html; };
-  const tips = () => { if (window.$WowheadPower && window.$WowheadPower.refreshLinks) window.$WowheadPower.refreshLinks(); };
+  // what a tooltip adds from the kit on screen: the enchant on it, and how much of its set is worn
+  function tipInfo(p) {
+    const it = p.kind === "item" ? items[String(p.id)] || {} : {}, sid = p.kind === "set" ? p.id : it.set, worn = M.SLOTS.map(s => items[String(M.id(kit, s))]).filter(x => x && sid && String(x.set) === String(sid)).map(x => x.n);
+    const e = p.ench && (U.own(g.enchants, String(it.t)) || []).find(x => x.id === p.ench);
+    return { ench: e ? e.name.replace(/^Enchant [^-]+- /, "") : "", set: sid ? { count: worn.length, worn } : null };
+  }
   const q = v => CSS.escape(String(v)), refocus = s => { const el = $(s); if (el) el.focus({ preventScroll: true }); };
 
   const preset = () => opt.p === "mine" && imp ? { key: "mine", group: "Yours", label: "My gear", kits: { st: mineKit("st"), mt: mineKit("mt") } } : M.preset(g, opt.p);
@@ -34,9 +39,9 @@
   }
   function drawAll() {
     drawTab(); drawKit(); drawFights(); put("rotation", V.render(g, opt.rot, press)); put("talents", T.render(g, opt.talents));
-    put("cons", F.consumables(g) + F.typeChips(g, items)); tips();
+    put("cons", F.consumables(g) + F.typeChips(g, items));
   }
-  const wear = k => { kit = M.copy(k); drawKit(); tips(); };
+  const wear = k => { kit = M.copy(k); drawKit(); };
   function openPicker(s) { slot = s; ui.q = ""; ui.tab = "item"; drawPicker(); if (!$("#picker").open) $("#picker").showModal(); }
   function drawPicker() { $("#picker").innerHTML = G.picker(g, items, opt.scen, slot, kit, ui, opt.p); }
   const close = () => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); };
@@ -69,13 +74,13 @@
     if ((b = at("[data-rank]"))) { const r = K.rows(g, opt.pool, opt.scen)[Number(b.dataset.rank)]; if (!r) return;
       opt.p = opt.pool === "pre" ? "pre_unseen" : "phase1"; wear(r.kit); refocus("[data-rank='" + q(b.dataset.rank) + "']"); return; }
     if ((b = at("[data-wear]"))) { const x = F.find(g, b.dataset.wear); if (x) { opt.p = "phase1"; opt.tab = "gear"; drawTab(); wear(x.kit); window.scrollTo(0, 0); } return; }
-    if ((b = at("[data-boss]"))) { const was = b.dataset.boss; opt.boss = opt.boss === was ? "" : was; drawFights(); save(); tips(); refocus("[data-boss='" + q(was) + "']");
+    if ((b = at("[data-boss]"))) { const was = b.dataset.boss; opt.boss = opt.boss === was ? "" : was; drawFights(); save(); refocus("[data-boss='" + q(was) + "']");
       if (opt.boss) $("[data-sec='boss']").scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
     if ((b = at("[data-stance]"))) { press.stance = b.dataset.stance; put("rotation", V.render(g, opt.rot, press)); refocus("[data-stance='" + press.stance + "']"); return; }
     if ((b = at("[data-opt]"))) { const o = b.dataset.opt, v = b.dataset.val, swapped = !M.same(kit, base()); opt[o] = v;
       if (o === "scen") { if (!swapped) kit = M.copy(base()); drawKit(); } else if (o === "pool") drawKit(); else if (o === "raid") { opt.boss = ""; drawFights(); }
       else if (o === "talents") put("talents", T.render(g, v)); else if (o === "rot") put("rotation", V.render(g, v, press));
-      save(); tips(); refocus("[data-opt='" + q(o) + "'][data-val='" + q(v) + "']"); return; }
+      save(); refocus("[data-opt='" + q(o) + "'][data-val='" + q(v) + "']"); return; }
     if (at("[data-import]")) { $("#import").showModal(); $("#paste").focus(); return; }
     if (at("[data-about]")) { $("#about").innerHTML = F.about(g); $("#about").showModal(); }
   });
@@ -99,6 +104,7 @@
   $("#paste").addEventListener("keydown", e => { if (e.key === "Enter") $("#read").click(); });
   $("#forget").addEventListener("click", () => { imp = null; opt.w = ""; if (opt.p === "mine") opt.p = "phase1"; $("#paste").value = ""; try { localStorage.removeItem(STORE); } catch (_) {} kit = M.copy(base()); close(); drawAll(); });
 
+  window.GuideTip.start(tipInfo);
   async function init() {
     const h = new URLSearchParams(location.hash.slice(1)); for (const k of Object.keys(opt)) if (h.get(k)) opt[k] = h.get(k);
     [g, items] = await Promise.all(["guide", "items"].map(n => fetch("data/" + n + ".json").then(r => r.json())));

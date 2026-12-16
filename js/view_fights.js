@@ -39,7 +39,9 @@
   function lines(xs, cls, abilities) {
     return "<div class='warns'>" + (xs || []).map(x => { const a = (abilities || []).find(a => x.toLowerCase().includes(a.name.toLowerCase()));
       const w = x.split(/\s+/), short = a ? a.name : w.slice(0, 4).join(" ").replace(/[,;:.]+$/, "") + (w.length > 4 ? "…" : "");
-      return "<details class='" + cls + "'><summary>" + (a ? U.ic(a.icon, 28, "") : "") + U.esc(short) + "</summary><span>" + U.esc(x) + "</span></details>"; }).join("") + "</div>";
+      if (a) return "<details class='" + cls + "'><summary>" + U.ic(a.icon, 28, "") + U.esc(short) + "</summary><span>" + U.esc(x) + "</span></details>";
+      if (w.length <= 4) return "<p class='note " + cls + "'>" + U.esc(x) + "</p>";        // nothing more to open
+      return "<details class='" + cls + "'><summary><span class='sh'>" + U.esc(short) + "</span><span class='fu'>" + U.esc(x) + "</span></summary></details>"; }).join("") + "</div>";
   }
   function detail(g, items, key) {
     const b = typeof key === "string" ? find(g, key) : null;
@@ -56,11 +58,11 @@
   const spaced = s => String(s).replace(/([a-z])([A-Z])/g, "$1 $2");
   function typeChips(g, items) {
     return "<h4>Swap by monster or terrain</h4><div class='chips'>" + g.types.filter(t => t.swaps.length).map(t => "<div class='chip'><b>" + U.esc(spaced(t.label)) + "</b><span>" +
-      t.swaps.map(s => { const it = items[String(s.to)] || {}; return "<a class='iw q" + (it.q || 0) + "' href='" + U.wh(s.to) + "' target='_blank' rel='noopener' data-wowhead='item=" + Number(s.to) + "&domain=forever' aria-label='" + U.esc(it.n || "") + "'>" +
+      t.swaps.map(s => { const it = items[String(s.to)] || {}; return "<a class='iw q" + (it.q || 0) + "' href='" + U.wh(s.to) + "' target='_blank' rel='noopener' data-tip='item:" + Number(s.to) + "\' aria-label='" + U.esc(it.n || "") + "'>" +
         U.ic(it.i, 40, "") + "</a>"; }).join("") + "</span></div>").join("") + "</div>";
   }
   function consumables(g) {
-    return "<div class='cons'>" + g.consumables.map(c => "<a class='con' href='" + U.wh(c.id) + "' target='_blank' rel='noopener' data-wowhead='item=" + Number(c.id) + "&domain=forever'>" +
+    return "<div class='cons'>" + g.consumables.map(c => "<a class='con' href='" + U.wh(c.id) + "' target='_blank' rel='noopener' data-tip='item:" + Number(c.id) + "\'>" +
       U.ic(c.icon, 44, "") + "<span>" + U.esc(c.name) + "</span></a>").join("") + "</div>";
   }
   const about = g => "<div class='mh'><b>How the numbers were made</b><button type='button' class='x' data-close aria-label='Close'>&times;</button></div><div class='mb'><ul><li>" + U.esc(g.meta.sim) +

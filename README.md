@@ -26,4 +26,4 @@ python3 -m http.server 8000   # then open http://localhost:8000
 npm test                      # node 20+
 ```
 
-Not affiliated with Blizzard, Wowhead or wowsims. Item links and icons load from Wowhead.
+Not affiliated with Blizzard, Wowhead or wowsims. Icons and tooltips load from Wowhead; hover for details, Ctrl+click to open it there.

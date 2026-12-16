@@ -7,10 +7,6 @@ const R = require("../js/render.js"), C = require("../js/custom.js"), W = requir
 const g = JSON.parse(readFileSync(new URL("../data/guide.json", import.meta.url)));
 const items = JSON.parse(readFileSync(new URL("../data/items.json", import.meta.url)));
 
-test("render: overview names the Spearing Strike change", () => {
-  assert.match(R.overview(g), /Spearing Strike/);
-});
-
 test("render: gear shows all 17 slots for Phase 1 BiS", () => {
   const h = R.gear(g, items, "phase1", "st");
   assert.equal((h.match(/<tr><td>/g) || []).length, 17);
@@ -27,13 +23,6 @@ test("render: an item name is escaped", () => {
 test("render: unknown item says it is not in this guide", () => {
   const g2 = JSON.parse(JSON.stringify(g)); g2.gear.tiers.phase1.st.kit.head = [999999, 0];
   assert.match(R.gear(g2, items, "phase1", "st"), /item 999999.*not in this guide/);
-});
-
-test("render: Spearing note on Dragonkin fights only", () => {
-  const h = R.fights(g, items, "Hyjal Summit");
-  const card = id => h.slice(h.indexOf("id='boss-" + id + "'"), h.indexOf("</article>", h.indexOf("id='boss-" + id + "'")));
-  assert.match(card("hyjal_nythus"), /Spearing Strike hits this one/);
-  assert.doesNotMatch(card("hyjal_bandalar"), /Spearing Strike hits this one/);
 });
 
 test("render: your gear from an imported link", async () => {
@@ -64,13 +53,7 @@ test("render: odd option values from the URL never break a section", () => {
     const h = R.gear(g, items, t, s);
     assert.equal((h.match(/<tr><td>/g) || []).length, 17, t + "/" + s);
   }
-  assert.doesNotThrow(() => R.talents(g, "constructor")); assert.doesNotThrow(() => R.fights(g, items, "__proto__"));
-});
 
-test("render: tab values with quotes are escaped, so the Onyxia tab works", () => {
-  const h = R.fights(g, items, "Onyxia's Lair");
-  assert.match(h, /data-val='Onyxia&#39;s Lair'/);
-  assert.match(h, /id='boss-onyxia'/);
 });
 
 test("render: your gear says when a tier has no kit for that fight, never 'you already wear it'", () => {

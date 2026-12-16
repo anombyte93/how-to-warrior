@@ -34,31 +34,6 @@
   const fmt = n => n == null ? "-" : (Math.round(n * 10) / 10).toFixed(1);
   const mmss = s => Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0");
 
-  function overview(g) {
-    return "<p class='lead'>Fury dual-wields two fast one-handers, lives in Berserker Stance and turns rage into Bloodthirst, Whirlwind and Heroic Strike. " +
-      "Since the 15 Dec 2026 hotfix it also dips into Battle Stance every 15 seconds for Spearing Strike, which now gives rage instead of costing it.</p>" +
-      "<ul><li>Hit: 8% makes your specials stop missing against bosses. Past that, hit still helps your white swings.</li>" +
-      "<li>Strength and Attack Power beat Agility one for one; crit is strong once you are hit capped.</li>" +
-      "<li>Death Wish, Recklessness and your potions are planned per fight, below.</li></ul>" +
-      "<p class='muted'>Numbers come from " + esc(g.meta.sim) + ", " + esc(g.meta.faction) + " items, Spearing Strike talents.</p>";
-  }
-
-  function talents(g, cur) {
-    const t = g.talents.find(x => x.key === cur) || g.talents[0];   // find() compares values, so URL text is safe here
-    const gain = t.gain ? "<p class='gain'>Against the build without it: +" + fmt(t.gain.st) + " DPS on one target, +" + fmt(t.gain.mt) +
-      " with adds, +" + fmt(t.gain.giant) + " on Giants and Dragonkin.</p>" : "";
-    return tabs("talents", g.talents.map(x => [x.key, x.label]), t.key) +
-      "<p><code class='talent'>" + esc(t.string) + "</code> <a target='_blank' rel='noopener' href='https://wowsims.com/forever/warrior/dps/'>open wowsims</a></p>" +
-      gain + "<ul>" + t.notes.map(n => "<li>" + esc(n) + "</li>").join("") + "</ul>";
-  }
-
-  function rotation(g, cur) {
-    const key = cur === "mt" ? "mt" : "st";
-    return tabs("rot", [["st", "One target"], ["mt", "Packs and adds"]], key) +
-      "<ol class='prio'>" + g.rotation[key].map(x => "<li>" + esc(x) + "</li>").join("") + "</ol>" +
-      "<h3>Cooldowns and potions</h3><ul>" + g.rotation.cooldowns.map(x => "<li>" + esc(x) + "</li>").join("") + "</ul>";
-  }
-
   function stats(g) {
     return "<ul>" + g.stats.notes.map(x => "<li>" + esc(x) + "</li>").join("") + "</ul>";
   }
@@ -94,31 +69,27 @@
       "<div class='scroll'><table><thead><tr><th>Slot</th><th>Best</th><th>Next best</th></tr></thead><tbody>" + rows + "</tbody></table></div>";
   }
 
+  function overview(g) {
+    const t = g.gear.tiers, sp = (g.talents.find(x => x.key === "spear") || {}).gain || {};
+    const tile = (big, small, icon) => "<div class='tile'>" + (icon ? "<img class='ic' width='40' height='40' alt='' src='https://wow.zamimg.com/images/wow/icons/large/" + icon + ".jpg'>" : "") +
+      "<b>" + big + "</b><small>" + esc(small) + "</small></div>";
+    return "<div class='tiles3'>" + tile(Math.round(t.pre_raid.st.dps) + " DPS", "Pre-raid best in slot", "inv_helmet_03") +
+      tile(Math.round(t.phase1.st.dps) + " DPS", "Phase 1 best in slot", "inv_chest_plate16") +
+      tile("+" + Math.round(sp.st || 0) + " DPS", "from Spearing Strike (15 Dec hotfix)", "ability_warrior_innerrage") + "</div>" +
+      "<p class='lead'>Dual-wield, Berserker Stance, Bloodthirst and Whirlwind. Dip into Battle Stance every 15 s for Spearing Strike.</p>";
+  }
+
   function consumables(g) {
-    return "<ul class='cons'>" + g.consumables.map(c => "<li>" + icon(c.icon) + "<a href='" + wh(c.id) + "' target='_blank' rel='noopener'>" +
-      esc(c.name) + "</a> <span class='muted'>" + esc(c.what) + "</span></li>").join("") + "</ul>" +
-      "<p>Potions: one Mighty Rage about 1 s before the pull, one more in combat at 20% or in the big add phase. Never a third.</p>";
+    return "<div class='cons'>" + g.consumables.map(c => "<a class='con' href='" + wh(c.id) + "' target='_blank' rel='noopener' data-wowhead='item=" + Number(c.id) + "&domain=forever'>" +
+      icon(c.icon) + "<span>" + esc(c.name) + "</span><small>" + esc(c.what) + "</small></a>").join("") + "</div>" +
+      "<p class='muted'>Mighty Rage: one ~1 s before the pull, one at 20% or the big add phase. Never a third.</p>";
   }
 
-  function fights(g, items, raid) {
-    const r = g.fights.find(x => x.raid === raid) || g.fights[0];
-    const list = (title, xs) => xs && xs.length ? "<h4>" + title + "</h4><ul>" + xs.map(x => "<li>" + esc(x) + "</li>").join("") + "</ul>" : "";
-    return tabs("raid", g.fights.map(x => [x.raid, x.raid]), r.raid) + "<div class='cards'>" + r.bosses.map(b =>
-      "<article class='card' id='boss-" + esc(b.key) + "'><h3>" + esc(b.name) + "</h3>" +
-      "<p class='muted'>" + esc(b.types.join(", ") || "mixed") + (b.trash ? "" : " · kill about " + mmss(b.kill_s)) + "</p>" +
-      "<p><b>Death Wish:</b> " + (b.death_wish === 2 ? "two (at the pull and when it is back)" : "one, held for the last 20%") + ".</p>" +
-      (b.spear_bonus ? "<p class='gain'>Spearing Strike hits this one for 75% more.</p>" : "") +
-      "<p><b>Gear:</b> " + (b.swaps.length ? b.swaps.map(s => SLOT_LABEL[s.slot] + ": " + itemLink(s.to, items)).join("; ") : "the Phase 1 BiS kit, no swap") + "</p>" +
-      list("Mechanics", b.mechanics) + list("Don't die", b.dont_die) + list("Timings", b.timings) + "</article>").join("") + "</div>";
+  function r14(g) {
+    return "<div class='tiles3'><div class='tile'><b>24,750</b><small>Rank Points for Rank 14</small></div><div class='tile'><b>Week 9-10</b><small>earliest, if capped</small></div>" +
+      "<div class='tile'><b>+0 DPS</b><small>Rank 14 gear over the Phase 1 raid kit</small></div></div>" +
+      "<details class='more'><summary>Details</summary><ul>" + g.r14.summary.map(x => "<li>" + esc(x) + "</li>").join("") + "</ul><p class='muted'>Reported or datamined, not confirmed by Blizzard.</p></details>";
   }
-
-  function types(g, items) {
-    return "<div class='scroll'><table><thead><tr><th>Against</th><th>Swap in (Phase 1 BiS)</th></tr></thead><tbody>" + g.types.map(t =>
-      "<tr><td>" + esc(t.kind) + ": " + esc(t.label) + "</td><td>" + (t.swaps.length ? t.swaps.map(s => itemLink(s.to, items)).join("; ") :
-        "<span class='muted'>same as single target</span>") + "</td></tr>").join("") + "</tbody></table></div>";
-  }
-
-  function r14(g) { return "<ul>" + g.r14.summary.map(x => "<li>" + esc(x) + "</li>").join("") + "</ul><p class='muted'>Rank details are reported or datamined, not confirmed by Blizzard.</p>"; }
 
   function yourGear(imp, g, items, C, tier, scen) {
     if (!imp) return "";
@@ -142,12 +113,12 @@
   }
 
   function method(g) {
-    return "<p>Every number on this page is a <a href='https://wowsims.com/forever/warrior/dps/' target='_blank' rel='noopener'>wowsims</a> simulation (" +
-      esc(g.meta.sim) + "), 20,000 fights per final result on two independent seeds. Fights: " + esc(g.meta.fights.st) + "; " + esc(g.meta.fights.mt) +
-      "; " + esc(g.meta.fights.boss) + ". Boss notes are written from those logs and the encounter journal. Items: " + esc(g.meta.faction) + ".</p>" +
-      "<p class='muted'>Not affiliated with Blizzard, Wowhead or wowsims. Item links and icons load from Wowhead.</p>";
+    return "<ul><li>" + esc(g.meta.sim) + ", 20,000 fights per final result, two independent seeds.</li><li>Single target: " + esc(g.meta.fights.st) +
+      ".</li><li>Multi-target: " + esc(g.meta.fights.mt) + ".</li><li>Raid fights: " + esc(g.meta.fights.boss) + ". Items: " + esc(g.meta.faction) + ".</li>" +
+      "<li>Videos are other creators' YouTube guides, credited on YouTube. Icons and item links load from Wowhead.</li></ul>" +
+      "<p class='muted'>Not affiliated with Blizzard, Wowhead or wowsims.</p>";
   }
 
-  const api = { SLOTS, TIERS, SCENS, esc, overview, talents, rotation, stats, gear, enchants, consumables, fights, types, r14, yourGear, method };
+  const api = { SLOTS, TIERS, SCENS, esc, overview, stats, gear, enchants, consumables, r14, yourGear, method };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.GuideRender = api;
 })(typeof window !== "undefined" ? window : globalThis);

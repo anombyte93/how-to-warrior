@@ -1,8 +1,12 @@
 # This Is How to Warrior
 
-A Fury Warrior guide for **WoW Forever, Phase 1**, built from simulations rather than opinion:
-talents, rotation, hit cap, gear for three tiers (pre-raid, Phase 1 best in slot, with Rank 14 and Exalted reps),
-every enchant, consumables, every raid fight with its mechanics and gear swaps, and gear for each monster type.
+A Fury Warrior guide for **WoW Forever, Phase 1**, built from simulations rather than opinion, and made to click rather than read:
+
+- **Gear** as a character sheet: tap any slot for its ranked options, with DPS bars and the best enchant.
+- **Talents** as the three trees, with the one point that changed highlighted.
+- **Rotation** as icons, plus a "what do I press?" widget (rage, target health, targets, what is ready).
+- **Fights**: every boss as a tile, with a cooldown timeline, gear swaps, the warnings that matter, and a boss-guide video.
+- Monster types, consumables and Rank 14 at a glance.
 
 **Your gear:** paste your wowsims link (wowsims.com/forever, *Copy Link*) and the page shows your hit, your upgrades,
 your missing enchants and a "Try it in wowsims" link for each swap. It all runs in your browser; nothing is sent anywhere.

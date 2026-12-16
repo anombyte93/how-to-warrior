@@ -2,29 +2,27 @@
 (function (root) {
   "use strict";
   const node = typeof module !== "undefined" && module.exports;
-  const U = node ? require("./ui.js") : root.GuideUI;
+  const U = node ? require("./ui.js") : root.GuideUI, R = node ? require("./rotation_words.js") : root.RotationWords;
   const TYPE_ICON = { Humanoid: "inv_misc_head_human_01", Undead: "spell_shadow_raisedead", Dragonkin: "inv_misc_head_dragon_black",
     Beast: "ability_hunter_pet_wolf", Elemental: "spell_frost_summonwaterelemental", Giant: "ability_racial_avatar" };
   const SLOT = { head: "Head", neck: "Neck", shoulder: "Shoulders", back: "Back", chest: "Chest", wrist: "Wrists", hands: "Hands", waist: "Waist",
     legs: "Legs", feet: "Feet", finger1: "Ring", finger2: "Ring", trinket1: "Trinket", trinket2: "Trinket", mh: "Main hand", oh: "Off hand", ranged: "Ranged" };
   const bossIcon = b => b.icon || (b.boss_icon) || TYPE_ICON[(b.types || [])[0]] || (b.trash ? "ability_warrior_cleave" : "achievement_boss_onyxia");
   const find = (g, key) => { for (const r of g.fights) for (const b of r.bosses) if (b.key === key) return b; return null; };
-  function tiles(g, raid, open) {
+  // the row of round portraits: one raid at a time
+  function strip(g, raid, open) {
     const r = g.fights.find(x => x.raid === raid) || g.fights[0];
-    return U.tabs("raid", g.fights.map(x => [x.raid, x.raid]), r.raid) + "<div class='tiles'>" + r.bosses.map(b =>
-      "<button type='button' class='bt' data-boss='" + U.esc(b.key) + "' aria-expanded='" + (b.key === open) + "' aria-label='" + U.esc(b.name) + "'>" + U.ic(bossIcon(b), 56) +
-      "<span class='bn'>" + U.esc(b.name) + "</span><span class='badges'>" + (b.types || []).map(t => "<span class='badge'>" + U.esc(t) + "</span>").join("") +
-      (b.spear_bonus ? "<span class='badge gold'>Spearing +75%</span>" : "") + (b.video ? "<span class='badge cyan'>&#9654; video</span>" : "") + "</span></button>").join("") + "</div>";
+    return U.tabs("raid", g.fights.map(x => [x.raid, x.raid]), r.raid) + "<div class='faces' role='group' aria-label='Bosses'>" + r.bosses.map(b => "<button type='button' class='face' data-boss='" + U.esc(b.key) + "' aria-pressed='" + (b.key === open) + "'>" + U.ic(bossIcon(b), 56) + "<span>" + U.esc(b.name.replace(/,.*| \(.*/, "")) + "</span></button>").join("") + "</div>";
   }
   // Markers: Death Wish at the pull and again at 3:00 (kills of 3:15+) or once at 20%; Recklessness in the last ~35 s;
   // Mighty Rage at the times the sim drank it (ready + rage 30 or less: Forever has no potion lockout, every 2:00, 16 Dec).
   function timeline(g, b) {
-    const k = Math.max(30, b.kill_s || 180), pct = s => Math.max(0, Math.min(100, (s / k) * 100));
+    const k = Math.max(30, b.kill_s || 180), pct = s => Math.max(0, Math.min(100, (s / k) * 100)), d = R.deathWish(k, b.trash);
     const A = n => U.own(g.abilities, n) || {};
     const ms = [];
-    if (b.death_wish === 2) ms.push([0, "death_wish", "Death Wish at the pull"], [Math.min(180, k), "death_wish", "Death Wish again"]);
-    else ms.push([k * 0.8, "death_wish", "Death Wish at 20%"]);
-    ms.push([Math.max(0, k - 35), "recklessness", "Recklessness, last ~35 s"]);
+    if (d.dwPull) { ms.push([0, "death_wish", "Death Wish in the pull"]); if (k >= 198) ms.push([Math.min(180, k), "death_wish", "Death Wish again"]); }
+    else ms.push([Math.min(k - 31, k * 0.8 - 2), "death_wish", "Death Wish " + d.at]);
+    ms.push([Math.max(0, k * 0.8 - 1.5), "recklessness", "Recklessness, just before Execute"]);
     const pots = Array.isArray(b.potions) && b.potions.length ? b.potions : (() => { const t = []; for (let x = 10; x < k - 5; x += 120) t.push(x); return t; })();
     pots.filter(x => x >= 0 && x <= k).forEach((x, i) => ms.push([x, "potion", "Mighty Rage #" + (i + 1) + " (rage 30 or less)"]));
     ms.sort((x, y) => x[0] - y[0]);
@@ -32,42 +30,43 @@
     const html = ms.map(([s, a, t]) => { const x = pct(s); let r = 0; while (rows[r] !== undefined && x - rows[r] < 6) r++; rows[r] = x;
       return "<span class='mk' style='left:" + x.toFixed(1) + "%;top:" + (-36 - r * 32) + "px' title='" + U.esc(t + " · " + U.mmss(s)) + "'>" +
         U.ic(A(a).icon, 30, t) + "</span>"; }).join("");
-    return "<div class='tl' style='margin-top:" + (24 + rows.length * 32) + "px'><div class='tlbar'>" + html + "<span class='exe' style='left:80%'></span></div><div class='tlax'><span>0:00</span><span>20% ≈ " +
+    return "<div class='tl' style='margin-top:" + (24 + rows.length * 32) + "px'><div class='tlbar'>" + html + "<span class='exe' style='left:80%'></span></div><div class='tlax'><span>0:00</span><span class='ex20'>20% at " +
       U.mmss(k * 0.8) + "</span><span>" + U.mmss(k) + "</span></div></div>";
   }
-  // a warning is an icon with two or three words; the sentence opens on a tap
-  function lines(xs, cls, abilities) {
-    return "<div class='warns'>" + (xs || []).map(x => { const a = (abilities || []).find(a => x.toLowerCase().includes(a.name.toLowerCase()));
-      const w = x.split(/\s+/), short = a ? a.name : w.slice(0, 4).join(" ").replace(/[,;:.]+$/, "") + (w.length > 4 ? "…" : "");
-      if (a) return "<details class='" + cls + "'><summary>" + U.ic(a.icon, 28, "") + U.esc(short) + "</summary><span>" + U.esc(x) + "</span></details>";
-      if (w.length <= 4) return "<p class='note " + cls + "'>" + U.esc(x) + "</p>";        // nothing more to open
-      return "<details class='" + cls + "'><summary><span class='sh'>" + U.esc(short) + "</span><span class='fu'>" + U.esc(x) + "</span></summary></details>"; }).join("") + "</div>";
-  }
-  function detail(g, items, key) {
-    const b = typeof key === "string" ? find(g, key) : null;
-    if (!b) return "";
-    const swaps = b.swaps.length ? b.swaps.map(s => "<span class='sw'>" + U.itemLink(s.to, items, 36) + "<small>" + U.esc(SLOT[s.slot] || s.slot) + "</small></span>").join("")
-      : "<span class='muted'>No swap</span>";
-    return "<div class='bd'><div class='bdh'>" + U.ic(bossIcon(b), 56) + "<div><h3>" + U.esc(b.name) + "</h3><b class='up'>" + Math.round(b.dps) + " DPS</b> <span class='muted'>" + U.esc((b.types || []).join(", ") || "mixed") +
-      (b.trash ? "" : " · kill ≈ " + U.mmss(b.kill_s)) + "</span></div></div>" +
-      "<div class='bdg'><div>" + (b.trash ? "" : "<h4>Cooldowns</h4>" + timeline(g, b)) + "<h4>Swap in</h4><div class='sws'>" + swaps + "<button type='button' class='prime' data-wear='" + U.esc(b.key) + "'>Wear this kit</button></div>" +
-      (b.dont_die.length ? "<h4>Don't die</h4>" + lines(b.dont_die, "dd", b.abilities) : "") +
-      (b.mechanics.length ? "<h4>Damage</h4>" + lines(b.mechanics, "mx", b.abilities) : "") + "</div>" +
-      "<div>" + U.yt(b.video, b.name + " guide") + "</div></div></div>";
+  // v = { d, e }: inside the error it is a tie
+  const sg = x => Math.abs(x.d) <= Math.max(1, x.e || 0) ? "<b class='muted'>tie</b>" : sgn(x.d);
+  const sgn = v => "<b class='" + (v > 0.5 ? "up" : v < -0.5 ? "down" : "") + "'>" + (v > 0 ? "+" : v < 0 ? "&minus;" : "") + U.fmt(Math.abs(v)) + " DPS</b>";
+  // a sentence with the boss's abilities picked out
+  const rich = (x, abl) => { let h = U.esc(x); for (const a of abl || []) { const n = U.esc(a.name); if (h.includes(n)) h = h.replace(n, "<span class='abl'>" + U.ic(a.icon, 22, "") + "<b>" + n + "</b></span>"); } return h; };
+  const sec = (id, over, title, body) => body ? "<section class='gsec' id='g-" + id + "'><header><small>" + U.esc(over) + "</small><h3>" + title + "</h3></header><div>" + body + "</div></section>" : "";
+  const fact = (k, v) => "<div class='fact'><small>" + k + "</small><b>" + v + "</b></div>";
+  const val = v => v === "worn" ? 0 : v ? v.d : -1e6;
+  // a time after the usual kill only happens on a slower one
+  const late = (x, b) => U.esc(x).replace(/~?(\d{1,2}):(\d\d)/g, (m, a, c) => !b.trash && Number(a) * 60 + Number(c) >= b.kill_s ? "<span class='late'>" + m + "</span>" : m);
+  // one boss, in the order raid guides use: title, introduction, quick plan, mechanics, your gear. mine = { dps, se, gains: { "slot:id": {d, e} }, all, busy, who }
+  function guide(g, items, key, mine) {
+    const b = typeof key === "string" ? find(g, key) : null; if (!b) return "<p class='lead'>Pick a boss.</p>";
+    const raid = g.fights.find(r => r.bosses.includes(b)).raid, f = R.forBoss(b), m = mine || {}, type = (b.types || []).join(", ") || "Mixed", nm = b.name.replace(/ \(.*/, "");
+    const intro = "<p>" + U.esc(nm) + (b.trash ? " is pack fighting: Whirlwind and Cleave do the work." : " is " + (f.mode === "mt" ? "a fight with " + b.n + " enemies at once." : (b.n || 1) > 1 ? "one boss with adds that come and go." : "one target from start to finish.")) + " " + (b.dont_die.length ? "The thing most likely to kill you: " + U.esc(((b.abilities || []).find(a => b.dont_die[0].includes(a.name)) || { name: b.dont_die[0].split(/[:,;.]/)[0] }).name) + "." : "") + "</p><div class='facts'>" +
+      fact("Kill time", b.trash ? "40 s a pack" : "about " + U.mmss(b.kill_s)) + fact("Enemy type", U.esc(type)) + fact("Enemies", b.trash ? "a pack" : (b.n || 1) > 1 ? b.steady ? b.n + " all fight" : "1 + " + (b.n - 1) + " adds" : "1") + fact("Death Wish", f.dwPull ? "In the pull" : "Hold it") + (b.spear_bonus ? fact("Spearing Strike", "Double damage") : "") + "</div>";
+    const quick = "<ul class='qs'>" + b.dont_die.slice(0, 3).map(x => "<li>" + rich(x, b.abilities) + "</li>").join("") + "<li>" + U.ic("spell_shadow_deathpact", 22, "") + " " + U.esc(f.dw) + "</li></ul>" + (b.trash ? "" : "<h4>Your cooldowns</h4>" + timeline(g, b)) + "<button type='button' class='ghost' data-gorot='" + U.esc(b.key) + "'>See the pull and order for this fight</button>";
+    const times = (b.timings || []).filter(x => !/log|top kills/i.test(x));
+    const mech = b.mechanics.length || times.length ? "<ul class='qs'>" + b.mechanics.map(x => "<li>" + rich(x, b.abilities) + "</li>").join("") + "</ul>" + (times.length ? "<h4>When things happen</h4><ul class='qs'>" + times.map(x => "<li>" + late(x, b) + "</li>").join("") + "</ul>" + (times.some(x => late(x, b).includes("class='late'")) ? "<p class='muted'>Struck-out times come after the usual kill at " + U.mmss(b.kill_s) + ". You only see them if the kill is slower.</p>" : "") : "") : "";
+    const gear = "<p>Every number here is your own gear on this boss, in our sim.</p><div class='mine' aria-live='polite'>" + (m.tank ? "<p class='muted'>Our sim plays Fury only. Pick a Fury kit on the Gear tab.</p>" : (m.dps ? "<div class='big'><b>" + U.fmt(m.dps) + "</b><small>DPS on " + U.esc(m.who || "your gear") + "</small></div>" : "") + "<button type='button' class='prime' data-simboss" + (m.busy ? " disabled" : "") + ">" + (m.busy ? "Working..." : m.dps ? "Run it again" : "Sim my gear on this boss") + "</button>") + "</div>" +
+      (b.swaps.length ? "<h4>Items to try on this boss</h4><div class='swl'>" + b.swaps.map(s => ({ s, v: (m.gains || {})[s.slot + ":" + s.to] })).sort((x, y) => val(y.v) - val(x.v)).map(({ s, v }) => { const it = items[String(s.to)] || {}, low = v && v.d < -Math.max(1, v.e || 0), note = low ? it.set ? "only with the whole set" : "worse on your gear" : "";
+        return "<div class='swr" + (low ? " low" : "") + "'>" + U.itemLink(s.to, items, 40) + "<small>" + U.esc(SLOT[s.slot] || s.slot) + (note ? "<i>" + note + "</i>" : "") + "</small>" + (v === undefined ? "<small class='muted'>not worked out yet</small>" : v === "worn" ? "<small class='up'>you wear it</small>" : sg(v)) + "<button type='button' class='ghost' data-swap='" + s.slot + ":" + s.to + "'>" + (low ? "Try it" : "Wear") + "</button></div>"; }).join("") + "</div>" + (m.gains && m.gains.all ? "<p>All of them together: " + sg(m.gains.all) + ". Set pieces can lose alone and still win together." + "</p>" : "") : "<p class='muted'>No swap beats the normal raid kit here.</p>") + "<button type='button' class='ghost' data-wear='" + U.esc(b.key) + "'>Wear our best kit for this boss</button>" + (b.n > 1 && !b.steady && !b.trash ? "<p class='muted'>Adds in the sim come at even times and live about 10 seconds. A real pull is messier.</p>" : "");
+    const S = [["intro", "Introduction", intro], ["quick", "Quick plan", quick], ["mech", "Mechanics and strategy", mech], ["gear", "Your gear here", gear], ["video", "Video", U.yt(b.video, nm + " guide")]].filter(x => x[2]);
+    return "<article class='bg'><div class='bgm'><header class='bgt'><div><small>" + U.esc(raid) + "</small><h2>" + U.esc(nm) + "</h2><small>Fury Warrior boss guide</small></div>" + U.ic(bossIcon(b), 96, "") + "</header>" + S.map(([id, t, h]) => sec(id, id === "intro" ? "" : nm, t, h)).join("") + "</div><nav class='bgn' aria-label='On this page'>" + S.map(([id, t]) => "<button type='button' data-gsec='" + id + "'>" + t + "</button>").join("") + "</nav></article>";
   }
   const spaced = s => String(s).replace(/([a-z])([A-Z])/g, "$1 $2");
-  function typeChips(g, items) {
-    return "<h4>Swap by monster or terrain</h4><div class='chips'>" + g.types.filter(t => t.swaps.length).map(t => "<div class='chip'><b>" + U.esc(spaced(t.label)) + "</b><span>" +
-      t.swaps.map(s => { const it = items[String(s.to)] || {}; return "<a class='iw q" + (it.q || 0) + "' href='" + U.wh(s.to) + "' target='_blank' rel='noopener' data-tip='item:" + Number(s.to) + "\' aria-label='" + U.esc(it.n || "") + "'>" +
-        U.ic(it.i, 40, "") + "</a>"; }).join("") + "</span></div>").join("") + "</div>";
-  }
-  function consumables(g) {
-    return "<div class='cons'>" + g.consumables.map(c => "<a class='con' href='" + U.wh(c.id) + "' target='_blank' rel='noopener' data-tip='item:" + Number(c.id) + "\'>" +
-      U.ic(c.icon, 44, "") + "<span>" + U.esc(c.name) + "</span></a>").join("") + "</div>";
+  // swaps by enemy type, with what each gives on the gear on screen; gains = { "mob:id": {d, e} | "worn" }
+  function typeChips(g, items, plan, gains, busy) {
+    const by = {}; for (const p of plan || []) (by[p.label] = by[p.label] || []).push(p); const all = Object.entries(by); if (!all.length) return "";
+    return "<h3>Swap for the enemy</h3><p class='muted'>What each swap gives your gear on that kind of enemy.</p><div class='chips'>" + all.map(([l, ps]) => "<div class='chip'><b>" + U.esc(spaced(l)) + "</b>" + ps.map(p => { const v = p.same ? "worn" : (gains || {})[p.mob + ":" + p.swap.to]; return "<div class='tsw'>" + U.itemLink(p.swap.to, items, 34) + (v === undefined ? "<small class='muted'>?</small>" : v === "worn" ? "<small class='up'>worn</small>" : sg(v)) + "</div>"; }).join("") + "</div>").join("") + "</div><button type='button' class='ghost' data-types" + (busy ? " disabled" : "") + ">Work them out on my gear</button>";
   }
   const about = g => "<div class='mh'><b>How the numbers were made</b><button type='button' class='x' data-close aria-label='Close'>&times;</button></div><div class='mb'><ul><li>" + U.esc(g.meta.sim) +
-    ", " + U.esc(g.meta.faction) + ".</li><li>Boss: " + U.esc(g.meta.fights.st) + ".</li><li>Adds: " + U.esc(g.meta.fights.mt) + ".</li><li>Kits and rankings are whole-kit sims. &asymp; marks an estimate after you swap something: press Simulate for the real number.</li>" +
+    ", " + U.esc(g.meta.faction) + ".</li><li>Boss: " + U.esc(g.meta.fights.st) + ".</li><li>Adds: " + U.esc(g.meta.fights.mt) + ".</li><li>Kits and rankings are whole-kit sims. &asymp; marks an estimate after you swap something: press Simulate for the real number.</li><li>Gains beside consumables, buffs, enemy types and bosses: 5,000 fights each, made ahead of time for our kits, or in your browser for yours.</li>" +
     "<li>Prices: " + U.esc(g.meta.prices) + "</li><li>Videos belong to their YouTube creators.</li></ul></div>";
-  const api = { tiles, detail, typeChips, consumables, about, find, TYPE_ICON };
+  const api = { strip, guide, timeline, typeChips, about, find };
   if (node) module.exports = api; else root.ViewFights = api;
 })(typeof window !== "undefined" ? window : globalThis);

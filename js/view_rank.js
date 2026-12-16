@@ -23,8 +23,8 @@
     return head + "<ol class='ladder'>" + rs.map((r, i) => {
       const ics = diff(top.kit, r.kit).map(x => { const it = items[String(x)] || {}; return "<span class='iw q" + (it.q || 0) + "'" + U.tip("item:" + x) + ">" + U.ic(it.i, 28, it.n || "") + "</span>"; }).join("");
       const g1 = M.cost(r.kit, items).gold;
-      return row("data-rank='" + i + "'", i + 1, Math.round(r.dps), i ? "&minus;" + U.fmt(top.dps - r.dps) : "DPS",
-        i ? "<span class='ics'>" + ics + "</span>" + (g1 !== g0 ? "<small class='rg'>" + G.gold(g1) + "</small>" : "") : "<span><b>Best</b>" + (g0 ? " <small class='rg'>" + G.gold(g0) + "</small>" : "") + "</span>", M.same(r.kit, kit)); }).join("") + "</ol>" + pairs(g, items, p, scen) + sets(g);
+      return row("data-rank='" + i + "'", i + 1, i ? "&minus;" + U.fmt(top.dps - r.dps) : "Best", i ? "DPS" : "",
+        i ? "<span class='ics'>" + ics + "</span>" + (g1 !== g0 ? "<small class='rg'>" + G.gold(g1) + "</small>" : "") : "<span>" + (g0 ? " <small class='rg'>" + G.gold(g0) + "</small>" : "") + "</span>", M.same(r.kit, kit)); }).join("") + "</ol>" + pairs(g, items, p, scen) + sets(g);
   }
   // two pieces that are better together: both items, the total, and what each does alone, against the kit of that list
   function pairs(g, items, p, scen) {

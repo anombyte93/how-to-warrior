@@ -3,34 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How to Warrior: Fury guide and simulator for WoW Forever, Phase 1</title>
-<meta name="description" content="Fury Warrior guide for WoW Forever Phase 1 with a working simulator in the page: rotation in four steps, talents, stats, gear, consumables, races and every raid fight.">
+<title>How to Warrior: Fury simulator and guide for WoW Forever, Phase 1</title>
+<meta name="description" content="Fury Warrior simulator for WoW Forever Phase 1, in your browser: gear, consumables and buffs with the DPS each one gives, rotation practice, a quiz, stat weights for Pawn and boss guides.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/guide.css">
 </head>
 <body>
-<aside class="side" aria-label="Your kit">
-  <div class="brand"><img width="44" height="44" alt="" src="https://wow.zamimg.com/images/wow/icons/large/ability_warrior_innerrage.jpg"><div><small>WoW Forever</small><h1>How to Warrior</h1><small class="ph">Phase 1</small></div></div>
-  <div class="sidein"><div data-sec="presets" class="presets"></div><div data-sec="side"></div></div>
+<aside class="side" aria-label="Simulator">
+  <div class="brand"><img width="44" height="44" alt="" src="https://wow.zamimg.com/images/wow/icons/large/ability_warrior_innerrage.jpg"><div><small>WoW Forever</small><h1>How to Warrior</h1><small class="ph">Fury, Phase 1</small></div><button type="button" class="ghost impm" data-import>Import my gear</button></div>
+  <div class="sidein" data-sec="side"></div>
 </aside>
 <div class="app">
   <nav class="tabsbar" role="tablist" aria-label="Sections">
-    <button type="button" data-tab="overview">Overview</button><button type="button" data-tab="talents">Talents</button><button type="button" data-tab="rotation">Rotation</button><button type="button" data-tab="sim">Simulator</button><button type="button" data-tab="stats">Stats</button><button type="button" data-tab="gear">Gear</button><button type="button" data-tab="settings">Consumables</button><button type="button" data-tab="races">Races</button><button type="button" data-tab="fights">Fights</button><button type="button" data-tab="tips">Tips</button>
+    <button type="button" role="tab" data-tab="gear">Gear</button><button type="button" role="tab" data-tab="settings">Settings</button><button type="button" role="tab" data-tab="talents">Talents</button><button type="button" role="tab" data-tab="rotation">Rotation</button><button type="button" role="tab" data-tab="results">Results</button><button type="button" role="tab" data-tab="stats">Stats</button><button type="button" role="tab" data-tab="fights" class="gap">Boss guides</button><button type="button" role="tab" data-tab="quiz">Quiz</button><button type="button" role="tab" data-tab="guide">New to Fury?</button>
     <button type="button" class="imp" data-import>Import my gear</button>
   </nav>
   <main>
-    <section data-page="overview"><h2>Fury Warrior</h2><div data-sec="overview"></div></section>
-    <section data-page="talents"><h2>Talents</h2><div data-sec="talents"></div></section>
-    <section data-page="rotation"><h2>Rotation</h2><div data-sec="rotation"></div></section>
-    <section data-page="sim"><h2>Simulator</h2><div data-sec="sim"></div></section>
-    <section data-page="stats"><h2>Stats</h2><div data-sec="stats"></div></section>
-    <section data-page="gear"><h2>Gear</h2><div data-sec="cols"></div></section>
-    <section data-page="settings"><h2>Consumables and professions</h2><div data-sec="cons"></div></section>
-    <section data-page="races"><h2>Races</h2><div data-sec="races"></div></section>
-    <section data-page="fights"><h2>Fights</h2><div data-sec="fights"></div><div data-sec="boss"></div></section>
-    <section data-page="tips"><h2>Tips</h2><div data-sec="tips"></div></section>
+    <section data-page="gear" aria-label="Gear"><div data-sec="cols"></div></section>
+    <section data-page="settings" aria-label="Settings" hidden><div data-sec="settings"></div></section>
+    <section data-page="talents" aria-label="Talents" hidden><div data-sec="talents"></div></section>
+    <section data-page="rotation" aria-label="Rotation" hidden><div data-sec="rotation"></div></section>
+    <section data-page="results" aria-label="Results" hidden><div data-sec="results"></div></section>
+    <section data-page="stats" aria-label="Stats" hidden><h2>Stat weights</h2><div data-sec="stats"></div></section>
+    <section data-page="fights" aria-label="Boss guides" hidden><div data-sec="fights"></div><div data-sec="boss"></div></section>
+    <section data-page="quiz" aria-label="Quiz" hidden><h2>Fury quiz</h2><div data-sec="quiz"></div></section>
+    <section data-page="guide" aria-label="New to Fury" hidden><h2>Fury Warrior</h2><div data-sec="guide"></div></section>
   </main>
-  <footer>Unofficial fan tool, not affiliated with Blizzard, Wowhead or wowsims. <button type="button" class="lnk" data-about>How the numbers were made</button></footer>
+  <footer>Unofficial fan tool, not affiliated with Blizzard, Wowhead or wowsims. <button type="button" class="lnk" data-about>How the numbers were made</button><div data-sec="credits"></div></footer>
 </div>
 <dialog id="picker" aria-label="Choose an item"></dialog>
 <dialog id="about" aria-label="About"></dialog>
@@ -44,17 +43,23 @@
 <script src="js/custom.js"></script>
 <script src="js/press.js"></script>
 <script src="js/model.js"></script>
+<script src="js/setup.js"></script>
+<script src="js/sim_core.js"></script>
+<script src="js/why.js"></script>
+<script src="js/plan_runs.js"></script>
+<script src="js/rotation_words.js"></script>
 <script src="js/view_gear.js"></script>
 <script src="js/view_rank.js"></script>
 <script src="js/view_talents.js"></script>
-<script src="js/rotation_words.js"></script>
 <script src="js/view_rotation.js"></script>
 <script src="js/view_walk.js"></script>
 <script src="js/view_fights.js"></script>
 <script src="js/view_guide.js"></script>
-<script src="js/sim_core.js"></script>
-<script src="js/sim_run.js"></script>
 <script src="js/view_sim.js"></script>
+<script src="js/view_why.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/view_quiz.js"></script>
+<script src="js/sim_run.js"></script>
 <script src="js/tip.js"></script>
 <script src="js/guide.js"></script>
 </body>

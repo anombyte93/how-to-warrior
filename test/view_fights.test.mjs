@@ -1,85 +1,39 @@
+// Boss guides: the order of the sections, the cooldown line, and the numbers from your own gear.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-const require = createRequire(import.meta.url);
-const F = require("../js/view_fights.js");
-const g = JSON.parse(readFileSync(new URL("../data/guide.json", import.meta.url)));
-const items = JSON.parse(readFileSync(new URL("../data/items.json", import.meta.url)));
-const all = g.fights.flatMap(r => r.bosses);
-
-test("fights: tiles for every boss in the raid", () => {
-  for (const r of g.fights) assert.equal((F.tiles(g, r.raid).match(/data-boss=/g) || []).length, r.bosses.length);
+const require = createRequire(import.meta.url), J = n => JSON.parse(readFileSync(new URL("../data/" + n + ".json", import.meta.url)));
+const F = require("../js/view_fights.js"), P = require("../js/plan_runs.js"), R = require("../js/rotation_words.js"), M = require("../js/model.js"), g = P.enemies(J("guide"), J("sim")), items = J("items"), all = g.fights.flatMap(r => r.bosses);
+test("bosses: a portrait for every boss in the raid, one of them open", () => { for (const r of g.fights) { const h = F.strip(g, r.raid, r.bosses[0].key); assert.equal((h.match(/data-boss=/g) || []).length, r.bosses.length); assert.equal((h.match(/class='face'[^>]*aria-pressed='true'/g) || []).length, 1); } });
+test("bosses: sections come in the order raid guides use, and the side list matches them", () => {
+  const order = ["intro", "quick", "mech", "gear", "video"];
+  for (const b of all) { const h = F.guide(g, items, b.key, {}), got = [...h.matchAll(/id='g-(\w+)'/g)].map(m => m[1]), nav = [...h.matchAll(/data-gsec='(\w+)'/g)].map(m => m[1]); assert.deepEqual(got, order.filter(x => got.includes(x)), b.key); assert.deepEqual(nav, got); for (const k of ["intro", "quick", "gear"]) assert.ok(got.includes(k), b.key + " " + k); }
 });
-test("fights: timeline markers in range 0-100%", () => {
-  for (const b of all) for (const m of F.detail(g, items, b.key).matchAll(/class='mk' style='left:([\d.]+)%'/g)) {
-    const x = Number(m[1]); assert.ok(x >= 0 && x <= 100, b.key + " " + x);
-  }
+test("bosses: your own DPS and gains are shown when they exist, and never made up", () => {
+  const b = all.find(x => x.swaps.length > 1), s = b.swaps[0], k = s.slot + ":" + s.to;
+  assert.match(F.guide(g, items, b.key, {}), /not worked out yet/); const h = F.guide(g, items, b.key, { dps: 1234.5, who: "Best in slot", gains: { [k]: { d: 12.3, e: 1 }, all: { d: 20, e: 1 } } }); assert.match(h, /1234\.5/); assert.match(h, /\+12\.3 DPS/); assert.match(h, /\+20\.0 DPS/);
+  assert.doesNotMatch(F.guide(g, items, b.key, { tank: true }), /data-simboss/);
 });
-test("fights: bad video id renders no video", () => {
-  const g2 = JSON.parse(JSON.stringify(g)); const b = g2.fights[0].bosses[0]; b.video = { id: "x\"><script>", start: 0 };
-  const h = F.detail(g2, items, b.key);
-  assert.doesNotMatch(h, /data-yt=/); assert.doesNotMatch(h, /<script/);
-});
-test("fights: no iframe before click; facade uses the thumbnail", () => {
-  const b = all.find(x => x.video);
-  const h = F.detail(g, items, b.key);
-  assert.doesNotMatch(h, /<iframe/); assert.match(h, new RegExp("i\\.ytimg\\.com/vi/" + b.video.id + "/hqdefault\\.jpg"));
-});
-test("fights: each warning is a closed chip; the sentence opens on a tap", () => {
-  const b = all.find(x => x.dont_die.length > 3) || all[0], h = F.detail(g, items, b.key);
-  assert.equal((h.match(/<(details|p) class='(note )?dd'>/g) || []).length, b.dont_die.length); assert.doesNotMatch(h, /<details[^>]* open/);
-  for (const m of h.matchAll(/<summary>(.*?)<\/summary>/g)) assert.ok(m[1].replace(/<span class='fu'>.*?<\/span>/g, "").replace(/<[^>]+>/g, "").split(/\s+/).length <= 6, m[1]);
-  for (const x of all) assert.ok(!/…<\/summary><span>/.test(F.detail(g, items, x.key)), "a cut-off title repeated by the sentence under it: " + x.name);
-});
-test("fights: every boss has a button that wears its kit", () => {
-  for (const b of all) { assert.match(F.detail(g, items, b.key), new RegExp("data-wear='" + b.key + "'")); assert.equal(F.find(g, b.key), b); }
-});
-test("fights: no boss kit needs an Exalted reputation or the neck from a pre-raid claim", () => {
-  const bad = new Set(); for (const b of all) for (const [i] of Object.values(b.kit)) if ((items[String(i)] || {}).rep === "Exalted" && i !== 19325) bad.add(b.name + ": " + items[String(i)].n);
-  assert.deepEqual([...bad], []);
-});
-test("fights: unknown boss key renders nothing harmful", () => {
-  assert.equal(F.detail(g, items, "__proto__"), ""); assert.equal(F.detail(g, items, "constructor"), "");
-});
-test("fights: Spearing badge on Dragonkin/Giant bosses only", () => {
-  const h = F.tiles(g, "Hyjal Summit");
-  const tile = k => h.slice(h.indexOf("data-boss='" + k + "'"), h.indexOf("</button>", h.indexOf("data-boss='" + k + "'")));
-  assert.match(tile("hyjal_nythus"), /Spearing \+75%/); assert.doesNotMatch(tile("hyjal_bandalar"), /Spearing \+75%/);
-});
-test("fights: the Onyxia tab value is escaped, so the tab works", () => {
-  const h = F.tiles(g, "Onyxia's Lair");
-  assert.match(h, /data-val='Onyxia&#39;s Lair'/); assert.match(h, /data-boss='onyxia'/);
-});
-test("fights: odd raid values from the URL fall back to the first raid", () => {
-  assert.doesNotThrow(() => F.tiles(g, "__proto__")); assert.match(F.tiles(g, "constructor"), /data-boss=/);
-});
-test("types: only types with a swap get a card; labels are spaced", () => {
-  const h = F.typeChips(g, items);
-  const withSwap = g.types.filter(t => t.swaps.length).length;
-  assert.equal((h.match(/class='chip'/g) || []).length, withSwap);
-  assert.doesNotMatch(h, /<b>[A-Z][a-z]+[A-Z]/);
+test("bosses: every swap is simmed with that item in that slot, and a worn item changes nothing", () => { for (const b of all) for (const j of P.boss(b, b.kit, {})) { const [, slot, to] = j.id.split(":"); if (slot === "all") continue; const tw = M.TWIN[slot]; assert.ok(M.id(j.kit, slot) === Number(to) || tw && M.id(j.kit, tw) === Number(to), b.key + " " + j.id); } });
+test("bosses: Death Wish goes in the pull only when a second one fits, else before Execute starts", () => {
+  for (const b of all) { const f = R.forBoss(b), h = F.guide(g, items, b.key, {}); if (b.trash) { assert.ok(f.dwPull); assert.doesNotMatch(h, /class=.tl./); continue; } assert.equal(f.dwPull, b.kill_s >= 198, b.key); const m = marks(h).filter(x => /Death Wish/.test(x.t)); assert.equal(m.length, f.dwPull ? 2 : 1, b.key); if (!f.dwPull) assert.ok(m[0].x < 80, b.key); }
 });
 const marks = h => [...h.matchAll(/class='mk' style='left:([\d.]+)%;top:(-?\d+)px' title='([^']*)'/g)].map(m => ({ x: Number(m[1]), y: Number(m[2]), t: m[3] }));
-test("fights: timeline icons never sit on top of each other", () => {
-  for (const b of all.filter(x => !x.trash)) { const ms = marks(F.detail(g, items, b.key)); assert.ok(ms.length >= 3, b.key + " markers " + ms.length);
-    for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++)
-      assert.ok(Math.abs(ms[i].x - ms[j].x) >= 6 || ms[i].y !== ms[j].y, b.key + ": " + ms[i].t + " / " + ms[j].t); }
+test("bosses: timeline icons stay inside the line and never sit on top of each other", () => {
+  for (const b of all.filter(x => !x.trash)) { const ms = marks(F.guide(g, items, b.key, {})); assert.ok(ms.length >= 3, b.key); for (const m of ms) assert.ok(m.x >= 0 && m.x <= 100); for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) assert.ok(Math.abs(ms[i].x - ms[j].x) >= 6 || ms[i].y !== ms[j].y, b.key + ": " + ms[i].t + " / " + ms[j].t); }
 });
-test("fights: potions are at least 2:00 apart (Forever potion cooldown), none before the pull", () => {
-  for (const b of all.filter(x => !x.trash)) {
-    const k = Math.max(30, b.kill_s), ts = marks(F.detail(g, items, b.key)).filter(m => /Mighty Rage/.test(m.t)).map(m => m.x / 100 * k).sort((x, y) => x - y);
-    assert.ok(ts.length >= 1, b.key);
-    for (let i = 1; i < ts.length; i++) assert.ok(ts[i] - ts[i - 1] >= 119, b.key + " " + ts);
-  }
+test("bosses: potions are at least 2:00 apart", () => { for (const b of all.filter(x => !x.trash)) { const k = Math.max(30, b.kill_s), ts = marks(F.guide(g, items, b.key, {})).filter(m => /Mighty Rage/.test(m.t)).map(m => m.x / 100 * k).sort((x, y) => x - y); assert.ok(ts.length >= 1, b.key); for (let i = 1; i < ts.length; i++) assert.ok(ts[i] - ts[i - 1] >= 119, b.key + " " + ts); } });
+test("bosses: a bad video id renders no video, and no iframe before a click", () => { const g2 = JSON.parse(JSON.stringify(g)), b = g2.fights[0].bosses[0]; b.video = { id: "x\"><script>", start: 0 }; const h = F.guide(g2, items, b.key, {}); assert.doesNotMatch(h, /data-yt=|<script/); const v = all.find(x => x.video); assert.doesNotMatch(F.guide(g, items, v.key, {}), /<iframe/); });
+test("bosses: every guide can wear its kit and show its pull", () => { for (const b of all) { const h = F.guide(g, items, b.key, {}); assert.match(h, new RegExp("data-wear='" + b.key + "'")); assert.match(h, new RegExp("data-gorot='" + b.key + "'")); assert.equal(F.find(g, b.key), b); } });
+test("bosses: no kit needs an Exalted reputation", () => { const bad = new Set(); for (const b of all) for (const [i] of Object.values(b.kit)) if ((items[String(i)] || {}).rep === "Exalted" && i !== 19325) bad.add(b.name + ": " + items[String(i)].n); assert.deepEqual([...bad], []); });
+test("bosses: odd keys and raid names from the URL are harmless", () => { for (const k of ["__proto__", "constructor", "", undefined]) assert.match(F.guide(g, items, k, {}), /Pick a boss/); assert.match(F.strip(g, "constructor", ""), /data-boss=/); assert.match(F.strip(g, "Onyxia's Lair", ""), /data-val='Onyxia&#39;s Lair'/); });
+test("enemy types: only types with a swap get a card, with the gain once it is known", () => {
+  const kit = g.presets.find(p => p.key === "phase1").kits.st.kit, plan = P.types(g, kit, {}), h = F.typeChips(g, items, plan, {}, false); assert.equal((h.match(/class='chip'/g) || []).length, new Set(plan.map(p => p.label)).size); assert.doesNotMatch(h, /<b>[A-Z][a-z]+[A-Z]/);
+  const p = plan.find(x => !x.same); assert.match(F.typeChips(g, items, plan, { [p.mob + ":" + p.swap.to]: { d: 7.7, e: 1 } }, false), /\+7\.7 DPS/);
 });
-test("fights: trash shows no boss cooldown timeline", () => {
-  for (const b of all.filter(x => x.trash)) assert.doesNotMatch(F.detail(g, items, b.key), /class=.tl./);
-});
-test("fights: potion markers come from the measured times, no pre-pull potion", () => {
-  const g2 = JSON.parse(JSON.stringify(g)); const b = g2.fights[0].bosses.find(x => !x.trash);
-  b.potions = [13.5, 133.7]; b.kill_s = 200;
-  const ms = marks(F.detail(g2, items, b.key)).filter(m => /Mighty Rage/.test(m.t));
-  assert.equal(ms.length, 2); assert.ok(ms.every(m => !/before the pull/.test(m.t)));
-  assert.ok(Math.abs(ms[0].x - 13.5 / 200 * 100) < 0.2);
+test("bosses: a time after the usual kill is struck out and explained; an item that loses DPS says so and comes last", () => {
+  const b = all.find(x => x.key === "hyjal_bandalar"), gains = {}; b.swaps.forEach((s, i) => { gains[s.slot + ":" + s.to] = { d: i ? -9 : 12, e: 1 }; }); const h = F.guide(g, items, b.key, { dps: 1000, gains, who: "x" });
+  assert.match(h, /class='late'>~2:15/); assert.match(h, /Struck-out times/); assert.doesNotMatch(h, /class='late'>~1:15/); assert.ok((h.match(/worse on your gear|only with the whole set/g) || []).length === b.swaps.length - 1); assert.ok(h.indexOf("+12.0 DPS") < h.indexOf("&minus;9.0 DPS"));
+  for (const x of all) assert.doesNotMatch(F.guide(g, items, x.key, {}), /<ul class='qs'><\/ul>/, x.key);
 });

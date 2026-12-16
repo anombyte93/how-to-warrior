@@ -24,15 +24,16 @@
       "<span class='iw q" + (it.q || 0) + "'>" + U.ic(it.i, 52, "") + (it.l ? "<i>" + it.l + "</i>" : "") + "</span>" +
       "<span class='tx'><span class='nm q" + (it.q || 0) + "'>" + U.esc(it.n || M.LABEL[s]) + "</span><span class='en'>" + U.esc(enchName(g, it, en)) + "</span><span class='tg'>" + (it.n ? chips(it) : "") + "</span></span></button>";
   }
-  function columns(g, items, kit, base) {
-    return "<div class='cols'><div class='gcol'>" + LEFT.map(s => slotBtn(g, items, kit, base, s)).join("") + "</div><div class='mid' data-sec='mid'></div><div class='gcol right'>" +
-      RIGHT.map(s => slotBtn(g, items, kit, base, s)).join("") + "</div><aside class='rank' data-sec='rank' aria-label='Ranking'></aside></div>";
+  // marks = { slot: key } where our pre-raid pick differs from another guide
+  function columns(g, items, kit, base, marks) {
+    const one = s => { const m = U.own(marks || {}, s); return "<div class='slotw'>" + slotBtn(g, items, kit, base, s) + (m ? "<button type='button' class='whyb' data-why='" + U.esc(m) + "' aria-label='Why our " + M.LABEL[s].toLowerCase() + " is different'>Why this is different</button>" : "") + "</div>"; };
+    return "<div class='cols'><div class='gmain'><div class='g2'><div class='gcol'>" + LEFT.map(one).join("") + "</div><div class='gcol right'>" + RIGHT.map(one).join("") + "</div></div><div data-sec='why'></div><div data-sec='types'></div></div><aside class='rank' aria-label='Kits'><h3>Our kits</h3><div data-sec='presets' class='presets'></div><div data-sec='rank'></div></aside></div>";
   }
-  function presets(g, cur, mine) {
+  function presets(g, cur, mine, dps) {   // dps = { preset key: DPS on one boss in our own sim }
     const groups = []; for (const p of g.presets) { let x = groups.find(y => y[0] === p.group); if (!x) groups.push(x = [p.group, []]); x[1].push(p); }
     return (mine ? "<h4>Yours</h4><button type='button' class='pill' data-preset='mine' aria-pressed='" + (cur === "mine") + "'>My gear</button>" : "") +
       groups.map(([n, ps]) => "<h4>" + U.esc(n) + "</h4>" + ps.map(p => "<button type='button' class='pill' data-preset='" + p.key + "' title='" + U.esc(p.note || "") +
-        "' aria-pressed='" + (p.key === cur) + "'>" + U.esc(p.label) + "<b>" + (p.same ? "<small>same kit</small>" : Math.round(p.group === "Tank" ? p.kits.st.tps : p.kits.st.dps)) + "</b></button>").join("")).join("");
+        "' aria-pressed='" + (p.key === cur) + "'>" + U.esc(p.label) + "<b>" + (p.same ? "<small>same kit</small>" : n0(p.group === "Tank" ? p.kits.st.tps : U.own(dps || {}, p.key) || p.kits.st.dps) + " <small>" + (p.group === "Tank" ? "threat/s" : "DPS") + "</small>") + "</b></button>").join("")).join("");
   }
   // with your own gear on: the three swaps toward best in slot that gain the most, one tap each
   function next(g, items, p, scen, kit) {
@@ -44,25 +45,26 @@
   const stat = (k, v, cls) => "<div class='st'><span>" + k + "</span><b" + (cls ? " class='" + cls + "'" : "") + ">" + v + "</b></div>";
   const grp = (key, label, html, shut) => "<details class='grp' data-grp='" + key + "'" + (shut && shut[key] ? "" : " open") + "><summary>" + label + "</summary>" + html + "</details>";
   const n0 = v => Math.round(v).toLocaleString("en"), pc = v => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2) + "%";
-  // the middle of the gear page, laid out like the wowsims sidebar: Simulate, the run, then Stats in folding groups
-  function mid(g, items, p, scen, kit, dirty, shut) {
-    const c = M.cost(kit, items), tank = p.group === "Tank", b = M.kitOf(p, scen), e = M.estimate(g, p, scen, kit, items), v = M.sheet(g, items, kit), est = tank ? dirty : e.changed > 0, d = e.dps - b.dps;
-    const run = tank ? "<div class='big'><b>" + n0(b.tps) + "</b><small>TPS</small></div><div class='big two'><b>" + n0(b.ehp) + "</b><small>effective health</small></div>"
-      : "<div class='big'><b>" + (est ? "≈" : "") + e.dps.toFixed(1) + "</b><small>DPS</small></div><span class='ref " + (d > 0.05 ? "up" : d < -0.05 ? "down" : "") + "'>" + (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(1) + " (" + (d >= 0 ? "+" : "−") + Math.abs(d / b.dps * 100).toFixed(1) + "%) vs " + U.esc(p.label) + "</span>";
-    const stats = tank
+  // what this kit was simmed at ahead of time, before anybody presses Simulate; a tank kit shows threat and health
+  function now(g, items, p, scen, kit, dirty, run) {
+    const b = M.kitOf(p, scen), undo = dirty ? "<button type='button' class='ghost' data-reset>Undo my swaps</button>" : "";
+    if (p.group === "Tank") return "<div class='now'><div class='big'><b>" + n0(b.tps) + "</b><small>threat a second</small></div><div class='big two'><b>" + n0(b.ehp) + "</b><small>effective health</small></div><small class='muted'>" + U.esc(p.label) + (dirty ? ", before your swaps" : "") + "</small>" + undo + "</div>";
+    // known = this exact kit in our own sim; base = the preset in our own sim, so swaps can be estimated from it
+    const k = run || {}, e = M.estimate(g, p, scen, kit, items), avg = k.known || (k.base ? k.base + e.dps - b.dps : 0), d = k.base ? avg - k.base : 0;
+    if (!avg) return "<div class='now'><p class='muted'>Press Simulate to see the DPS of this setup.</p>" + undo + "</div>";
+    return "<div class='now'><div class='big'><b>" + (k.known ? "" : "&asymp;") + avg.toFixed(1) + "</b><small>DPS, " + U.esc(k.fight || "one boss") + "</small></div><small class='muted'>" + (k.known ? (dirty ? "Your swaps" : U.esc(p.label)) + ", already simmed" : "Estimate for your swaps. Press Simulate.") + "</small>" +
+      (dirty && Math.abs(d) > 0.05 ? "<span class='ref " + (d > 0 ? "up" : "down") + "'>" + (d >= 0 ? "+" : "&minus;") + Math.abs(d).toFixed(1) + " vs " + U.esc(p.label) + "</span>" : "") + undo + "</div>";
+  }
+  function stats(g, items, p, scen, kit, shut) {
+    const c = M.cost(kit, items), b = M.kitOf(p, scen), v = M.sheet(g, items, kit);
+    const body = p.group === "Tank"
       ? stat("Health", n0(b.hp)) + stat("Armour", n0(b.armor)) + grp("def", "Defence", stat("Defence", n0(b.def)) + stat("Dodge", pc(b.dodge)) + stat("Parry", pc(b.parry)) + stat("Block", pc(b.block)) + stat("Block Value", n0(b.bv)), shut) +
         grp("phys", "Physical", stat("Melee Hit", pc(b.hit)) + stat("Expertise", pc(b.exp)), shut)
       : stat("Health", n0(v.hp)) + grp("attr", "Attributes", stat("Strength", n0(v.str)) + stat("Agility", n0(v.agi)) + stat("Stamina", n0(v.sta)), shut) +
         grp("phys", "Physical", stat("Attack Power", n0(v.ap)) + stat("Melee Hit", "<i>MH</i> " + pc(v.hit) + "<br><i>OH</i> " + pc(v.hitOh), C.yellowCapped(v.hit) ? "" : "down") + stat("Melee Crit", pc(v.crit)) +
           stat("Melee Crit Cap", (v.over > 0 ? "Over by " : "Under by ") + pc(Math.abs(v.over)), v.over > 0 ? "down" : "up") + stat("Melee Haste", pc(v.haste)) + stat("Expertise", pc(v.exp)) + stat("Armor Penetration", n0(v.arp)), shut);
-    return "<button type='button' class='prime' data-sim>Simulate in wowsims</button>" +
-      "<div class='seg' role='group' aria-label='Fight'>" + M.SCENS.map(([k, l]) => "<button type='button' data-opt='scen' data-val='" + k + "' aria-pressed='" + (k === scen) + "'" + (tank && k !== "st" ? " disabled" : "") + ">" + l + "</button>").join("") + "</div>" +
-      "<div class='run'><span>" + (est ? "Your swaps" : "Simmed kit") + "</span><span class='" + (est ? "est" : "ok") + "'>" + (est ? (tank ? "Press Simulate" : e.unknown ? "Estimate, " + e.unknown + " unknown" : "Estimate") : (((g.meta.n || {})[scen]) || 20000).toLocaleString("en") + " fights") + "</span></div>" + run +
-      (dirty ? "<button type='button' class='ghost' data-reset>Undo my swaps</button>" : "") + "<div class='stats'><h4>Stats</h4>" + stats +
-      (c.gold ? grp("buy", "To buy", stat("Auction + crafts", gold(c.gold), "gold") + (c.unseen.length ? stat("Not on AH yet", c.unseen.length, "down") : ""), shut) : "") + (v.sets.length ? grp("sets", "Set bonuses", v.sets.map(x => "<div class='set'>" + U.esc(x) + "</div>").join(""), shut) : "") + "</div>";
-  }
-  function side(g, items, p, scen, kit) {
-    return next(g, items, p, scen, kit);
+    return "<div class='stats'><h4>Stats</h4>" + body + (c.gold ? grp("buy", "To buy", stat("Auction + crafts", gold(c.gold), "gold") + (c.unseen.length ? stat("Not on AH yet", c.unseen.length, "down") : ""), shut) : "") +
+      (v.sets.length ? grp("sets", "Set bonuses", v.sets.map(x => "<div class='set'>" + U.esc(x) + "</div>").join(""), shut) : "") + "</div>" + next(g, items, p, scen, kit);
   }
   const sg = (v, unit) => { const r = unit ? Math.round(v) : v; return "<span class='d " + (r > 0 ? "up" : r < 0 ? "down" : "") + "'>" + (r > 0 ? "+" : r < 0 ? "−" : "") + (unit ? n0(Math.abs(r)) + " <small>" + unit + "</small>" : U.fmt(Math.abs(r))) + "</span>"; };
   function row(g, items, o, cur, kind) {
@@ -92,6 +94,6 @@
         M.KIND.map(([k, l]) => "<button type='button' class='fchip' data-hide='" + k + "' aria-pressed='" + !ui.hide[k] + "'>" + l + "</button>").join("") + "</div>") +
       "<ol class='opts'>" + pickerList(g, items, scen, slot, kit, ui, key) + "</ol>";
   }
-  const api = { columns, presets, mid, side, picker, pickerList, chips, gold, LEFT, RIGHT };
+  const api = { columns, presets, now, stats, picker, pickerList, chips, gold, LEFT, RIGHT };
   if (node) module.exports = api; else root.ViewGear = api;
 })(typeof window !== "undefined" ? window : globalThis);

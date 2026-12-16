@@ -1,0 +1,134 @@
+{
+ "lists": [
+  {
+   "key": "ahlaundoh",
+   "name": "Ahlaundoh's guide",
+   "date": "10 December 2026",
+   "url": "https://mobalytics.gg/wow-forever/classes/fury-warrior-guide",
+   "kit": {
+    "head": [
+     12640
+    ],
+    "neck": [
+     15411
+    ],
+    "shoulder": [
+     272741
+    ],
+    "back": [
+     272414
+    ],
+    "chest": [
+     252484
+    ],
+    "wrist": [
+     12936
+    ],
+    "hands": [
+     15063
+    ],
+    "waist": [
+     272403
+    ],
+    "legs": [
+     15062
+    ],
+    "feet": [
+     272716
+    ],
+    "finger1": [
+     19325
+    ],
+    "finger2": [
+     272408
+    ],
+    "trinket1": [
+     13965
+    ],
+    "trinket2": [
+     22321
+    ],
+    "mh": [
+     22384
+    ],
+    "oh": [
+     871
+    ],
+    "ranged": [
+     19107
+    ]
+   },
+   "together": [
+    [
+     "shoulder",
+     "feet"
+    ]
+   ]
+  },
+  {
+   "key": "wowhead",
+   "name": "Wowhead's gear guide",
+   "date": "read 17 December 2026",
+   "url": "https://www.wowhead.com/forever/guide/classes/warrior/fury/bis-gear",
+   "kit": {
+    "head": [
+     12640
+    ],
+    "neck": [
+     15411
+    ],
+    "shoulder": [
+     22241
+    ],
+    "back": [
+     272414
+    ],
+    "chest": [
+     252484
+    ],
+    "wrist": [
+     12936
+    ],
+    "hands": [
+     272095,
+     15063
+    ],
+    "waist": [
+     272403
+    ],
+    "legs": [
+     15062
+    ],
+    "feet": [
+     287033
+    ],
+    "finger1": [
+     272408
+    ],
+    "finger2": [
+     19325,
+     13098
+    ],
+    "trinket1": [
+     19289,
+     13965
+    ],
+    "trinket2": [
+     22321
+    ],
+    "mh": [
+     22384,
+     11684
+    ],
+    "oh": [
+     22384,
+     871
+    ],
+    "ranged": [
+     19107
+    ]
+   },
+   "together": []
+  }
+ ]
+}

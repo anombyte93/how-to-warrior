@@ -4,51 +4,37 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
-const require = createRequire(import.meta.url);
-const G = require("../js/view_gear.js"), M = require("../js/model.js"), K = require("../js/view_rank.js"), T = require("../js/view_talents.js"),
-  V = require("../js/view_rotation.js"), F = require("../js/view_fights.js");
-const g = JSON.parse(readFileSync(new URL("../data/guide.json", import.meta.url)));
-const items = JSON.parse(readFileSync(new URL("../data/items.json", import.meta.url)));
-const ROOT = new URL("..", import.meta.url).pathname;
-const st = { targets: 1, targetPct: 100, rage: 30, ready: {}, proc: {} };
-const NOHIDE = { raid: false, pvp: false, exalted: false, unseen: false };
+const require = createRequire(import.meta.url), J = n => JSON.parse(readFileSync(new URL("../data/" + n + ".json", import.meta.url)));
+const G = require("../js/view_gear.js"), M = require("../js/model.js"), K = require("../js/view_rank.js"), T = require("../js/view_talents.js"), V = require("../js/view_rotation.js"), F = require("../js/view_fights.js"), X = require("../js/view_sim.js"),
+  D = require("../js/view_guide.js"), Y = require("../js/view_walk.js"), P = require("../js/plan_runs.js"), N = require("../js/view_why.js"), C = require("../js/sim_core.js");
+const g = J("guide"), items = J("items"), study = J("study"), walk = J("walk"), refs = J("refs"); P.enemies(g, J("sim"));
+const ROOT = new URL("..", import.meta.url).pathname, NOHIDE = { raid: false, pvp: false, exalted: false, unseen: false };
+const run = { avg: 1000, sd: 50, se: 1, n: 1000, secs: 180, scene: "one", label: "x", by: { "spell:1680": { dmg: 10, casts: 1 } } };
 function everything() {
-  const parts = [readFileSync(join(ROOT, "index.html"), "utf8"), F.consumables(g), F.about(g), T.render(g, "spec"), T.render(g, "ibr"), V.render(g, "st", st), V.render(g, "mt", st), F.typeChips(g, items)];
-  for (const p of g.presets) parts.push(G.columns(g, items, p.kits.st.kit, p.kits.st.kit), G.side(g, items, p, "st", p.kits.st.kit), G.mid(g, items, p, "st", p.kits.st.kit, true, {}));
-  const kit = g.presets[0].kits.st.kit; parts.push(G.presets(g, "phase1", true));
+  const parts = [readFileSync(join(ROOT, "index.html"), "utf8"), F.about(g), T.render(g, "spec"), T.render(g, "ibr"), D.overview(g, study), D.worth(g, study), D.races(study), D.tips(g, study), D.rendBox(study), D.versus(study), D.credits, X.about];
+  for (const m of ["st", "mt"]) { parts.push(V.render(g, m, "", "intercept"), V.render(g, m, "", "charge"), D.learn(g, study, m), D.mistakes(study, m)); for (const mode of ["fight", "play", "own"]) parts.push(Y.render(g, walk, m, { mode, guess: mode === "play", level: 4, i: 12 }, { stance: "zerk", rage: 30, ready: {}, proc: {} })); }
+  for (const p of g.presets) for (const s of ["st", "mt"]) { const k = M.kitOf(p, s).kit; parts.push(G.columns(g, items, k, k, { head: "x" }), G.now(g, items, p, s, k, true), G.stats(g, items, p, s, k, {}), X.side(g, {}, {}, "", p.group === "Tank")); }
+  const kit = g.presets[0].kits.st.kit, gains = {}; for (const r of P.gains(kit, {})) gains[r.id] = { d: 3, e: 1 };
+  parts.push(G.presets(g, "phase1", true), X.settings(g, {}, {}, gains), X.settings(g, { scene: "pack" }, {}, {}), X.result(g, { res: run, base: run, log: [run] }), X.result(g, {}), F.typeChips(g, items, P.types(g, kit, {}), {}, false));
+  const w = {}; for (const s of C.STATS) w[s[0]] = 1; parts.push(D.stats(g, { one: w, pack: w, who: "x" }, {}), D.stats(g, null, {}));
+  const ds = P.why(kit, refs, items).map(d => d.diff), ans = {}; ds.forEach((d, i) => { ans[d.key] = { d: i % 2 ? 9 : -9, e: 1, n: 5000 }; }); parts.push(N.render(ds, refs, items, ans, { scene: "one" }), N.render(ds, refs, items, {}, { scene: "pack" }));
   for (const s of M.SLOTS) for (const tab of ["item", "ench"]) parts.push(G.picker(g, items, "st", s, kit, { tab, q: "", hide: NOHIDE }));
   for (const x of ["raid", "pre"]) for (const s of ["st", "mt"]) parts.push(K.render(g, items, x, s, kit));
-  for (const r of g.fights) { parts.push(F.tiles(g, r.raid, "")); for (const b of r.bosses) parts.push(F.detail(g, items, b.key)); }
+  for (const r of g.fights) { parts.push(F.strip(g, r.raid, "")); for (const b of r.bosses) parts.push(F.guide(g, items, b.key, {}), F.guide(g, items, b.key, { dps: 1000, gains: {}, who: "x" }), V.fight(g, b.key, "intercept"), V.fight(g, b.key, "charge")); }
   return parts.join("\n");
 }
 test("page: every img src, background and iframe host is allowlisted", () => {
   const h = everything(), bad = [];
-  for (const m of h.matchAll(/(?:src=|url\()['"]?(https?:\/\/[^'")\s]+)/g)) {
-    const host = new URL(m[1]).host;
-    if (!["wow.zamimg.com", "i.ytimg.com", "www.youtube-nocookie.com"].includes(host)) bad.push(m[1]);
-  }
-  assert.deepEqual(bad, []);
-  assert.doesNotMatch(h, /fonts\.googleapis|fonts\.gstatic/);
+  for (const m of h.matchAll(/(?:src=|url\()['"]?(https?:\/\/[^'")\s]+)/g)) { const host = new URL(m[1]).host; if (!["wow.zamimg.com", "i.ytimg.com", "www.youtube-nocookie.com"].includes(host)) bad.push(m[1]); }
+  assert.deepEqual(bad, []); assert.doesNotMatch(h, /fonts\.googleapis|fonts\.gstatic/);
 });
+test("page: nothing missing in any view, and no gear table", () => { const h = everything(); for (const w of ["undefined", "NaN", "Infinity", "[object"]) assert.ok(!h.includes(w), w + ": " + h.slice(Math.max(0, h.indexOf(w) - 120), h.indexOf(w) + 20)); assert.doesNotMatch(h, /<table/); });
 test("page: no image or video files in the repo", () => {
-  const walk = d => readdirSync(d).flatMap(n => { const p = join(d, n); if (n === ".git" || n === "node_modules") return [];
-    return statSync(p).isDirectory() ? walk(p) : [p]; });
-  assert.deepEqual(walk(ROOT).filter(f => /\.(png|jpe?g|webp|gif|mp4|webm|avif)$/i.test(f)), []);
+  const walkDir = d => readdirSync(d).flatMap(n => { const p = join(d, n); if (n === ".git" || n === "node_modules") return []; return statSync(p).isDirectory() ? walkDir(p) : [p]; });
+  assert.deepEqual(walkDir(ROOT).filter(f => /\.(png|jpe?g|webp|gif|mp4|webm|avif)$/i.test(f)), []);
 });
 test("page: no paragraph over 220 characters", () => {
-  const long = [...everything().matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].map(m => m[1].replace(/<[^>]+>/g, "")).filter(t => t.length > 220);
-  assert.deepEqual(long, []);
+  const long = [...everything().matchAll(/<p(?=[ >])[^>]*>([\s\S]*?)<\/p>/g)].map(m => m[1].replace(/<[^>]+>/g, "")).filter(t => t.length > 220); assert.deepEqual([...new Set(long)], []);
 });
-// The page is for looking and clicking, not reading. What a tab shows before any click stays this short (item and ability names aside).
-test("page: no gear table, and few words on screen before a click", () => {
-  const h = everything(); assert.doesNotMatch(h, /<table/);
-  const words = t => t.replace(/<details[\s\S]*?<\/details>/g, " ").replace(/<span class='nm[^>]*>[^<]*<\/span>/g, " ").replace(/<[^>]+>/g, " ").split(/\s+/).filter(w => /[a-z]{3,}/i.test(w)).length;
-  const p = g.presets.find(x => x.key === "phase1"), k = p.kits.st.kit;
-  assert.ok(words(G.side(g, items, p, "st", k)) < 30, "sidebar"); assert.ok(words(G.mid(g, items, p, "st", k, false, {})) < 30, "panel " + words(G.mid(g, items, p, "st", k, false, {})));
-  assert.ok(words(V.render(g, "st", st)) < 200, "rotation " + words(V.render(g, "st", st))); assert.ok(words(T.render(g, "spec")) < 60, "talents");
-  for (const r of g.fights) for (const b of r.bosses) assert.ok(words(F.detail(g, items, b.key)) < 60, b.name + " " + words(F.detail(g, items, b.key)));
-});
-test("page: no pre-pull potion advice anywhere (Forever: potions every 2:00, no lockout)", () => {
-  const h = everything() + JSON.stringify(g.rotation);
-  assert.doesNotMatch(h, /before the pull|pre-pull potion|Never a third|one at 20%/i);
-});
+test("page: potions are for the fight, never before the pull (Forever: every 2:00, no lockout)", () => { assert.doesNotMatch(everything(), /pre-pull potion|potion before the pull|Never a third|one at 20%/i); });
+test("page: the moves Fury does not have are never named", () => { assert.doesNotMatch(everything().replace(T.render(g, "spec"), "").replace(T.render(g, "ibr"), ""), /Sweeping Strikes/); });

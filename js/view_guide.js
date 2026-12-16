@@ -2,14 +2,14 @@
 (function (root) {
   "use strict";
   const node = typeof module !== "undefined" && module.exports;
-  const U = node ? require("./ui.js") : root.GuideUI;
-  const ab = (g, k, size) => { const a = U.own(g.abilities, k) || (k === "hamstring" ? { name: "Hamstring", icon: "ability_shockwave" } : { name: k }); return U.ic(a.icon, size || 40, a.name, a.tip); };
+  const U = node ? require("./ui.js") : root.GuideUI, R = node ? require("./rotation_words.js") : root.RotationWords, C = node ? require("./sim_core.js") : root.SimCore;
+  const ab = (g, k, size) => { const a = U.own(g.abilities, k) || (k === "retaliation" ? { name: "Retaliation", icon: "ability_warrior_challange" } : k === "hamstring" ? { name: "Hamstring", icon: "ability_shockwave" } : { name: k }); return U.ic(a.icon, size || 40, a.name, a.tip); };
   const n = v => Number(v).toLocaleString("en-US"), sg = v => (v > 0 ? "+" : v < 0 ? "&minus;" : "") + n(Math.abs(v));
   const card = (title, list, cls) => "<div class='gc " + (cls || "") + "'><b>" + title + "</b><ul>" + list.map(x => "<li>" + x + "</li>").join("") + "</ul></div>";
   function overview(g, s) {
     const lost = Math.round(-100 * s.buff.one.solo / s.dps.one);
     return "<p class='lead'>Fury hits hard, hits several enemies at once, and gets stronger under 20% health. Start with four buttons. Add one habit at a time.</p>" +
-      "<div class='jump'><button type='button' class='prime' data-tab='rotation'>Teach me the buttons</button><button type='button' class='ghost' data-tab='sim'>Test an idea in the sim</button><button type='button' class='ghost' data-import>Use my gear</button></div>" +
+      "<div class='jump'><button type='button' class='prime' data-tab='rotation'>Teach me the buttons</button><button type='button' class='ghost' data-tab='gear'>Open the sim</button><button type='button' class='ghost' data-tab='quiz'>Take the quiz</button><button type='button' class='ghost' data-import>Use my gear</button></div>" +
       "<div class='gcs'>" + card("Good at", ["Packs: " + n(s.dps.pack) + " DPS on five enemies, " + n(s.dps.one) + " on one", "The last 20%: Execute is worth " + n(-s.rule.one.no_exec) + " DPS", "Steady rage: swings give the same rage in any gear"], "ok") +
       card("Bad at", ["Being alone: " + lost + "% less damage without raid buffs", "Missing Windfury Totem: " + sg(s.buff.one.no_windfury) + " DPS", "Adds that die before Whirlwind is ready"], "weak") + "</div><p class='muted'>Numbers: pre-raid gear, full raid buffs, perfect play in our sim. Expect less in a real raid.</p>";
   }
@@ -18,18 +18,18 @@
     { t: "Four buttons", ab: { st: ["whirlwind", "bloodthirst", "execute", "heroic_strike"], mt: ["whirlwind", "cleave", "execute", "bloodthirst"] },
       st: ["Stay in Berserker Stance.", "Under 20% health: Execute first.", "Then Whirlwind, then Bloodthirst.", "Rage to spare: queue Heroic Strike."],
       mt: ["Stay in Berserker Stance.", "Whirlwind every time it is ready.", "Keep Cleave queued at 25 rage or more.", "Then Execute, then Bloodthirst."] },
-    { t: "Add Overpower", ab: ["battle_stance", "overpower", "spearing", "berserker_stance"],
-      st: ["It lights up when an enemy dodges you.", "40 rage or less: Battle Stance, Overpower.", "Spearing Strike too, if it is ready.", "Then back, once you are at 40 or less."],
-      mt: ["Only while Whirlwind is on cooldown.", "40 rage or less: Battle Stance, Overpower.", "Spearing Strike too, if it is ready.", "Over 40 rage now? Stay: Cleave and Bloodthirst.", "Go back when Whirlwind is ready."] },
-    { t: "Add Rend", ab: ["battle_stance", "rend", "berserker_stance"],
-      st: ["In Battle Stance and Rend is missing? Press it.", "Skip it under 20% health."], mt: ["Same, on an enemy that will live 25 seconds.", "Skip it on packs that die fast."] },
-    { t: "Swap just for Spearing", ab: ["battle_stance", "spearing", "berserker_stance"],
-      st: ["Whirlwind and Bloodthirst both on cooldown, 40 rage or less.", "It is free and gives 15 rage, even if it is dodged."], mt: ["Whirlwind and Bloodthirst both on cooldown, 40 rage or less.", "Big Windfury? Spend it before you go back.", "Do this last: it is the smallest gain."] }];
+    { t: "The one simple rule", rule: true, ab: ["battle_stance", "overpower", "berserker_stance"],
+      st: ["Overpower lights up and you have 40 rage or less?", "Battle Stance, Overpower, back to Berserker.", "Do it even if Bloodthirst is ready. Not under 20%."],
+      mt: ["Overpower lights up, Whirlwind is on cooldown and you have 40 rage or less?", "Battle Stance, Overpower, back to Berserker.", "Over 40 rage after it? Stay: Cleave and Bloodthirst."] },
+    { t: "Fill the gaps", ab: { st: ["hamstring", "reckless_swings", "berserker_rage"], mt: ["reckless_swings", "berserker_rage", "bloodrage"] },
+      st: ["Nothing ready? Hamstring: it can set off Windfury.", "No rage for it? Reckless Swings, then Berserker Rage."], mt: ["Nothing ready? Reckless Swings, then Berserker Rage.", "Save the rage for Cleave, so no Hamstring."] },
+    { t: "Everything", ab: ["battle_stance", "spearing", "rend", "berserker_stance"],
+      st: ["Both strikes on cooldown, 40 rage or less: swap just for Spearing.", "In Battle Stance, put Rend up or refresh it."], mt: ["Whirlwind and Bloodthirst on cooldown: swap just for Spearing.", "Rend an enemy that will live 25 seconds."] }];
   function learn(g, s, mode) {
     const mt = mode === "mt", v = s.learn[mt ? "pack" : "one"], full = v[v.length - 1];
     return "<h3>Learn it in four steps</h3><p class='muted'>" + (mt ? "Five enemies that all live." : "One boss.") + " Move on when a step feels automatic.</p><ol class='learn'>" + STEPS.map((x, i) => { const p = Math.round(100 * v[i] / full);
       return "<li><div class='lh'><i>" + (i + 1) + "</i><b>" + x.t + "</b><em>" + (i ? sg(v[i] - v[i - 1]) + " DPS" : n(v[0]) + " DPS") + "</em></div><div class='ics'>" + (Array.isArray(x.ab) ? x.ab : x.ab[mt ? "mt" : "st"]).map(k => ab(g, k)).join("") +
-        "</div><ul>" + x[mt ? "mt" : "st"].map(l => "<li>" + l + "</li>").join("") + "</ul><div class='rb'><i style='width:" + p + "%'></i></div><small>" + p + "% of the full rotation</small></li>"; }).join("") + "</ol>";
+        "</div><ul>" + x[mt ? "mt" : "st"].map(l => "<li>" + l + "</li>").join("") + "</ul>" + (x.rule ? "<details class='more'><summary>As a macro</summary><pre class='macro'>" + U.esc(R.macro) + "</pre><button type='button' class='ghost' data-copy='rule'>Copy macro</button><p class='muted'>Press it 3 times. A sequence does not skip a step it cannot cast, so use it only when Overpower is lit. Not tested in game yet.</p></details>" : "") + "<div class='rb'><i style='width:" + p + "%'></i></div><small>" + p + "% of the full rotation</small></li>"; }).join("") + "</ol>";
   }
   function mistakes(s, mode) {
     const r = s.rule[mode === "mt" ? "pack" : "one"], mt = mode === "mt";
@@ -43,12 +43,17 @@
     return "<h3>What we changed, and what it is worth</h3><p class='muted'>Our starting point was Ahlaundoh's guide of 10 December, from before Spearing Strike was improved. This is our reading of it, in our sim, over 4 minutes.</p><ul class='costs vs'>" +
       L.map(([t, x, y]) => "<li><span>" + t + "</span><b class='up'>" + sg(x) + " <small>one target</small></b><b class='up'>" + (y === null ? "" : sg(y) + " <small>two targets</small>") + "</b></li>").join("") + "</ul>";
   }
-  function stats(g, s) {
-    const top = Math.max(...s.stats.map(x => x.pack));
-    return "<p class='lead'>Get 8% hit first. After that Strength, Agility and crit are close, so let the sim decide between two items.</p><ul class='costs st3'>" +
-      s.stats.map(x => "<li><span>" + x.name + " <small>per " + x.per + "</small></span><span class='rb'><i style='width:" + Math.round(100 * x.one / top) + "%'></i></span><b>" + U.fmt(x.one) + " <small>boss</small></b><b>" + U.fmt(x.pack) + " <small>pack</small></b></li>").join("") + "</ul>" +
-      "<details class='more'><summary>As points, with 1 Attack Power = 1</summary><ul>" + s.stats.map(x => "<li>" + x.name + ": " + x.ap_one.toFixed(2) + (/Strength|Agility|Attack Power/.test(x.name) ? "" : " for each rating point") + "</li>").join("") + "</ul></details>" +
-      "<details class='more'><summary>Good to know</summary><ul><li>10 hit, haste or expertise rating is 1%. 14 crit rating is 1%.</li><li>These are for the pre-raid kit. They move with every item you change.</li></ul></details>";
+  // stat weights from runs on the gear on screen; w = { one: { str: dps per point, ... }, pack: {...}, who }
+  const SHOW = { str: 20, agi: 20, ap: 40, hit: 10, crit: 14, haste: 10, exp: 10, arp: 50, mh: 1, oh: 1 }, PER = { str: "per 20", agi: "per 20", ap: "per 40", hit: "per 1%", crit: "per 1%", haste: "per 1%", exp: "per 1%", arp: "per 50", mh: "per 1", oh: "per 1" };
+  function stats(g, w, st) {
+    const btn = "<button type='button' class='" + (w ? "ghost" : "prime") + "' data-weights" + (st && st.busy ? " disabled" : "") + ">" + (w ? "Work them out again on my gear" : "Work out my stat weights") + "</button>";
+    if (!w) return "<p class='lead'>What each stat is worth on the gear you have on. About a minute, in your browser.</p>" + btn;
+    const l = C.STATS.map(([k, name]) => ({ k, name, one: w.one[k] * SHOW[k], pack: w.pack[k] * SHOW[k] })).sort((a, b) => b.one - a.one), top = Math.max(...l.map(x => x.pack), 1), f = v => v < 0.05 ? "0.0" : U.fmt(v);
+    const box = (sc, t) => { const p = C.pawn(w[sc], "How to Warrior " + t); return "<h4>" + t + "</h4><textarea readonly rows='3' aria-label='Pawn string, " + t + "'>" + U.esc(p) + "</textarea><button type='button' class='ghost' data-copy='pawn-" + sc + "'>Copy for Pawn</button>"; };
+    return "<p class='lead'>What each stat adds on " + U.esc(w.who) + ", from our own sim. Changed your gear? Work them out again.</p><ul class='costs st3'>" +
+      l.map(x => "<li><span>" + x.name + " <small>" + PER[x.k] + "</small></span><span class='rb'><i style='width:" + Math.max(0, Math.round(100 * x.one / top)) + "%'></i></span><b>" + f(x.one) + " <small>boss</small></b><b>" + f(x.pack) + " <small>pack</small></b></li>").join("") + "</ul><div class='jump'>" + btn + "</div>" +
+      "<h3>Put these in Pawn</h3><p class='muted'>In game: /pawn, Import, paste. Attack Power counts as 1; hit, crit, haste and expertise are per 1%, the way your tooltips show them.</p><div class='two'><div>" + box("one", "Boss") + "</div><div>" + box("pack", "Packs") + "</div></div>" +
+      "<details class='more'><summary>Good to know</summary><ul><li>Hit is worth much more until your special attacks stop missing, at 8%.</li><li>Pawn cannot score procs and set bonuses. For a trinket or a set, wear it here and press Simulate.</li><li>Differences under about 1 DPS are luck.</li><li>The Pawn line follows Pawn's own format. We have not pasted it into the game yet.</li></ul></details>";
   }
   // simmed here, not yet in the kit data
   const EXTRA = [{ id: 13454, name: "Greater Arcane Elixir", icon: "inv_potion_109" }, { id: 6373, name: "Elixir of Fire Power", icon: "inv_potion_55" }];
@@ -64,14 +69,26 @@
       "<li><span>" + t + "</span><span class='rb'><i style='width:" + Math.round(100 * s.race.one[k] / top) + "%'></i></span><b>" + pc(s.race.one[k]) + " <small>boss</small></b><b>" + pc(s.race.pack[k]) + " <small>pack</small></b></li>").join("") + "</ul></div>").join("") + "</div><p class='muted'>Compared with Tauren, the lowest, over 3 minutes. Racial cooldowns gain or lose with fight length. Tauren has War Stomp and extra health for tanking.</p>";
   }
   const MACRO = "#showtooltip Execute\n/cast [@mouseover,harm,nodead][] Execute";
-  function tips(g, s) {
-    const T = [["charge", "Trash: Charge at 25 rage or less, Intercept above that. On a pack, go straight back to Berserker and Whirlwind."], ["death_wish", "Do not hold Death Wish for a Crusader proc. Waiting up to 40 seconds gained nothing in our sim."],
-      ["death_wish", "Trash: use Death Wish when 3 or more enemies are in reach and will live 30 seconds."], ["hamstring", "Hamstring for Windfury on one target only. On packs that rage is better spent on Cleave."], ["bloodthirst", "Pack and short of rage? Let Cleave have it. Bloodthirst hits one enemy, Cleave hits two."], ["execute", "Whirlwind beats Execute when 2 or more enemies are in reach."]];
-    return "<ul class='tips'>" + T.map(([k, t]) => "<li>" + ab(g, k, 36) + "<span>" + t + "</span></li>").join("") + "</ul><h3>Execute the enemy under your mouse</h3><pre class='macro'>" + U.esc(MACRO) + "</pre><button type='button' class='ghost' data-copy>Copy macro</button>" +
-      "<p class='muted'>Point at an enemy or its nameplate. With nothing under the mouse it uses your target. Over 20% health the game should refuse it; try it on a full health enemy first.</p>" +
-      "<h3>Credits</h3><p class='muted'>Section order and starting point: the Fury Warrior guide by Ahlaundoh of Progress, on <a href='https://mobalytics.gg/wow-forever/classes/fury-warrior-guide' target='_blank' rel='noopener'>Mobalytics</a>. The words and numbers here are ours.</p>" +
-      "<p class='muted'>Simulator: built from <a href='https://github.com/wowsims/forever' target='_blank' rel='noopener'>wowsims/forever</a>, MIT licence, with our changes. Not made or checked by the wowsims team.</p>";
+  const row3 = (head, l) => "<div class='cmpb'><b>" + head + "</b>" + l.map(([t, v]) => "<span><small>" + t + "</small><em class='" + (v > 0.5 ? "up" : v < -0.5 ? "down" : "muted") + "'>" + (v > 0 ? "+" : v < 0 ? "&minus;" : "") + U.fmt(Math.abs(v)) + "</em></span>").join("") + "</div>";
+  function rendBox(s) {
+    return "<h3>Refresh Rend, or wait until it is gone?</h3><p>Already in Battle Stance on one boss with nothing better ready? Refresh it. It is a small gain. On a pack it makes no difference.</p><div class='cmps'>" + row3("One boss", s.rend.one.map(([t, v]) => [t ? t + " s left or less" : "only when missing", v])) + row3("Five enemies", s.rend.pack.map(([t, v]) => [t ? t + " s left or less" : "only when missing", v])) + "</div><p class='muted'>DPS against pressing it only when it is missing, 10,000 fights each.</p>";
   }
-  const api = { overview, learn, mistakes, versus, stats, worth, races, tips, MACRO, STEPS };
+  const adv = (g, k, t, body, src) => "<details class='adv'><summary>" + ab(g, k, 36) + "<b>" + t + "</b></summary><div>" + body + "<small class='muted'>" + src + "</small></div></details>";
+  const link = (b, t) => "<button type='button' class='lnk' data-goboss='" + U.esc(b.key) + "'>" + U.esc(t || b.name) + "</button>";
+  function tips(g, s) {
+    const T = [["intercept", "The tank usually pulls first, so plan on Intercept. Charge only works before you are in combat."], ["charge", "Going in first on trash? Charge at 25 rage or less, then straight back to Berserker and Whirlwind."], ["death_wish", "Death Wish costs a global. Use it before 20%, never during Execute."], ["death_wish", "Do not hold Death Wish for a Crusader proc. Waiting up to 40 seconds gained nothing in our sim."], ["hamstring", "Hamstring for Windfury on one target only. On packs that rage is better spent on Cleave."], ["execute", "Whirlwind beats Execute when 2 or more enemies are in reach."]];
+    const spear = g.fights.flatMap(r => r.bosses).filter(b => b.spear_bonus), taunt = U.own(g.abilities, "mocking") ? "mocking" : "battle_shout";
+    return "<h3>Tips</h3><ul class='tips'>" + T.map(([k, t]) => "<li>" + ab(g, k, 36) + "<span>" + t + "</span></li>").join("") + "</ul><h3>Advanced tips</h3><div class='advs'>" +
+      adv(g, "cleave", "Packs: Cleave before Bloodthirst", "<p>Cleave uses your swing, not a global, and hits two enemies. Keep it queued from 25 rage and let Bloodthirst wait when rage is short.</p><p>Holding Cleave back for Bloodthirst lost 14 DPS on five enemies. No Cleave at all lost 367.</p>", "Simmed, five enemies.") +
+      adv(g, "rend", "Rend on several enemies", "<p>Only with a free press while you are already in Battle Stance. Put it on an enemy that has none and will live 25 seconds.</p><div class='cmps'>" + row3("Five enemies, Rend on 2 or more", s.rendmany.map(([t, v]) => ["pack lives " + t + " s", v])) + "</div>", "Simmed, 5,000 fights each. Skip it on packs that die fast.") +
+      adv(g, "spearing", "Spearing Strike on Giants and Dragonkin", "<p>It hits them for 150% weapon damage, not 75%. Use it every time it is ready, at 40 rage or less.</p><p>Bosses: " + spear.map(b => link(b)).join(", ") + ".</p>", "From the in-game tooltip. It also works on mounted enemies and on shields that absorb physical damage.") +
+      adv(g, "execute", "Execute the enemy under your mouse", "<pre class='macro'>" + U.esc(MACRO) + "</pre><button type='button' class='ghost' data-copy='exec'>Copy macro</button><p>Point at an enemy or its nameplate. With nothing under the mouse it uses your target. Over 20% health the game should refuse it, so test it on a full health enemy first.</p>", "Not tested in game by us yet.") +
+      adv(g, "berserker_rage", "Get hit on purpose for Enrage", "<p>Being hit can set off Enrage, 6% more damage for 12 seconds, and gives rage. It pays from two mobs up. With one mob it gains nothing, because it parries you from the front.</p><p>On trash, attack the target marked with the cross while the tank holds the skull. Ask your healers first, and never do it on a boss.</p><div class='cmps'>" + row3("Mobs on you, not on the tank", s.bold.hit.map(([t, v]) => [t + (t > 1 ? " mobs" : " mob"), v])) + "</div>", "Simmed, 30 second fights, 5,000 each. How hard the mobs hit is our guess.") +
+      adv(g, "retaliation", "Retaliation: from 3 mobs up", "<p>It hits back at everything that hits you, for 15 seconds. With 3 or more mobs on you it is a huge gain, with 1 or 2 it is a loss. Go to Battle Stance, press it, then go back.</p><p>Count the mobs, not your buffs: 600 more Attack Power did not change the answer. Three mobs can kill you in seconds, so have a healer ready.</p><div class='cmps'>" + row3("Retaliation, against not using it", s.bold.ret.map(([t, v]) => [t + (t > 1 ? " mobs" : " mob"), v])) + "</div>", "Simmed, 30 second fights, 5,000 each, all mobs hitting you.") +
+      adv(g, "battle_stance", "Mocking Blow and Taunt for Enrage", "<p>Mocking Blow makes one enemy hit you for 6 seconds. It needs Battle Stance, 10 rage and a global, with a 2 minute cooldown. Use it on a loose trash mob when nothing else is ready.</p><p>Taunt needs Defensive Stance, so the two swaps cost more rage than the Enrage is worth. Skip it unless the tank needs help.</p>", "Worked out from the tooltips, not simmed. It takes the enemy off your tank, so say so first.") + "</div>";
+  }
+  const credits = "<p class='muted'>Starting point: the Fury Warrior guide by Ahlaundoh of Progress, on <a href='https://mobalytics.gg/wow-forever/classes/fury-warrior-guide' target='_blank' rel='noopener'>Mobalytics</a>. The sim window follows the layout of <a href='https://wowsims.com/forever/warrior/dps/' target='_blank' rel='noopener'>wowsims</a>, the boss pages the order of <a href='https://www.method.gg/wow-forever/raids/hyjal-summit' target='_blank' rel='noopener'>Method</a>. The words and numbers are ours.</p>" +
+    "<p class='muted'>Simulator: built from <a href='https://github.com/wowsims/forever' target='_blank' rel='noopener'>wowsims/forever</a>, MIT licence, with our changes. Not made or checked by the wowsims team.</p>";
+  const api = { overview, learn, mistakes, versus, stats, worth, races, tips, rendBox, credits, MACRO, STEPS };
   if (node) module.exports = api; else root.ViewGuide = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1,35 +1,37 @@
-// The simulator's requests, its arithmetic, and the written guide: short, linked to the numbers, no promises the data does not make.
+// The simulator's requests, its arithmetic, the planned runs, the Pawn line, and the written guide.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url), J = n => JSON.parse(readFileSync(new URL("../data/" + n + ".json", import.meta.url)));
-const C = require("../js/sim_core.js"), X = require("../js/view_sim.js"), D = require("../js/view_guide.js"), g = J("guide"), s = J("study"), sim = J("sim");
-const kit = g.presets[0].kits.st.kit, groups = q => q.raid.parties[0].players[0].rotation.priorityList.map(x => (x.action.groupReference || {}).groupName).filter(Boolean), text = q => JSON.stringify(q);
-test("request: the kit on screen goes in, the template is not changed", () => {
-  const before = text(sim.scenes.one), q = C.request(sim, kit, {}, "x-y"), p = q.raid.parties[0].players[0];
-  assert.equal(p.equipment.items.length, 17); assert.equal(p.equipment.items[0].id, kit.head[0]); assert.equal(p.talentsString, "x-y"); assert.equal(text(sim.scenes.one), before);
-});
+const C = require("../js/sim_core.js"), S = require("../js/setup.js"), X = require("../js/view_sim.js"), D = require("../js/view_guide.js"), P = require("../js/plan_runs.js"), M = require("../js/model.js"), g = J("guide"), s = J("study"), sim = J("sim"), bake = J("bake");
+const kit = g.presets[0].kits.st.kit, me = q => q.raid.parties[0].players[0], groups = q => me(q).rotation.priorityList.map(x => (x.action.groupReference || {}).groupName).filter(Boolean), text = q => JSON.stringify(q), base = text(C.request(sim, kit, {}));
+test("request: the kit on screen goes in, the template is not changed", () => { const before = text(sim.scenes.one), p = me(C.request(sim, kit, {}, "x-y")); assert.equal(p.equipment.items.length, 17); assert.equal(p.equipment.items[0].id, kit.head[0]); assert.equal(p.talentsString, "x-y"); assert.equal(text(sim.scenes.one), before); });
 test("request: switching an ability off takes its group out, so the stance rules stop waiting for it", () => {
-  for (const [k, n] of [["op", "Overpower Weaving"], ["rend", "Rend Weave ON/OFF"], ["ham", "Hamstring Weave ON/OFF"]]) { assert.ok(groups(C.request(sim, kit, {})).includes(n), n); assert.ok(!groups(C.request(sim, kit, { [k]: false })).includes(n), n); }
-  assert.notEqual(text(C.request(sim, kit, { spear: false })), text(C.request(sim, kit, {})));
+  for (const [k, n] of [["op", "Overpower Weaving"], ["rend", "Rend Weave ON/OFF"], ["ham", "Hamstring Weave ON/OFF"]]) { assert.ok(groups(C.request(sim, kit, {})).includes(n), n); assert.ok(!groups(C.request(sim, kit, { [k]: false })).includes(n), n); } assert.notEqual(text(C.request(sim, kit, { spear: false })), base);
 });
-test("request: every rage choice, race, buff and fight length changes what is sent", () => {
-  const base = text(C.request(sim, kit, {})); for (const o of [{ hs: 30 }, { hs: 60 }, { hs: 80 }, { race: "Orc" }, { buffs: "nowf" }, { buffs: "solo" }, { secs: 60 }, { scene: "two" }]) assert.notEqual(text(C.request(sim, kit, o)), base, text(o));
-  for (const c of [30, 40, 50, 60]) assert.notEqual(text(C.request(sim, kit, { scene: "pack", cleave: c })), text(C.request(sim, kit, { scene: "pack" })), "cleave " + c);
+test("request: every rage choice, race, fight and length changes what is sent", () => { for (const o of [{ hs: "30" }, { hs: "40" }, { hs: "60" }, { hs: "80" }, { race: "Orc" }, { secs: 60 }, { scene: "two" }]) assert.notEqual(text(C.request(sim, kit, o)), base, text(o)); for (const c of [30, 40, 50, 60]) assert.notEqual(text(C.request(sim, kit, { scene: "pack", cleave: c })), text(C.request(sim, kit, { scene: "pack" }))); });
+test("settings: every consumable, buff and enemy type changes the request, and only that", () => {
+  for (const c of S.CONS) for (const id of [0, ...c.opts.map(x => x.id)]) { const q = text(C.request(sim, kit, { set: S.withCons(null, c.key, id) })); if (id === c.opts[0].id) assert.equal(q, base, c.key); else assert.notEqual(q, base, c.key + " " + id); }
+  for (const b of S.BUFFS) assert.notEqual(text(C.request(sim, kit, { set: S.withBuff(null, b.key, false) })), base, b.key); for (const [m] of S.MOBS.slice(1)) assert.notEqual(text(C.request(sim, kit, { set: { mob: m } })), base, m);
 });
+test("settings: turning something off and on again is the default again", () => { assert.ok(S.isDefault(S.withCons(S.withCons(null, "flask", 0), "flask", S.CONS[0].opts[0].id))); assert.ok(S.isDefault(S.withBuff(S.withBuff(null, "windfuryTotem", false), "windfuryTotem", true))); });
+test("settings: an empty or two-handed kit still builds a request, with no stone on a hand that holds nothing", () => { const k = M.copy(kit); k.oh = [0, 0]; k.head = [0, 0]; const q = C.request(sim, k, {}); assert.equal(me(q).consumables.ohImbueId, 0); assert.deepEqual(me(q).equipment.items[0], {}); assert.doesNotThrow(() => C.request(sim, {}, {})); });
+test("request: a boss brings its own enemies and length, and a weapon stat is a full-length list", () => { for (const [k, e] of Object.entries(sim.bosses)) { const q = C.request(sim, kit, { scene: "boss:" + k }); assert.equal(q.encounter.targets.length, e.targets.length); assert.equal(q.encounter.duration, e.duration); } assert.equal(me(C.request(sim, kit, { bonus: C.STATS.find(x => x[0] === "mh")[2] })).bonusStats.pseudoStats.length, 40); });
+test("planned runs: ids are unique, and each differs from the run it is compared with", () => {
+  for (const l of [P.gains(kit, {}), P.weights(kit, {})]) { assert.equal(new Set(l.map(x => x.id)).size, l.length); for (const r of l) assert.notEqual(text(C.request(sim, r.kit, r.opt)), base, r.id); }
+  for (const t of P.types(g, kit, {})) if (!t.same) assert.notEqual(text(C.request(sim, t.job.kit, t.job.opt)), text(C.request(sim, t.base.kit, t.base.opt)), t.job.id);
+});
+test("ready-made numbers: every one has a base to compare with, and a plausible size", () => { const ks = Object.keys(bake.runs); assert.ok(ks.length > 300, ks.length); for (const k of ks) { const [i, sc] = k.split("|"); assert.ok(bake.kits[Number(i)]); assert.ok(bake.runs[i + "|" + sc + "|base"], k); const [d, se] = bake.runs[k]; assert.ok(d > 400 && d < 4000 && se > 0 && se < 20, k + " " + d); } });
 test("arithmetic: batches add up, and a small gap is called a tie", () => {
-  const r = C.combine([{ n: 100, avg: 1000, sd: 50, by: { a: { dmg: 100, casts: 100 } } }, { n: 100, avg: 1010, sd: 50, by: { a: { dmg: 300, casts: 100 } } }]);
-  assert.equal(r.avg, 1005); assert.ok(Math.abs(r.sd - Math.sqrt(2525)) < 1e-9); assert.equal(r.by.a.dmg, 2);
+  const r = C.combine([{ n: 100, avg: 1000, sd: 50, by: { a: { dmg: 100, casts: 100 } } }, { n: 100, avg: 1010, sd: 50, by: { a: { dmg: 300, casts: 100 } } }]); assert.equal(r.avg, 1005); assert.ok(Math.abs(r.sd - Math.sqrt(2525)) < 1e-9); assert.equal(r.by.a.dmg, 2);
   assert.ok(C.verdict({ avg: 1000, se: 2 }, { avg: 1003, se: 2 }).tie); assert.ok(!C.verdict({ avg: 1000, se: 2 }, { avg: 1020, se: 2 }).tie);
 });
-const pages = { overview: D.overview(g, s), st: D.learn(g, s, "st"), mt: D.learn(g, s, "mt"), cost: D.mistakes(s, "st") + D.mistakes(s, "mt"), versus: D.versus(s), stats: D.stats(g, s), worth: D.worth(g, s), races: D.races(s), tips: D.tips(g, s), sim: X.render(g, C.DEFAULTS, {}, "Best in slot", false) };
-test("guide: no missing numbers, no long paragraphs, no tables", () => {
-  for (const [k, h] of Object.entries(pages)) { assert.doesNotMatch(h, /undefined|NaN|null|Infinity/, k); assert.doesNotMatch(h, /<table/, k);
-    for (const m of h.matchAll(/<(?:p|li)\b[^>]*>((?:(?!<li|<p\b)[\s\S])*?)<\/(?:p|li)>/g)) assert.ok(m[1].replace(/<[^>]+>/g, "").length < 230, k + ": " + m[1].slice(0, 60)); }
+test("Pawn: one line, 1 Attack Power = 1, hit per 1%, the off hand as a difference", () => {
+  const p = C.pawn({ str: 1.1, agi: 1.2, ap: 0.5, hit: 0.6, crit: 0.5, haste: 0.4, exp: 0.3, arp: 0.1, mh: 5, oh: 2 }, "A: (b)\"c"); assert.match(p, /^\( Pawn: v1: "A bc": Class=Warrior,Strength=2\.200,.*\)$/); assert.match(p, /,Ap=1\.000,/); assert.match(p, /HitRating=12\.000/); assert.match(p, /MeleeDps=10\.000,OffHandDps=-6\.000/); assert.equal(C.pawn({ ap: 0 }, "x"), ""); assert.equal(C.pawn(null, "x"), "");
 });
-test("guide: each step adds damage, each listed mistake costs some, and the reference guide is credited and linked", () => {
-  for (const v of Object.values(s.learn)) for (let i = 1; i < v.length; i++) assert.ok(v[i] > v[i - 1]);
-  assert.doesNotMatch(pages.cost, /class='down'>(\+|0)/); assert.match(pages.tips, /Ahlaundoh/); assert.match(pages.tips, /mobalytics\.gg/); assert.match(pages.tips, /MIT/);
-});
-test("guide: a tank kit is not simulated as Fury", () => { assert.doesNotMatch(X.render(g, {}, {}, "Tank", true), /data-simrun/); });
+const pages = { overview: D.overview(g, s), st: D.learn(g, s, "st"), mt: D.learn(g, s, "mt"), cost: D.mistakes(s, "st") + D.mistakes(s, "mt"), versus: D.versus(s), worth: D.worth(g, s), races: D.races(s), tips: D.tips(g, s), rend: D.rendBox(s), set: X.settings(g, {}, {}, {}) };
+test("guide: no list item longer than a glance", () => { for (const [k, h] of Object.entries(pages)) for (const m of h.matchAll(/<li\b[^>]*>((?:(?!<li)[\s\S])*?)<\/li>/g)) assert.ok(m[1].replace(/<details[\s\S]*<\/details>/, "").replace(/<[^>]+>/g, "").length < 230, k + ": " + m[1].slice(0, 60)); });
+test("guide: each step adds damage, each listed mistake costs some, and sources are credited", () => { for (const v of Object.values(s.learn)) for (let i = 1; i < v.length; i++) assert.ok(v[i] > v[i - 1]); assert.doesNotMatch(pages.cost, /class='down'>(\+|0)/); for (const w of [/Ahlaundoh/, /mobalytics\.gg/, /method\.gg/, /MIT/]) assert.match(D.credits, w); });
+test("guide: each advanced tip says whether it was simmed, and the Spearing bosses link to their guides", () => { const a = pages.tips.split("class='adv'").slice(1); assert.equal(a.length, 7); for (const x of a) assert.match(x, /Simmed|not simmed|tooltip|Not tested/); for (const b of g.fights.flatMap(r => r.bosses).filter(b => b.spear_bonus)) assert.ok(pages.tips.includes("data-goboss='" + b.key + "'"), b.key); });
+test("side: a tank kit is not simulated as Fury; before a run the known number shows, after a change the old run is called old", () => { assert.doesNotMatch(X.side(g, {}, {}, "", true, ""), /data-simrun/); assert.match(X.out(g, {}, "NOW"), /NOW/); assert.match(X.out(g, { res: { avg: 999, se: 1 }, stale: true }, "NOW"), /NOW[\s\S]*Your last run: 999/); });

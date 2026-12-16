@@ -1,11 +1,11 @@
 // "What do I press?": the sim's rotation (wowsims/forever default Fury list) plus the 40 rage rule both ways, which simmed 7 to 10
 // DPS better on a boss and 6 to 9 with adds (20,000 fights, two kits), as one decision, stance included.
 // state = { stance: "zerk"|"battle", rage, targets, targetPct, ready: {bloodthirst, whirlwind, spearing, reckless_swings}, proc: {overpower},
-//           rend: up?, soon: Bloodthirst or Whirlwind comes back within one global cooldown }
+//           rend: true = up, false = missing, "old" = 15 s or less left, soon: Bloodthirst or Whirlwind comes back within one global cooldown }
 (function (root) {
   "use strict";
-  const COST = { bloodthirst: 30, whirlwind: 25, execute: 10, overpower: 5, spearing: 0, rend: 10, heroic_strike: 12, cleave: 20, hamstring: 10, reckless_swings: 0 };
-  const GAIN = { spearing: 15 };      // Spearing Strike is free and adds 15 rage, landed or not
+  const COST = { bloodthirst: 30, whirlwind: 25, execute: 10, overpower: 5, spearing: 0, rend: 10, heroic_strike: 12, cleave: 20, hamstring: 10, reckless_swings: 0, berserker_rage: 0 };
+  const GAIN = { spearing: 15, berserker_rage: 10 };      // Spearing Strike is free and adds 15 rage, landed or not
   const KEEP = 25;          // rage kept through a stance swap with Improved Tactical Mastery 3/3 (10 + 15)
   const SWAP_MAX = 40;      // swap stance, in or out, only at this much rage or less
   const HAM_MIN = 10;       // Hamstring fills an empty global cooldown: every hit can set off Windfury
@@ -13,7 +13,7 @@
   const ans = (ability, why, stance) => ({ ability, why: why || "", stance: stance || null });
   function nextPress(s) {
     const rage = s.rage || 0, r = s.ready || {}, battle = s.stance === "battle", pack = (s.targets || 1) > 1, exec = (s.targetPct ?? 100) < 20,
-      can = a => rage >= COST[a], lit = !!(s.proc || {}).overpower, op = lit && can("overpower"),
+      can = a => rage >= COST[a], lit = !!(s.proc || {}).overpower, op = lit && !exec && can("overpower"),
       wwReady = !!r.whirlwind, btReady = !!r.bloodthirst, quiet = !wwReady && !btReady, gap = quiet && !s.soon, loss = rage - left(rage), low = rage <= SWAP_MAX;
     const to = (a, why) => battle ? ans(a, why) : ans(a, (why ? why + ". " : "") + (loss ? "Swapping costs " + loss + " rage, you keep " + KEEP : "No rage lost"), "battle");
     if (pack && wwReady && can("whirlwind") && (!battle || low || s.targets > 2)) return battle ? ans("whirlwind", "Whirlwind needs Berserker Stance", "zerk") : ans("whirlwind");
@@ -23,11 +23,13 @@
     if (wwReady && can("whirlwind") && !battle) return ans("whirlwind", !low && (r.spearing || lit) ? "Spend first, swap stance after" : "");
     if (btReady && can("bloodthirst")) return ans("bloodthirst", battle && wwReady ? "Works in any stance: spend, then swap back" : !battle && !low && (r.spearing || lit) ? "Spend first, swap stance after" : "");
     if (!exec && s.rend === false && can("rend") && (battle || low && gap)) return to("rend", pack ? "Only on a mob that will live 25 s or more" : "");
+    if (battle && !exec && !pack && s.rend === "old" && gap && can("rend")) return ans("rend", "Nothing else is ready, so refresh it");
     if (battle && low) return ans("berserker_stance", loss ? "Nothing left for Battle Stance. You keep " + KEEP + " rage" : "Nothing left for Battle Stance. No rage lost");
     const swapFor = !battle && !exec && !low ? (lit ? "Overpower" : r.spearing ? "Spearing Strike" : s.rend === false ? "Rend" : "") : "";
     const dump = battle ? "Over 40 rage: burn it here, then go back to Berserker" : swapFor ? "Over 40 rage: burn it, then swap for " + swapFor : "";
     if (!pack && !exec && (battle || gap) && rage >= HAM_MIN) return ans("hamstring", dump || "Fills the gap: every hit can set off Windfury");
     if (gap && r.reckless_swings) return ans("reckless_swings", "Your next 4 hits give 5 rage each");
+    if (gap && r.berserker_rage && !battle && rage <= 90) return ans("berserker_rage", "Free, and gives 10 rage");
     const q = nextQueue(s); if (q.ability !== "none") return ans(q.ability, dump || "Nothing else is ready: it goes off on your next swing");
     if (exec) return ans("wait", "Execute needs 10 rage");
     if (wwReady || btReady) return ans("wait", "Save rage for " + (wwReady && !battle ? "Whirlwind (25)" : "Bloodthirst (30)"));

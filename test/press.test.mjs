@@ -63,21 +63,31 @@ test("press: every state gives one known, affordable button", () => {
     if (r.stance) assert.ok(Math.min(rage, P.KEEP) >= (P.COST[r.ability] || 0), "cannot afford it after the swap " + at);
   }
 });
-test("rotation view: pull, stance, rage and priority are all there, every icon known", () => {
-  for (const mode of ["st", "mt"]) {
-    const h = V.render(g, mode, base);
-    for (const t of ["On the pull", "first one that is ready", "When to change stance", "What do I press", "go back or stay"]) assert.ok(h.includes(t), t);
-    assert.match(h, /data-press='rage'/); assert.match(h, /data-stance='battle'/); assert.match(h, /class='answer'/); assert.ok(!/undefined|NaN/.test(h));
+test("rotation view: pull, order, pictures for rage and stance, breakpoints, and every icon known", () => {
+  for (const mode of ["st", "mt"]) for (const pull of ["intercept", "charge"]) {
+    const h = V.render(g, mode, "", pull, Y.render(g, w, mode, { mode: "own", level: 4, i: 0 }, base));
+    for (const t of ["Your pull and order", "first one that is ready", "When to change stance", "What do I press", "Which strike wins"]) assert.ok(h.includes(t), t);
+    assert.match(h, /data-press='rage'/); assert.match(h, /data-stance='battle'/); assert.match(h, /class='rtrack'/); assert.ok(!/undefined|NaN/.test(h)); assert.doesNotMatch(h, /sweeping/i);
+    for (const s of R.pull({ mode, dwPull: true }, pull === "charge").concat(R.steps[mode])) { const a = Y.ab(g, s.ability); assert.ok(a.icon, s.ability); assert.ok(s.short.split(" ").length <= 8, s.short); }
   }
-  for (const l of [...Object.values(R.pull), ...Object.values(R.steps)]) for (const s of l) { assert.ok((g.abilities[s.ability] || {}).icon || ["charge", "hamstring"].includes(s.ability), s.ability); assert.ok(s.short.split(" ").length <= 8, s.short); }
 });
-test("rotation words: the strip is the order the press tool gives, and Sweeping Strikes is nowhere (Fury never talents it)", () => {
+test("pull: in combat it is Intercept from Berserker; Charge needs Battle Stance first, and Whirlwind needs Berserker", () => {
+  for (const mode of ["st", "mt"]) for (const dwPull of [true, false]) { const i = R.pull({ mode, dwPull }, false).map(x => x.ability), c = R.pull({ mode, dwPull }, true).map(x => x.ability);
+    assert.ok(i.includes("intercept") && !i.includes("charge") && !i.includes("battle_stance")); assert.ok(c.indexOf("battle_stance") < c.indexOf("charge") && c.indexOf("charge") < c.indexOf("berserker_stance") && c.indexOf("berserker_stance") < c.indexOf("whirlwind")); for (const l of [i, c]) { assert.equal(l.includes("death_wish"), dwPull); assert.ok(l.includes("potion")); } }
+});
+test("Death Wish: in the pull when two fit, else before Execute, at the simmed times", () => {
+  assert.equal(R.deathWish(140).at, "30 seconds before the kill"); assert.equal(R.deathWish(170).at, "just before 20%"); assert.ok(!R.deathWish(170).dwPull); assert.ok(R.deathWish(230).dwPull); assert.ok(R.deathWish(40, true).dwPull);
+});
+test("under 20%: no Overpower and no swap to Battle Stance", () => { for (const stance of ["zerk", "battle"]) for (let rage = 0; rage <= 100; rage += 5) for (const bt of [true, false]) { const r = ask({ stance, rage, targetPct: 15, ready: { bloodthirst: bt, spearing: true }, proc: { overpower: true } }); assert.notEqual(r.ability, "overpower"); assert.notEqual(r.stance, "battle"); } });
+test("gaps: Hamstring, then Reckless Swings, then Berserker Rage; in Battle Stance an old Rend is refreshed first", () => {
+  const all = { reckless_swings: true, berserker_rage: true }; assert.equal(ask({ rage: 30, ready: all, rend: true }).ability, "hamstring"); assert.equal(ask({ rage: 5, ready: all, rend: true }).ability, "reckless_swings"); assert.equal(ask({ rage: 5, ready: { berserker_rage: true }, rend: true }).ability, "berserker_rage");
+  assert.equal(ask({ stance: "battle", rage: 30, ready: {}, rend: "old" }).ability, "rend");
+});
+test("rotation words: the order shown is the order the press tool gives", () => {
   for (const [mode, targets] of [["st", 1], ["mt", 5]]) {
-    const s = { stance: "battle", rage: 40, targets, targetPct: 100, ready: { bloodthirst: true, spearing: true }, proc: { overpower: true }, rend: false };
-    const want = R.steps[mode].map(x => x.ability); assert.equal(P.nextPress(s).ability, "overpower"); assert.ok(want.indexOf("overpower") < want.indexOf("execute") && want.indexOf("execute") < want.indexOf("bloodthirst"), want.join());
-    assert.equal(P.nextPress({ ...s, stance: "zerk", ready: { ...s.ready, whirlwind: true }, proc: {} }).ability, "whirlwind");
+    const s = { stance: "battle", rage: 40, targets, targetPct: 100, ready: { bloodthirst: true, spearing: true }, proc: { overpower: true }, rend: false }, want = R.steps[mode].map(x => x.ability);
+    assert.equal(P.nextPress(s).ability, "overpower"); assert.equal(P.nextPress({ ...s, stance: "zerk", targetPct: 10 }).ability, "execute"); assert.ok(want.indexOf("execute") < want.indexOf("overpower") && want.indexOf("overpower") < want.indexOf("bloodthirst"), want.join()); assert.equal(P.nextPress({ ...s, stance: "zerk", ready: { ...s.ready, whirlwind: true }, proc: {} }).ability, "whirlwind");
   }
-  for (const mode of ["st", "mt"]) assert.doesNotMatch(V.render(g, mode, base), /sweeping/i);
 });
 test("queue: pressing the shown button and then the queued one never costs more rage than you have", () => {
   for (const stance of ["zerk", "battle"]) for (let m = 0; m < 16; m++) for (let rage = 0; rage <= 100; rage++) for (const targetPct of [10, 100]) for (const targets of [1, 5]) {
@@ -100,5 +110,19 @@ test("walkthrough: every step has a reason, rage adds up, and nothing in it need
 });
 test("walkthrough: guessing hides the answer until you ask for it", () => {
   const a = { i: 8, level: 4, guess: true, shown: false }, name = g.abilities[Y.steps(w, "st", 4)[8].a].name, box = s => Y.render(g, w, "st", s).split("class='wans'")[1].split("wstrip")[0];
-  assert.ok(!box(a).includes(name)); const b = Y.move(w, "st", a, 1); assert.deepEqual([b.i, b.shown], [8, true]); assert.ok(box(b).includes(name)); assert.deepEqual([Y.move(w, "st", b, 1).i, Y.move(w, "st", b, 1).shown], [9, false]);
+  assert.ok(!/class='why'/.test(box(a))); assert.ok(!/Press<\/small>/.test(box(a))); const b = Y.move(w, "st", a, 1); assert.deepEqual([b.i, b.shown], [8, true]); assert.ok(/class='why'/.test(box(b)) && box(b).includes(name)); assert.deepEqual([Y.move(w, "st", b, 1).i, Y.move(w, "st", b, 1).shown], [9, false]);
+});
+
+test("play it: the right button is always one of the choices, a guess is scored once, and the same buttons stay put", () => {
+  for (const mode of ["st", "mt"]) for (let level = 1; level <= 4; level++) { const l = Y.steps(w, mode, level); for (const s of l) assert.ok(Y.choices(l, s).includes(s.a), s.a); }
+  const l = Y.steps(w, "st", 4), a = { i: 8, level: 4, guess: true, shown: false }, good = l[8].a, bad = Y.choices(l, l[8]).find(k => k !== good);
+  const y = Y.pick(w, "st", a, good), n = Y.pick(w, "st", a, bad); assert.deepEqual([y.right, y.tries, n.right, n.tries], [1, 1, 0, 1]); assert.equal(Y.pick(w, "st", y, good).tries, 1);
+  assert.match(Y.render(g, w, "st", y), /Right!/); assert.match(Y.render(g, w, "st", n), /Not this time/); assert.match(Y.render(g, w, "st", n), /0 right out of 1/); assert.equal(Y.move(w, "st", n, 1).pick, "");
+  assert.equal((Y.render(g, w, "st", a).match(/data-walkpick/g) || []).length, Y.choices(l, l[8]).length);
+});
+test("walkthrough: the bars show both swings and every cooldown, and the time to the next press says what it waits for", () => {
+  const l = Y.steps(w, "st", 4), i = l.findIndex((s, k) => k > 8 && s.sw && s.so), h = Y.render(g, w, "st", { i, level: 4 }); for (const t of ["Main hand", "Off hand", "Global cooldown"]) assert.ok(h.includes(t) || /No global cooldown/.test(h), t);
+  for (const k of ["bloodrage", "reckless_swings", "berserker_rage", "potion", "death_wish"]) assert.ok(k in Y.left(l, i), k);
+  for (let k = 1; k < l.length - 1; k++) if (l[k].t > 0 && l[k].hp < 20) assert.notEqual(l[k].a, "overpower", JSON.stringify(l[k]));
+  for (const m of ["st", "mt"]) { const x = Y.steps(w, m, 4); for (let k = 1; k < x.length - 1; k++) if (x[k].t >= 0 && !["battle_stance", "berserker_stance", "bloodrage", "potion", "intercept", "charge"].includes(x[k].a)) assert.ok(x[k + 1].t - x[k].t > 0.9 || ["battle_stance", "berserker_stance", "bloodrage", "potion"].includes(x[k + 1].a), "two presses inside one global: " + x[k].a + " " + x[k].t + " " + x[k + 1].a + " " + x[k + 1].t); }
 });

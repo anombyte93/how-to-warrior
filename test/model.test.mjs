@@ -107,3 +107,4 @@ test("estimate: changing an enchant moves the number", () => {
   const p = g.presets.find(x => x.key === "phase1"), k = M.copy(p.kits.st.kit); k.hands = [k.hands[0], 927]; const e = M.estimate(g, p, "st", k, items);
   assert.ok(e.dps < p.kits.st.dps - 2, String(e.dps)); assert.equal(e.changed, 1);
 });
+test("kits: the number on every kit says what it is, because threat and DPS cannot be compared", () => { const h = require("../js/view_gear.js").presets(g, "phase1", false, {}); assert.equal((h.match(/threat\/s/g) || []).length, g.presets.filter(p => p.group === "Tank" && !p.same).length); assert.match(h, /DPS/); });

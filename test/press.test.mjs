@@ -134,3 +134,6 @@ test("per-fight pull: the kill time slider moves Death Wish in and out of the pu
   const n = (h, t) => (h.split("<h4>Then")[0].match(/<li>/g) || []).length - t, b = g.fights[0].bosses.find(x => x.key === "hyjal_bandalar"); const held = V.fight(g, b.key, "intercept", "st"), long = V.fight(g, b.key, "intercept", "st", 300);
   assert.match(held, /In the pull: NO|in the pull: NO/); assert.match(long, /in the pull: yes/); assert.equal(n(long, n(held, 0)), 1); assert.match(long, /<output>5:00/); assert.doesNotMatch(V.fight(g, "trash_hyjal", "intercept", "st"), /data-kill/); assert.match(V.fight(g, "", "intercept", "st", 150), /in the pull: NO/);
 });
+test("walkthrough: the current press is always among the first six in the strip, which is all a phone shows", () => {
+  for (const mode of ["st", "mt"]) for (let level = 1; level <= 4; level++) { const l = Y.steps(w, mode, level); for (let i = 0; i < l.length; i++) { const at = [...Y.render(g, w, mode, { i, level }).split("class='wstrip'")[1].matchAll(/aria-current='(true|false)'/g)].findIndex(m => m[1] === "true"); assert.ok(at >= 0 && at < 6, mode + level + " step " + i + " at " + at); } }
+});

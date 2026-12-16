@@ -52,11 +52,16 @@
   // run what is still missing; when nothing is missing, run as many again and add them. Answers are filed under the kit they were made with, so a change in the meantime cannot mix them up
   async function work(what, sets, n) {
     if (simSt.busy) return; const all = sets.flatMap(({ sk, jobs }) => jobs.map(j => ({ sk, j, have: store.get(sk + "|" + j.id) }))), miss = all.filter(x => !(x.have && x.have.n >= n)), todo = miss.length ? miss : all, from = miss.length ? 0 : Math.max(...all.map(x => x.have.n));
-    Object.assign(simSt, { busy: true, many: true, done: 0, load: null, error: "", what }); busyButtons(); keep(drawSide);
+    Object.assign(simSt, { busy: true, many: true, done: 0, load: null, error: "", what }); busyButtons(); keep(drawSide); showInline(trigger); trigger = null;
     try { const rs = await window.SimRun.many(todo.map(x => request(x.j.kit, x.j.opt)), n, m => { Object.assign(simSt, m); drawOut(); }, from); rs.forEach((r, i) => { const k = todo[i].sk + "|" + todo[i].j.id; store.set(k, addRuns(miss.length ? null : todo[i].have, { avg: r.avg, se: r.se, n: r.n })); }); }
     catch (e) { if (!e.stopped) simSt.error = e.message || "The sim stopped. Try again."; }
-    simSt.busy = simSt.many = false; refresh(); busyButtons();
+    simSt.busy = simSt.many = false; if (inline) inline.remove(); inline = null; refresh(); busyButtons();
   }
+  // progress beside the button you pressed, so it is in view on a phone, where the side panel is far above
+  let inline = null, trigger = null;
+  function showInline(btn) { if (inline) inline.remove(); inline = null; if (!btn || !btn.isConnected || !btn.closest("main")) return; inline = document.createElement("span"); inline.className = "inl"; inline.setAttribute("role", "status"); btn.after(inline); drawInline(); inline.scrollIntoView({ block: "nearest" }); }
+  function drawInline() { if (!inline || !inline.isConnected) return; const l = simSt.load != null && simSt.load < 1 && !simSt.done, p = Math.round(100 * (l ? simSt.load : simSt.done || 0));
+    inline.innerHTML = simSt.busy ? U.esc(l ? "Getting the sim" : simSt.what || "Fighting") + " <b>" + p + "%</b><span class='rb'><i style='width:" + p + "%'></i></span><button type='button' class='lnk' data-simstop>Stop</button>" : ""; }
   const busyButtons = () => document.querySelectorAll("main [data-gains], main [data-weights], main [data-simboss], main [data-types], main [data-whyrun], main [data-simrun]").forEach(b => { b.disabled = simSt.busy; });
   // redraw without losing your place: the same thing has focus afterwards, and what was open stays open
   function keep(draw) {
@@ -73,7 +78,7 @@
   function now() { const a = v => v ? v.avg : 0; return G.now(g, items, preset(), opt.scen, kit, dirty(), { known: a(got(here(), "base")), base: a(got(stateKey(base(), simOpt.scene, sig(simOpt)), "base")), fight: FIGHT[simOpt.scene] }) + (opt.p === "mine" && imp ? "<p class='muted'>" + U.esc(imp.said) + "</p>" : ""); }
   const kitDps = () => Object.fromEntries(g.presets.filter(p => p.group !== "Tank").map(p => [p.key, (got(stateKey(M.kitOf(p, "st").kit, "one", ""), "base") || {}).avg]));
   const drawSide = () => put("side", X.side(g, simOpt, simSt, G.stats(g, items, preset(), opt.scen, kit, ui.shut), tank(), now(), ui.shut));
-  function drawOut() { put("simout", X.out(g, simSt, now())); }
+  function drawOut() { put("simout", X.out(g, simSt, now())); drawInline(); }
   const drawSettings = () => put("settings", tank() ? "<p class='lead'>Our sim plays Fury only. Pick a Fury kit on the Gear tab.</p>" : X.settings(g, simOpt, simSt, gains()) + X.about);
   const FURY = "<p class='lead'>Our sim plays Fury only. Pick a Fury kit on the Gear tab.</p>";
   const drawResults = () => put("results", tank() && !simSt.res ? FURY : X.result(g, simSt));
@@ -155,11 +160,11 @@
   const close = () => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); };
   const walkReset = x => Object.assign(walkSt, { i: 0, shown: false, pick: "", right: 0, tries: 0 }, x);
   function goBoss(k) { const b = F.find(g, k); if (!b) return; opt.boss = k; opt.raid = g.fights.find(r => r.bosses.includes(b)).raid; show("fights", true); }
-  function openWhy(k) { ui.why.add(k); drawWhy(); const e = $("[data-whyd='" + q(k) + "']"); if (e) { e.scrollIntoView({ behavior: "smooth", block: "center" }); e.querySelector("summary").focus({ preventScroll: true }); } }
+  function openWhy(k) { ui.why.add(k); drawWhy(); const e = $("[data-whyd='" + q(k) + "']"); if (e) { e.scrollIntoView({ behavior: "smooth", block: "start" }); e.querySelector("summary").focus({ preventScroll: true }); } }
 
   document.addEventListener("toggle", e => { const d = e.target.dataset || {}; if (d.grp) ui.shut[d.grp] = !e.target.open; if (d.whyd) { if (e.target.open) ui.why.add(d.whyd); else if (e.target.isConnected) ui.why.delete(d.whyd); } }, true);
   document.addEventListener("click", e => {
-    const at = s => e.target.closest(s); let b;
+    const at = s => e.target.closest(s); let b; trigger = at("main [data-whyrun], main [data-types], main [data-gains], main [data-weights], main [data-simboss]");
     if (e.target.tagName === "DIALOG") return close();   // a click on the backdrop
     if (at("[data-close]")) return close();
     if ((b = at("button.yt[data-yt]"))) { const src = U.embed(b.dataset.yt, b.dataset.start); if (!src) return;
@@ -173,13 +178,14 @@
     if ((b = at("[data-ench]"))) { const s = slot; kit[s] = [M.id(kit, s), Number(b.dataset.ench)]; close(); wear(kit); return refocus("[data-slot='" + s + "']"); }
     if ((b = at("[data-ptab]"))) { ui.tab = b.dataset.ptab; drawPicker(); return refocus("[data-ptab='" + ui.tab + "']"); }
     if ((b = at("[data-hide]"))) { const k = b.dataset.hide; ui.hide[k] = !ui.hide[k]; drawPicker(); return refocus("[data-hide='" + k + "']"); }
-    if ((b = at("[data-preset]"))) { opt.p = b.dataset.preset; const gr = preset().group; if (gr === "Tank") { simOpt.scene = "one"; opt.scen = "st"; } else { opt.pool = POOL[gr] || "raid"; hideFor(gr); } ui.why.clear(); wear(base()); return refocus("[data-preset='" + q(opt.p) + "']"); }
+    if ((b = at("[data-preset]"))) { opt.p = b.dataset.preset; const gr = preset().group; if (gr === "Tank") { simOpt.scene = "one"; opt.scen = "st"; } else { opt.pool = POOL[gr] || "raid"; hideFor(gr); } ui.why.clear(); wear(base()); if (phone) { window.scrollTo({ top: 0, behavior: "smooth" }); return refocus("[data-simrun]"); } return refocus("[data-preset='" + q(opt.p) + "']"); }
     if ((b = at("[data-swap]"))) { const [s, i] = b.dataset.swap.split(":"); wear(P.wearAll(kit, [{ slot: s, to: Number(i) }])); return; }
     if (at("[data-reset]")) return wear(base());
     if ((b = at("[data-rank]"))) { const r = K.rows(g, opt.pool, opt.scen)[Number(b.dataset.rank)]; if (!r) return;
-      opt.p = { pre: "pre_crafted", soon: "pre_unseen" }[opt.pool] || "phase1"; wear(r.kit); return refocus("[data-rank='" + q(b.dataset.rank) + "']"); }
+      opt.p = { pre: "pre_crafted", soon: "pre_unseen" }[opt.pool] || "phase1"; wear(r.kit); if (phone) { window.scrollTo({ top: 0, behavior: "smooth" }); return refocus("[data-simrun]"); } return refocus("[data-rank='" + q(b.dataset.rank) + "']"); }
     if ((b = at("[data-wear]"))) { const x = F.find(g, b.dataset.wear); if (x) { opt.p = "phase1"; opt.pool = "raid"; kit = M.copy(x.kit); simSt.stale = !!simSt.res; refresh(); } return; }
-    if ((b = at("[data-whywear]"))) { const d = diffs().find(x => x.diff.key === b.dataset.whywear); if (d) wear(d.kit); return; }
+    if ((b = at("[data-whywear]"))) { const d = diffs().find(x => x.diff.key === b.dataset.whywear); if (!d) return; const done = got(here(), d.id);   // the check already simmed this exact kit
+      kit = M.copy(d.kit); if (done) store.set(here() + "|base", done); simSt.stale = !!simSt.res; refresh(); return; }
     if ((b = at("[data-whyrun]"))) { const d = diffs().find(x => x.diff.key === b.dataset.whyrun); if (d) work("Testing both", [{ sk: here(), jobs: withBase(kit, O(), [Object.assign({}, d, { opt: O() })]) }], 10000); return; }
     if (at("[data-types]")) { const t = P.types(g, kit, O({ scene: "one" })).filter(x => !x.same); return work("Testing each enemy type", [{ sk: stateKey(kit, "one", sig(simOpt, ["mob"])), jobs: t.flatMap(x => [x.base, x.job]).filter((x, i, l) => l.findIndex(y => y.id === x.id) === i) }], 3000); }
     // the sim

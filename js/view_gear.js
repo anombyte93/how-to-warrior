@@ -26,7 +26,7 @@
   }
   // marks = { slot: key } where our pre-raid pick differs from another guide
   function columns(g, items, kit, base, marks) {
-    const one = s => { const m = U.own(marks || {}, s); return "<div class='slotw'>" + slotBtn(g, items, kit, base, s) + (m ? "<button type='button' class='whyb' data-why='" + U.esc(m) + "' aria-label='Why our " + M.LABEL[s].toLowerCase() + " is different'>Why this is different</button>" : "") + "</div>"; };
+    const one = s => { const m = U.own(marks || {}, s); return "<div class='slotw'>" + slotBtn(g, items, kit, base, s) + (m ? "<button type='button' class='whyb' data-why='" + U.esc(m) + "' aria-label='Why our " + M.LABEL[s].toLowerCase() + " is different'>Why this is different</button>" : "") + (s === "feet" && (kit.feet || [])[1] === 1887 ? "<small class='bootn'>Run speed instead costs about 4 DPS. Worth it, we think, on fights with a lot of walking.</small>" : "") + "</div>"; };
     return "<div class='cols'><div class='gmain'><div class='g2'><div class='gcol'>" + LEFT.map(one).join("") + "</div><div class='gcol right'>" + RIGHT.map(one).join("") + "</div></div><div data-sec='why'></div><div data-sec='types'></div></div><aside class='rank' aria-label='Kits'><h3>Our kits <small class='muted'>on one boss</small></h3><div data-sec='presets' class='presets'></div><div data-sec='rank'></div></aside></div>";
   }
   function presets(g, cur, mine, dps) {   // dps = { preset key: DPS on one boss in our own sim }

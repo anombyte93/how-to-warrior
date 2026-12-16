@@ -160,3 +160,6 @@ section[data-page] { margin: 0; padding: 0; border: 0; } section + section { mar
 @media (max-width: 860px) { .tabsbar { display: flex; flex-wrap: wrap; } .tabsbar button { flex: 1 1 auto; padding: 9px 5px 7px; } }
 [data-sec="rfight"], .gsec, [data-sec="quiz"], .whyd { scroll-margin-top: 70px; } .killt { display: block; max-width: 674px; margin-top: 12px; font-size: .86rem; color: var(--dim); }
 @media (max-width: 860px) { [data-sec="rfight"], .gsec, [data-sec="quiz"], .whyd { scroll-margin-top: 84px; } }
+.bootn { display: block; margin: 0 66px 4px auto; max-width: 260px; text-align: right; color: var(--faint); } @media (max-width: 1400px) { .bootn { margin-right: 58px; } } @media (max-width: 480px) { .bootn { margin: 0 0 4px; text-align: left; } }
+@media (max-width: 380px) { .wstrip { gap: 4px; } }
+.inl { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 10px; font-size: .9rem; color: var(--dim); vertical-align: middle; } .inl:empty { display: none; } .inl .rb { width: 120px; height: 6px; } .inl b { color: #fff; }

@@ -16,7 +16,7 @@
       can = a => rage >= COST[a], lit = !!(s.proc || {}).overpower, op = lit && can("overpower"),
       wwReady = !!r.whirlwind, btReady = !!r.bloodthirst, quiet = !wwReady && !btReady, gap = quiet && !s.soon, loss = rage - left(rage), low = rage <= SWAP_MAX;
     const to = (a, why) => battle ? ans(a, why) : ans(a, (why ? why + ". " : "") + (loss ? "Swapping costs " + loss + " rage, you keep " + KEEP : "No rage lost"), "battle");
-    if (pack && wwReady && can("whirlwind") && (!battle || low)) return battle ? ans("whirlwind", "Whirlwind needs Berserker Stance", "zerk") : ans("whirlwind");
+    if (pack && wwReady && can("whirlwind") && (!battle || low || s.targets > 2)) return battle ? ans("whirlwind", "Whirlwind needs Berserker Stance", "zerk") : ans("whirlwind");
     if (op && (battle || low)) return to("overpower");
     if (r.spearing && (battle ? !(btReady && rage > 100 - GAIN.spearing) : gap && !exec && low)) return to("spearing", "Free, and gives 15 rage");
     if (exec && can("execute")) return ans("execute");

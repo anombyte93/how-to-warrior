@@ -47,6 +47,9 @@ test("press: Whirlwind is never offered as a Battle Stance button", () => {
 test("press: execute under 20%, Whirlwind first on packs, Cleave and Heroic Strike are queue answers", () => {
   assert.equal(ask({ targetPct: 15 }).ability, "execute");
   assert.equal(ask({ targets: 3, ready: { whirlwind: true } }).ability, "whirlwind");
+  const b = { stance: "battle", rage: 80, ready: { whirlwind: true, spearing: true }, proc: { overpower: true } };
+  const w = ask({ ...b, targets: 3 }); assert.deepEqual([w.ability, w.stance], ["whirlwind", "zerk"]);   // 3 or more: at any rage, before any weave
+  assert.equal(ask({ ...b, targets: 2 }).ability, "overpower");
   assert.equal(P.nextQueue({ ...base, targets: 3, rage: 60 }).ability, "cleave"); assert.equal(P.nextQueue({ ...base, targets: 3, rage: 20 }).ability, "none");
   assert.equal(P.nextQueue({ ...base, rage: 40 }).ability, "heroic_strike"); assert.equal(P.nextQueue({ ...base, rage: 35 }).ability, "none");
 });
@@ -65,5 +68,11 @@ test("rotation view: pull, stance, rage and priority are all there, every icon k
     for (const t of ["On the pull", "Stance swap", "Your rage", "What do I press", "Stuck in Battle Stance"]) assert.ok(h.includes(t), t);
     assert.match(h, /data-press='rage'/); assert.match(h, /data-stance='battle'/); assert.match(h, /class='answer'/); assert.ok(!/undefined|NaN/.test(h));
   }
-  for (const k of ["pull", "dance", "steps_st", "steps_mt"]) for (const s of g.rotation[k]) { assert.ok(g.abilities[s.ability] && g.abilities[s.ability].icon, k + " " + s.ability); assert.ok(s.short.split(" ").length <= 8, s.short); }
+  for (const k of ["pull", "open", "dance", "steps_st", "steps_mt"]) for (const s of g.rotation[k]) { assert.ok(g.abilities[s.ability] && g.abilities[s.ability].icon, k + " " + s.ability); assert.ok(s.short.split(" ").length <= 8, s.short); }
+});
+
+test("packs: Execute comes after Whirlwind and Cleave, before Bloodthirst; the trash opener charges and goes straight back", () => {
+  const k = g.rotation.steps_mt.map(x => x.ability); assert.ok(k.indexOf("whirlwind") < k.indexOf("execute") && k.indexOf("cleave") < k.indexOf("execute") && k.indexOf("execute") < k.indexOf("bloodthirst"), k.join());
+  assert.deepEqual(g.rotation.open.map(x => x.ability), ["battle_stance", "charge", "spearing", "berserker_stance", "whirlwind"]);
+  const open = m => V.render(g, m, base).split("Trash: Charge in")[1].split("<h3>")[0]; assert.match(open("st"), />Spearing</); assert.doesNotMatch(open("mt"), />Spearing</); assert.match(open("mt"), />Charge</);
 });

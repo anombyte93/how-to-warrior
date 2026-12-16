@@ -7,7 +7,7 @@
   const STORE = "htw-import", PAGES = ["gear", "settings", "talents", "rotation", "results", "stats", "fights", "quiz", "guide"];
   const OLD = { overview: "guide", sim: "gear", races: "guide", tips: "rotation" };             // tabs that moved, so old links still open
   const phone = window.matchMedia("(max-width: 860px)").matches;
-  let g, items, study, walk, simData, refs, bake, imp = null, kit = null, slot = null;
+  let ready = false, g, items, study, walk, simData, refs, bake, imp = null, kit = null, slot = null;
   const opt = { tab: "gear", p: "phase1", scen: "st", scene: "", pool: "raid", talents: "spec", rot: "st", raid: "Hyjal Summit", boss: "", rb: "", pull: "intercept", quiz: "", s: "", k: "", w: "" };
   const ui = { tab: "item", q: "", shut: phone ? { drawer: true, attr: true, phys: true, def: true, sets: true, buy: true } : {}, hide: { raid: false, pvp: true, exalted: true, unseen: false }, why: new Set() };
   const press = { stance: "zerk", rend: true, targets: 1, targetPct: 100, rage: 40, ready: { bloodthirst: true, reckless_swings: false }, proc: {} };
@@ -16,6 +16,7 @@
   const store = new Map();                                                                      // every run made in this page: state|id -> { avg, se, n }
   const $ = s => document.querySelector(s), put = (sec, html) => { const e = $("[data-sec='" + sec + "']"); if (e) e.innerHTML = html; };
   function tipInfo(p) {
+    if (!ready) return { set: null };
     const it = p.kind === "item" ? items[String(p.id)] || {} : {}, sid = p.kind === "set" ? p.id : it.set, worn = M.SLOTS.map(s => items[String(M.id(kit, s))]).filter(x => x && sid && String(x.set) === String(sid)).map(x => x.n);
     return { set: sid ? { count: worn.length, worn } : null };
   }
@@ -31,7 +32,7 @@
     const h = new URLSearchParams(); for (const [k, v] of Object.entries(opt)) if (v) h.set(k, v);
     history.replaceState(null, "", "#" + h);
   }
-  const jsonOf = n => fetch("data/" + n + ".json").then(r => { if (!r.ok) throw new Error("This page did not load fully. Reload it."); return r.json(); });
+  const jsonOf = n => fetch("data/" + n + ".json").catch(() => { throw new Error("The page could not reach its data. Check your connection, then try again."); }).then(r => { if (!r.ok) throw new Error("This page did not load fully. Reload it."); return r.json(); });
 
   // ---- numbers: one answer per kit, fight, settings and change
   const spec = () => opt.talents === "ibr" ? "ibr" : "spear";
@@ -162,6 +163,17 @@
   function goBoss(k) { const b = F.find(g, k); if (!b) return; opt.boss = k; opt.raid = g.fights.find(r => r.bosses.includes(b)).raid; show("fights", true); }
   function openWhy(k) { ui.why.add(k); drawWhy(); const e = $("[data-whyd='" + q(k) + "']"); if (e) { e.scrollIntoView({ behavior: "smooth", block: "start" }); e.querySelector("summary").focus({ preventScroll: true }); } }
 
+  // until the data is in, only the tabs answer: the tab you pick is remembered and opens when the page is ready; nothing else can touch data that is not there yet
+  function waiting(tab, msg) {
+    opt.tab = PAGES.includes(tab) ? tab : OLD[tab] || "gear"; document.querySelectorAll("main > section").forEach(x => { x.hidden = x.dataset.page !== opt.tab; });
+    document.querySelectorAll(".tabsbar [data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === opt.tab)));
+    const sec = $("[data-page='" + opt.tab + "'] [data-sec]"); if (sec) sec.innerHTML = msg ? "<div class='down' role='alert'><p>" + U.esc(msg) + "</p><button type='button' class='prime' data-retry>Try again</button></div>" : "<p class='muted load' role='status'>Loading the sim and the gear lists…</p>";
+  }
+  let failed = "";
+  for (const ev of ["click", "change", "input", "drop", "dragstart", "toggle"]) document.addEventListener(ev, e => {
+    if (ready) return; e.stopImmediatePropagation(); if (ev !== "click") return; const t = e.target.closest && e.target.closest("[data-tab], [data-retry]"); if (!t) return;
+    if (t.dataset.retry !== undefined) { waiting(opt.tab); init(); } else waiting(t.dataset.tab, failed);
+  }, true);
   document.addEventListener("toggle", e => { const d = e.target.dataset || {}; if (d.grp) ui.shut[d.grp] = !e.target.open; if (d.whyd) { if (e.target.open) ui.why.add(d.whyd); else if (e.target.isConnected) ui.why.delete(d.whyd); } }, true);
   document.addEventListener("click", e => {
     const at = s => e.target.closest(s); let b; trigger = at("main [data-whyrun], main [data-types], main [data-gains], main [data-weights], main [data-simboss]");
@@ -173,6 +185,7 @@
     if ((b = at("[data-tab]"))) return show(b.dataset.tab, true);
     // gear
     if ((b = at("[data-why]"))) return openWhy(b.dataset.why);
+    if (at("[data-tokits]")) { if (opt.tab !== "gear") show("gear"); const h = $("#kits"); if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); refocus($("[data-preset][aria-pressed='true']") ? "[data-preset][aria-pressed='true']" : "[data-preset]"); } return; }   // on a phone the kit list is below all the gear
     if ((b = at("[data-slot]"))) return openPicker(b.dataset.slot);
     if ((b = at("[data-item]"))) { const s = slot; kit[s] = [Number(b.dataset.item), (kit[s] || [0, 0])[1]]; close(); wear(kit); return refocus("[data-slot='" + s + "']"); }
     if ((b = at("[data-ench]"))) { const s = slot; kit[s] = [M.id(kit, s), Number(b.dataset.ench)]; close(); wear(kit); return refocus("[data-slot='" + s + "']"); }
@@ -268,9 +281,10 @@
   window.addEventListener("hashchange", () => location.reload());                                   // our own saves do not fire this; a pasted link does
   window.GuideTip.start(tipInfo);
   async function init() {
-    const h = new URLSearchParams(location.hash.slice(1)); for (const k of Object.keys(opt)) if (h.get(k)) opt[k] = h.get(k);
+    if (!init.ran) { init.ran = true; const h = new URLSearchParams(location.hash.slice(1)); for (const k of Object.keys(opt)) if (h.get(k)) opt[k] = h.get(k); waiting(opt.tab); }   // a retry keeps the tab you picked meanwhile
+    failed = "";
     try { [g, items, study, walk, simData, refs, bake] = await Promise.all(["guide", "items", "study", "walk", "sim", "refs", "bake"].map(jsonOf)); }
-    catch (e) { return put("cols", "<p class='down' role='alert'>" + U.esc(e.message) + "</p>"); }
+    catch (e) { failed = e.message; return waiting(opt.tab, failed); }
     P.enemies(g, simData);
     if (!g.fights.some(r => r.raid === opt.raid)) opt.raid = g.fights[0].raid; if (!F.find(g, opt.rb)) opt.rb = ""; if (opt.rot !== "mt") opt.rot = "st"; if (opt.pull !== "charge") opt.pull = "intercept";
     let saved = opt.w ? "https://wowsims.com/forever/warrior/dps/#" + opt.w : null; if (!saved) try { saved = localStorage.getItem(STORE); } catch (_) {}
@@ -278,7 +292,7 @@
     if (opt.p === "mine" && !imp || opt.p !== "mine" && !g.presets.some(p => p.key === opt.p)) opt.p = "phase1";
     Object.assign(simOpt, X.fromLink(opt.s));
     simOpt.scene = X.SCENES.some(s => s[0] === opt.scene) ? opt.scene : opt.scen === "mt" ? "adds" : "one"; if (tank()) simOpt.scene = "one"; opt.scen = simOpt.scene === "pack" || simOpt.scene === "adds" ? "mt" : "st";
-    quizSt.shared = Q.parse(opt.quiz); if (!quizSt.shared) opt.quiz = ""; kit = M.unpack(opt.k) || M.copy(base()); hideFor(preset().group); drawAll();
+    quizSt.shared = Q.parse(opt.quiz); if (!quizSt.shared) opt.quiz = ""; kit = M.unpack(opt.k) || M.copy(base()); hideFor(preset().group); ready = true; document.querySelectorAll("main [data-sec]").forEach(x => { if (x.querySelector(".load, [data-retry]")) x.innerHTML = ""; }); drawAll();
   }
   init();
 })();

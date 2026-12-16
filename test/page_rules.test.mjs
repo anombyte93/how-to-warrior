@@ -41,3 +41,7 @@ test("page: overview is tiles with the three headline numbers", () => {
   assert.equal((h.match(/class='tile'/g) || []).length, 3);
   assert.match(h, new RegExp(Math.round(g.gear.tiers.phase1.st.dps).toString()));
 });
+test("page: no pre-pull potion advice anywhere (Forever: potions every 2:00, no lockout)", () => {
+  const h = everything() + JSON.stringify(g.rotation);
+  assert.doesNotMatch(h, /before the pull|pre-pull potion|Never a third|one at 20%/i);
+});

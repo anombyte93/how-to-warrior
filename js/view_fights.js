@@ -16,17 +16,17 @@
       "<span class='bn'>" + U.esc(b.name) + "</span><span class='badges'>" + (b.types || []).map(t => "<span class='badge'>" + U.esc(t) + "</span>").join("") +
       (b.spear_bonus ? "<span class='badge gold'>Spearing +75%</span>" : "") + (b.video ? "<span class='badge cyan'>&#9654; video</span>" : "") + "</span></button>").join("") + "</div>";
   }
-  // Markers: pre-pull potion; Death Wish at the pull and again at 3:00 (kills of 3:15+) or once at 20%; Recklessness in the last
-  // ~35 s; the second potion at 20% but never within the 2:00 potion cooldown of the pre-pull one. Close icons stack in rows.
+  // Markers: Death Wish at the pull and again at 3:00 (kills of 3:15+) or once at 20%; Recklessness in the last ~35 s;
+  // Mighty Rage at the times the sim drank it (ready + rage 30 or less: Forever has no potion lockout, every 2:00, 16 Dec).
   function timeline(g, b) {
     const k = Math.max(30, b.kill_s || 180), pct = s => Math.max(0, Math.min(100, (s / k) * 100));
     const A = n => U.own(g.abilities, n) || {};
-    const ms = [[0, "potion", "Mighty Rage Potion ~1 s before the pull"]];
+    const ms = [];
     if (b.death_wish === 2) ms.push([0, "death_wish", "Death Wish at the pull"], [Math.min(180, k), "death_wish", "Death Wish again"]);
     else ms.push([k * 0.8, "death_wish", "Death Wish at 20%"]);
     ms.push([Math.max(0, k - 35), "recklessness", "Recklessness, last ~35 s"]);
-    const p2 = Math.max(k * 0.8, 120);
-    if (p2 <= k - 5) ms.push([p2, "potion", "Second potion" + (p2 > k * 0.8 ? " (cooldown: 2:00 after the first)" : " at 20%")]);
+    const pots = Array.isArray(b.potions) && b.potions.length ? b.potions : (() => { const t = []; for (let x = 10; x < k - 5; x += 120) t.push(x); return t; })();
+    pots.filter(x => x >= 0 && x <= k).forEach((x, i) => ms.push([x, "potion", "Mighty Rage #" + (i + 1) + " (rage 30 or less)"]));
     ms.sort((x, y) => x[0] - y[0]);
     const rows = [];
     const html = ms.map(([s, a, t]) => { const x = pct(s); let r = 0; while (rows[r] !== undefined && x - rows[r] < 6) r++; rows[r] = x;

@@ -59,13 +59,20 @@ test("fights: timeline icons never sit on top of each other", () => {
     for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++)
       assert.ok(Math.abs(ms[i].x - ms[j].x) >= 6 || ms[i].y !== ms[j].y, b.key + ": " + ms[i].t + " / " + ms[j].t); }
 });
-test("fights: the second potion is never within 2:00 of the pre-pull potion", () => {
+test("fights: potions are at least 2:00 apart (Forever potion cooldown), none before the pull", () => {
   for (const b of all.filter(x => !x.trash)) {
-    const p2 = marks(F.detail(g, items, b.key)).find(m => /Second potion/.test(m.t));
-    if (p2) assert.ok(p2.x / 100 * Math.max(30, b.kill_s) >= 119, b.key);
-    else assert.ok(b.kill_s < 125, b.key + " has room for a second potion but none is shown");   // needs 5 s left to use it
+    const k = Math.max(30, b.kill_s), ts = marks(F.detail(g, items, b.key)).filter(m => /Mighty Rage/.test(m.t)).map(m => m.x / 100 * k).sort((x, y) => x - y);
+    assert.ok(ts.length >= 1, b.key);
+    for (let i = 1; i < ts.length; i++) assert.ok(ts[i] - ts[i - 1] >= 119, b.key + " " + ts);
   }
 });
 test("fights: trash shows no boss cooldown timeline", () => {
   for (const b of all.filter(x => x.trash)) assert.doesNotMatch(F.detail(g, items, b.key), /class=.tl./);
+});
+test("fights: potion markers come from the measured times, no pre-pull potion", () => {
+  const g2 = JSON.parse(JSON.stringify(g)); const b = g2.fights[0].bosses.find(x => !x.trash);
+  b.potions = [13.5, 133.7]; b.kill_s = 200;
+  const ms = marks(F.detail(g2, items, b.key)).filter(m => /Mighty Rage/.test(m.t));
+  assert.equal(ms.length, 2); assert.ok(ms.every(m => !/before the pull/.test(m.t)));
+  assert.ok(Math.abs(ms[0].x - 13.5 / 200 * 100) < 0.2);
 });

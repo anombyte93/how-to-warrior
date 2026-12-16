@@ -82,7 +82,7 @@
   function consumables(g) {
     return "<div class='cons'>" + g.consumables.map(c => "<a class='con' href='" + wh(c.id) + "' target='_blank' rel='noopener' data-wowhead='item=" + Number(c.id) + "&domain=forever'>" +
       icon(c.icon) + "<span>" + esc(c.name) + "</span><small>" + esc(c.what) + "</small></a>").join("") + "</div>" +
-      "<p class='muted'>Mighty Rage: one ~1 s before the pull, one at 20% or the big add phase. Never a third.</p>";
+      "<p class='muted'>Mighty Rage: drink it in combat whenever it is ready and your rage is 30 or less. Forever has no potion lockout, so that is every 2:00.</p>";
   }
 
   function r14(g) {

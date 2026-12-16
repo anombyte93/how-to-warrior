@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+// Alterac Valley Exalted counts as pre-raid (17 Dec): Don Rodrigo's and Don Julio's Band, The Lobotomizer.
+const AV_EXALTED = new Set([17909, 19324, 19325, 21563]);
 const require = createRequire(import.meta.url);
 const M = require("../js/model.js"), G = require("../js/view_gear.js"), K = require("../js/view_rank.js");
 const g = JSON.parse(readFileSync(new URL("../data/guide.json", import.meta.url)));
@@ -15,7 +17,7 @@ test("presets: three pre-raid kits, each at least as good as the one before", ()
 });
 test("presets: no Onyxia neck, Exalted or raid item in any pre-raid kit; nothing unlisted before the last one", () => {
   for (const k of ["pre_now", "pre_crafted", "pre_unseen"]) for (const s of ["st", "mt"]) for (const i of ids(pre(k), s)) {
-    const it = items[String(i)]; assert.notEqual(i, 18404); assert.ok(it.rep !== "Exalted", it.n + " needs Exalted"); assert.ok(!["raid", "token", "pvp"].includes(it.k), it.n); if (it.k === "rep") assert.ok(["Friendly", "Honored", "Revered"].includes(it.rep), it.n + " has no known reputation level");
+    const it = items[String(i)]; assert.notEqual(i, 18404); assert.ok(it.rep !== "Exalted" || AV_EXALTED.has(i), it.n + " needs Exalted"); assert.ok(!["raid", "token", "pvp"].includes(it.k), it.n); if (it.k === "rep") assert.ok(["Friendly", "Honored", "Revered"].includes(it.rep), it.n + " has no known reputation level");
     if (k !== "pre_unseen") assert.ok(!it.ah || it.ah.seen, it.n + " was never listed");
   }
 });

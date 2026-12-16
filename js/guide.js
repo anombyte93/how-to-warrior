@@ -107,13 +107,16 @@
     put("stats", D.stats(g, w, simSt));
   }
   function bossSet(b) { const o = O({ scene: "boss:" + b.key }); return { sk: stateKey(kit, o.scene, sig(o, ["secs"])), jobs: withBase(kit, o, P.boss(b, kit, o)) }; }
+  // the boss strip scrolls sideways on a phone: keep where it was, and bring the picked face into view without moving the page up or down
+  function faceInView(left) { const f = $(".faces"), b = f && f.querySelector("[aria-pressed='true']"); if (!f) return; f.scrollLeft = left || 0; if (!b) return;
+    const l = b.offsetLeft - f.offsetLeft, r = l + b.offsetWidth; if (l < f.scrollLeft) f.scrollLeft = l - 8; else if (r > f.scrollLeft + f.clientWidth) f.scrollLeft = r - f.clientWidth + 8; }
   let shownBoss = "";
   function drawBoss() {
     const b = F.find(g, opt.boss) || g.fights.find(r => r.raid === opt.raid).bosses[0]; opt.boss = b.key; opt.raid = g.fights.find(r => r.bosses.includes(b)).raid;
     const s = tank() ? null : bossSet(b), a = s && got(s.sk, "base"), gn = {}; if (a) for (const j of s.jobs.slice(1)) { const v = diff(s.sk, j.id); if (v) gn[j.id.slice(2)] = M.same(j.kit, kit) ? "worn" : v; }
     const html = F.guide(g, items, opt.boss, { dps: a && a.avg, gains: gn, busy: simSt.busy, who: who(), tank: tank() }), was = $("#g-gear");
     if (was && shownBoss === opt.boss) { const t = document.createElement("template"); t.innerHTML = html; was.replaceWith(t.content.querySelector("#g-gear")); return; }      // same boss: only its numbers change, so a video keeps playing
-    shownBoss = opt.boss; put("fights", F.strip(g, opt.raid, opt.boss)); put("boss", html);
+    shownBoss = opt.boss; const was0 = $(".faces"), left = was0 ? was0.scrollLeft : 0; put("fights", F.strip(g, opt.raid, opt.boss)); put("boss", html); faceInView(left);
   }
   const drawWalk = () => put("walk", Y.render(g, walk, opt.rot, walkSt, press));
   let killT = 0;                                                                                // the kill time slider; 0 = the boss's usual time

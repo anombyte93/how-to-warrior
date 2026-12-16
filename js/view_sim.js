@@ -21,6 +21,20 @@
   }
   const pick = (k, label, list, cur) => "<label class='sel'>" + label + "<select data-simopt='" + k + "'>" + list.map(([v, l]) => "<option value='" + v + "'" + (String(cur) === v ? " selected" : "") + ">" + l + "</option>").join("") + "</select></label>";
   const gain = (v, e) => v === undefined || v === null ? "" : Math.abs(v) <= Math.max(1, e || 0) ? "<i class='gn'>tie</i>" : "<i class='gn " + (v > 0 ? "up'>+" : "down'>&minus;") + U.fmt(Math.abs(v)) + "</i>";
+  // the settings as a short text for the link, and back; anything unknown in a link is ignored
+  const KEEP = { secs: v => Number(v) >= 20 && Number(v) <= 600 ? Number(v) : undefined, race: v => RACES.some(r => r[0] === v) ? v : undefined, hs: v => HS.some(x => x[0] === String(v)) ? String(v) : undefined, cleave: v => CL.some(x => x[0] === String(v)) ? Number(v) : undefined };
+  for (const t of TOGGLES) KEEP[t[0]] = v => typeof v === "boolean" ? v : undefined;
+  function toLink(opt) {
+    const d = {}, s = opt.set || {}; for (const k in KEEP) if (opt[k] !== undefined && String(opt[k]) !== String(C.DEFAULTS[k])) d[k] = opt[k];
+    if (Object.keys(s.cons || {}).length) d.c = s.cons; if (Object.keys(s.buffs || {}).length) d.b = Object.keys(s.buffs); if (s.mob) d.m = s.mob; return Object.keys(d).length ? JSON.stringify(d) : "";
+  }
+  function fromLink(text) {
+    let d; try { d = JSON.parse(text); } catch (_) { return {}; } if (!d || typeof d !== "object" || Array.isArray(d)) return {}; const o = {}; let set = null;
+    for (const k in KEEP) if (Object.prototype.hasOwnProperty.call(d, k)) { const v = KEEP[k](d[k]); if (v !== undefined) o[k] = v; }
+    for (const [k, v] of Object.entries(d.c || {})) { const c = S.slot(k); if (c && (v === 0 || c.opts.some(x => x.id === v))) set = S.withCons(set, k, v); }
+    for (const k of Array.isArray(d.b) ? d.b : []) if (S.BUFFS.some(b => b.key === k)) set = S.withBuff(set, k, false);
+    if (S.MOBS.some(m => m[0] && m[0] === d.m)) set = Object.assign({ cons: {}, buffs: {} }, set, { mob: d.m }); if (set && !S.isDefault(set)) o.set = set; return o;
+  }
   // what was changed from the defaults, in a few words: the name of a run
   function label(o) {
     const d = C.DEFAULTS, off = TOGGLES.filter(t => !o[t[0]]).map(t => "no " + t[2].replace(/^(Swap for|Keep) | up$| filler$/g, "")), s = o.set || {};
@@ -65,6 +79,6 @@
       "<div class='gbar'><button type='button' class='prime' data-gains" + (st.busy ? " disabled" : "") + ">Work out every gain on my gear</button><span class='muted'>" + (G.note || "About a minute. The number is DPS: what it adds now, or what switching to it would change.") + "</span>" + (S.isDefault(set) ? "" : "<button type='button' class='ghost' data-setreset>Back to our defaults</button>") + "</div>";
   }
   const about = "<details class='more'><summary>What this sim is</summary><ul><li>Our own copy of the open-source wowsims Forever sim (484de46), changed where raid logs disagreed with it.</li><li>Main change: an off-hand crit gives 2.5 times the base rage, not 3 times. Read from two warriors' logs so far.</li><li>It plays the rotation on this page, perfectly. You will be lower. Use it to compare, not to promise.</li></ul></details>";
-  const api = { side, out, result, settings, rows, label, gain, about, SCENES, RACES };
+  const api = { toLink, fromLink, side, out, result, settings, rows, label, gain, about, SCENES, RACES };
   if (node) module.exports = api; else root.ViewSim = api;
 })(typeof window !== "undefined" ? window : globalThis);

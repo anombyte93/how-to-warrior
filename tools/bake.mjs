@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 const require = createRequire(import.meta.url), J = n => JSON.parse(readFileSync(new URL("../data/" + n + ".json", import.meta.url)));
 const C = require("../js/sim_core.js"), P = require("../js/plan_runs.js"), M = require("../js/model.js"), g = J("guide"), sim = J("sim"), items = J("items"), refs = J("refs");
 const [, , mode, dir, n] = process.argv, talents = g.talents.find(t => t.key === "spear").string, jobs = [], seen = new Set();
-const add = (kit, scene, list) => { const k = M.pack(kit) + "|" + scene; for (const j of [{ id: "base", kit, opt: {} }, ...list]) { const key = k + "|" + j.id; if (!seen.has(key)) { seen.add(key); jobs.push({ key, kit: j.kit, opt: Object.assign({ scene }, j.opt) }); } } };
+const add = (kit, scene, list) => { const k = P.key(kit) + "|" + scene; for (const j of [{ id: "base", kit, opt: {} }, ...list]) { const key = k + "|" + j.id; if (!seen.has(key)) { seen.add(key); jobs.push({ key, kit: j.kit, opt: Object.assign({ scene }, j.opt) }); } } };
 for (const p of g.presets.filter(p => p.group !== "Tank" && !p.same)) for (const [scene, sc] of [["one", "st"], ["pack", "mt"]]) {
   const kit = M.kitOf(p, sc).kit, full = p.key !== "pre_unseen"; add(kit, scene, []); add(kit, scene === "one" ? "two" : "adds", []);
   if (full) { add(kit, scene, P.gains(kit, {})); add(kit, scene, P.weights(kit, {})); if (p.group === "Pre-raid") add(kit, scene, P.why(kit, refs, items)); }

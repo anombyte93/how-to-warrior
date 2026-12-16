@@ -17,7 +17,7 @@
       case "reckless_swings": return s.t < 0 ? "Before the pull. Your next 4 hits give 5 extra rage each." : "Nothing else is ready. Your next 4 hits give 5 extra rage each.";
       case "charge": return "Gets you there and gives rage. It only works out of combat, in Battle Stance.";
       case "intercept": return "Gets you there from Berserker Stance. Costs 10 rage.";
-      case "death_wish": return "This fight is short, so it goes in the pull. Pick your boss above to see when to hold it."; case "recklessness": return "The last stretch: it goes with Execute.";
+      case "death_wish": return mt ? "Packs die fast, so it goes in the pull, with every enemy in reach." : "About 30 seconds are left, so one Death Wish covers the rest, Execute included. It costs a global: press it before 20%."; case "recklessness": return "The last stretch: it goes with Execute.";
       case "potion": return "30 rage or less, so none of it is wasted.";
       case "battle_stance": return s.t < 0 ? "You need Battle Stance to Charge. " + cost : ({ overpower: "Overpower is lit. ", rend: "Rend is missing. ", spearing: "Spearing Strike is ready. " }[n.a] || "") + cost;
       case "berserker_stance": return (s.cd.whirlwind === 0 ? "Whirlwind is ready, and it needs Berserker Stance. " : "Nothing left to press here. ") + cost;
@@ -53,8 +53,8 @@
   // what you would see on your own bars at that moment
   function state(g, s, level) {
     const cd = (k, v) => chip(g, k, v === 0, v === 0 ? "ready" : v.toFixed(1) + " s");
-    return "<div class='wst'><div class='wrow'><span class='wstance " + s.s + "'>" + U.ic(ab(g, s.s === "battle" ? "battle_stance" : "berserker_stance").icon, 26, "") + (s.s === "battle" ? "Battle Stance" : "Berserker Stance") + "</span><span class='muted'>" + (s.t == null ? "" : s.t < 0 ? "Before the pull" : sec(s.t) + " s") + "</span><span class='" + (s.hp < 20 ? "down" : "muted") + "'>Enemy " + s.hp + "%</span></div>" + bar(s.r) + swing(s) + "<div class='wrow'>" +
-      CDS.filter(k => k !== "spearing" || level > 1).map(k => cd(k, s.cd[k])).join("") + (level > 1 ? chip(g, "overpower", s.op, s.op ? "lit" : "not lit") : "") + (level > 2 ? chip(g, "rend", s.rend > 0, s.rend > 0 ? "on it" : "missing") : "") + chip(g, "hamstring", s.r >= P.COST.hamstring, s.r >= P.COST.hamstring ? "ready" : "10 rage") + (s.left ? Object.keys(OWNCD).map(k => cd(k, s.left[k])).join("") : "") + (s.on ? "<span class='cdc on'>" + U.ic(ab(g, s.on).icon, 34, "") + "<b>queued</b></span>" : "") + "</div></div>";
+    return "<div class='wst'><div class='wrow'><span class='wstance " + s.s + "'>" + U.ic(ab(g, s.s === "battle" ? "battle_stance" : "berserker_stance").icon, 26, "") + (s.s === "battle" ? "Battle Stance" : "Berserker Stance") + "</span><span class='muted'>" + (s.t == null ? "" : s.t < 0 ? "Before the pull" : sec(s.t) + " s") + "</span><span class='" + (s.hp < 20 ? "down" : "muted") + "'>Enemy " + (s.hp < 1 ? "under 1" : s.hp) + "%</span></div>" + bar(s.r) + swing(s) + "<div class='wrow'>" +
+      CDS.filter(k => k !== "spearing" || level > 1).map(k => cd(k, s.cd[k])).join("") + (level > 1 ? chip(g, "overpower", s.op, s.op ? "lit" : "not lit") : "") + (level > 2 ? chip(g, "rend", s.rend > 0, s.rend > 15 ? "on it" : s.rend > 0 ? Math.ceil(s.rend) + " s left" : "missing") : "") + chip(g, "hamstring", s.r >= P.COST.hamstring, s.r >= P.COST.hamstring ? "ready" : "10 rage") + (s.left ? Object.keys(OWNCD).map(k => cd(k, s.left[k])).join("") : "") + (s.on ? "<span class='cdc on'>" + U.ic(ab(g, s.on).icon, 34, "") + "<b>queued</b></span>" : "") + "</div></div>";
   }
   function ownAnswer(g, mode, o) {
     const s = Object.assign({}, o, mode === "mt" && (o.targets || 1) < 2 ? { targets: 5 } : mode !== "mt" ? { targets: 1 } : {}), r = P.nextPress(s), a = ab(g, r.ability), q = P.queueAfter(s, r), sw = r.stance ? ab(g, r.stance === "battle" ? "battle_stance" : "berserker_stance") : null;

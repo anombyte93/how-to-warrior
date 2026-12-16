@@ -88,26 +88,26 @@
 
   function readPlayer(playerBytes) {
     const pf = parse(playerBytes);
-    const kit = {}; SLOTS.forEach(s => { kit[s] = [0, 0]; });
+    const kit = {}; let suffix = false; SLOTS.forEach(s => { kit[s] = [0, 0]; });
     const eq = first(pf, F.equipment);
     if (eq) {
       const items = parse(eq.val).filter(f => f.no === F.items);
       items.forEach((it, i) => {
         if (i >= SLOTS.length) return;
         const f = parse(it.val), id = first(f, F.id), en = first(f, F.enchant);
-        kit[SLOTS[i]] = [id ? num(id.val) : 0, en ? num(en.val) : 0];
+        const sx = first(f, F.suffix); if (sx && num(sx.val)) suffix = true; kit[SLOTS[i]] = [id ? num(id.val) : 0, en ? num(en.val) : 0];
       });
     }
     const cls = first(pf, F.cls), tal = first(pf, F.talents);
     const spec = pf.find(f => SPECS[f.no]);
-    return { fields: pf, kit, classId: cls ? num(cls.val) : 0, talents: tal ? new TextDecoder().decode(tal.val) : "",
+    return { fields: pf, kit, suffix, classId: cls ? num(cls.val) : 0, talents: tal ? new TextDecoder().decode(tal.val) : "",
       specField: spec ? SPECS[spec.no] : "" };
   }
 
   function result(base, prefix, player) {
     const className = CLASSES[player.classId] || "Unknown class";
     const fury = player.classId === 1 && player.specField === "dpsWarrior";
-    return { ok: true, prefix, settings: base, player: player.fields, kit: player.kit, talents: player.talents,
+    return { ok: true, prefix, settings: base, player: player.fields, kit: player.kit, suffix: player.suffix, talents: player.talents,
       className, specField: player.specField,
       note: fury ? "" : "This link is for a " + className + (player.specField ? " (" + player.specField + ")" : "") +
         ". The guide is for Fury Warriors; your gear is shown, the advice assumes Fury." };
@@ -140,7 +140,7 @@
     const classId = { ClassWarrior: 1, ClassPaladin: 2, ClassHunter: 3, ClassRogue: 4, ClassPriest: 5, ClassShaman: 7, ClassMage: 8, ClassWarlock: 9, ClassDruid: 11 }[p.class] || 0;
     const specField = Object.values(SPECS).find(k => k in p) || "";
     const className = CLASSES[classId] || "Unknown class";
-    return { ok: true, json: j, kit, talents: p.talentsString || "", className, specField,
+    return { ok: true, json: j, kit, suffix: (p.equipment.items || []).some(x => x && x.randomSuffix), talents: p.talentsString || "", className, specField,
       note: classId === 1 && specField === "dpsWarrior" ? "" : "This export is for a " + className + ". The guide is for Fury Warriors." };
   }
 

@@ -13,7 +13,7 @@
   const list = (title, ids, items) => "<div class='wcard'><small>" + title + "</small>" + ids.map(i => "<div>" + U.itemLink(i, items, 40) + "</div>").join("") + "</div>";
   function reason(d, items, a) {
     const ex = d.theirs.map(i => items[String(i)]).filter(x => x && x.rep === "Exalted"), L = [];
-    if (ex.length) L.push(ex.map(x => x.n).join(" and ") + " needs an Exalted reputation. This list leaves those out, so you can finish it before the raid.");
+    if (ex.length) L.push(ex.map(x => x.n).join(" and ") + " needs an Exalted reputation. The only Exalted this list counts is Alterac Valley.");
     if (a && a.d > Math.max(1, a.e) && !ex.length) L.push("Theirs is better here, so wear it if you have it. We pick for a boss and for adds together.");
     const same = d.ours.map(i => items[String(i)]).filter(x => x && x.set);
     if (same.length) L.push("Ours counts toward a set, so its bonus is part of the number.");
@@ -26,7 +26,7 @@
     const R = k => refs.lists.find(x => x.key === k);
     return "<h3>Where our list is different, and why</h3><p class='muted'>Checked against two other guides. Open one for the evidence.</p><div class='whys'>" + diffs.map(d => {
       const a = (ans || {})[d.key], v = verdict(a, st.scene), s = W.stats(d, items), who = d.refs.map(k => R(k).name.replace(/ guide$/, "")).join(" and ");
-      return "<details class='whyd' id='why-" + U.esc(d.key.replace(/[^\w]+/g, "-")) + "' data-whyd='" + U.esc(d.key) + "'" + (st.open === d.key ? " open" : "") + "><summary><b>" + d.slots.map(x => M.LABEL[x]).join(" and ") + "</b><span>" + d.ours.map(i => U.esc((items[String(i)] || {}).n || "empty")).join(" + ") + " <small>instead of</small> " + d.theirs.map(i => U.esc((items[String(i)] || {}).n || "")).join(" + ") + "</span>" + (v.s ? "<em class='" + v.cls + "'>" + v.s + "</em>" : "") + "</summary><div class='wbody'><div class='two'>" +
+      return "<details class='whyd' id='why-" + U.esc(d.key.replace(/[^\w]+/g, "-")) + "' data-whyd='" + U.esc(d.key) + "'" + (st.open && st.open.has(d.key) ? " open" : "") + "><summary><b>" + d.slots.map(x => M.LABEL[x]).join(" and ") + "</b><span>" + d.ours.map(i => U.esc((items[String(i)] || {}).n || "empty")).join(" + ") + " <small>instead of</small> " + d.theirs.map(i => U.esc((items[String(i)] || {}).n || "")).join(" + ") + "</span>" + (v.s ? "<em class='" + v.cls + "'>" + v.s + "</em>" : "") + "</summary><div class='wbody'><div class='two'>" +
         list("Ours", d.ours, items) + list(U.esc(who), d.theirs, items) + "</div><p class='" + v.cls + "'><b>" + v.t + "</b></p>" + reason(d, items, a).map(x => "<p>" + U.esc(x) + "</p>").join("") +
         "<ul class='wstat'>" + (s.more.length ? "<li>Ours has more: " + U.esc(s.more.join(", ")) + "</li>" : "") + (s.less.length ? "<li>Theirs has more: " + U.esc(s.less.join(", ")) + "</li>" : "") + "</ul>" +
         (a ? "<p class='muted'>Evidence: " + a.n.toLocaleString("en-US") + " fights with each, same gear and buffs otherwise. Error &plusmn;" + U.fmt(a.e) + " DPS.</p>" : "") +

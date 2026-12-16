@@ -1,9 +1,9 @@
 // Visual walkthrough: opens every state of the page at three sizes, saves a screenshot of each and lists layout faults
 // (cut-off names, sideways scroll, broken images, text outside its box, script errors). Look at the pictures too.
-// node tools/walk.js <chrome binary> <url> <output folder>
+// node tools/walk.js <chrome binary> <url> <output folder> [sizes, such as phone,desktop]
 "use strict";
 const { spawn } = require("child_process"), http = require("http"), fs = require("fs"), path = require("path");
-const [, , CHROME, URL_, OUT] = process.argv; fs.mkdirSync(OUT, { recursive: true });
+const [, , CHROME, URL_, OUT, ONLY] = process.argv; fs.mkdirSync(OUT, { recursive: true });
 const prof = fs.mkdtempSync(path.join(OUT, "prof-")), PORT = 19400 + process.pid % 400;
 const c = spawn(CHROME, ["--no-sandbox", "--headless", "--hide-scrollbars", "--remote-debugging-port=" + PORT, "--user-data-dir=" + prof, "about:blank"], { stdio: "ignore" });
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -11,6 +11,7 @@ const get = u => new Promise((r, j) => http.get(u, x => { let d = ""; x.on("data
 const CHECK = `(() => { const bad = [], vis = e => { const r = e.getBoundingClientRect(); return r.width && r.height && !e.closest("[hidden]"); };
   const W = document.documentElement.clientWidth; if (document.documentElement.scrollWidth > W + 1) bad.push("page scrolls sideways by " + (document.documentElement.scrollWidth - W));
   const scope = document.querySelector("dialog[open]") || document.body;
+  for (const e of scope.querySelectorAll(".learn > li,.gc,.co,.chip,.swr,.adv,.whyd,.qz,.walk,.gsec,.sx")) if (vis(e) && e.scrollWidth > e.clientWidth + 2) bad.push("content wider than its box: " + e.className + " '" + e.textContent.trim().slice(0, 40) + "'");
   for (const e of scope.querySelectorAll(".nm,.en,.st,.st b,.st span,button,.tag,.ref,h3,h4,summary,.big b")) { if (!vis(e)) continue; const r = e.getBoundingClientRect(), t = e.textContent.trim().slice(0, 40);
     if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline") bad.push("cut off: " + e.className + " '" + t + "'");
     if ((r.right > W + 1 || r.left < -1) && !(e.parentElement && /auto|scroll/.test(getComputedStyle(e.parentElement).overflowX))) bad.push("off screen: " + e.className + " '" + t + "'"); }
@@ -24,7 +25,7 @@ const CHECK = `(() => { const bad = [], vis = e => { const r = e.getBoundingClie
   const E = async e => { const r = await S("Runtime.evaluate", { expression: e, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) errs.push("in walk: " + e.slice(0, 90) + " -> " + (r.exceptionDetails.exception?.description || "").split("\n")[0]); return r.result && r.result.value; };
   const click = s => E(`document.querySelector(${JSON.stringify(s)}).click()`), list = s => E(`[...document.querySelectorAll(${JSON.stringify(s)})].map(e => ({ ...e.dataset }))`);
   await S("Runtime.enable"); await S("Page.enable");
-  for (const [size, w, h] of [["desktop", 1500, 950], ["laptop", 1260, 760], ["narrow", 1000, 800], ["phone", 390, 844]]) {
+  for (const [size, w, h] of [["desktop", 1500, 950], ["laptop", 1260, 760], ["narrow", 1000, 800], ["phone", 390, 844]].filter(x => !ONLY || ONLY.split(",").includes(x[0]))) {
     await S("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: size === "phone" });
     await S("Page.navigate", { url: "about:blank" }); await S("Page.navigate", { url: URL_ }); await wait(4500);
     const look = async (name, shot = true, full = true) => {
@@ -80,6 +81,8 @@ const CHECK = `(() => { const bad = [], vis = e => { const r = e.getBoundingClie
     for (let i = 0; i < 20; i++) { const kind = await E("document.querySelector('.ord') ? 'pull' : document.querySelector('.big2 .txt') ? 'choice' : 'press'"); const shot = !seen.has(kind); seen.add(kind); await look("quiz-" + kind, shot);
       if (kind === "pull") { for (let k = 0; k < 8 && await E("!!document.querySelector('[data-place]')"); k++) await click("[data-place]"); await click("[data-quizorder]"); } else await click("[data-quizans]"); await look("quiz-" + kind + "-answered", shot); await click("[data-quiznext]"); }
     await expect("a score out of 20", "/\\d+ \\/ 20/.test(document.querySelector('.qz .big').textContent)"); await look("quiz-result"); const link = await E("location.href"); await S("Page.navigate", { url: "about:blank" }); await S("Page.navigate", { url: link }); await wait(2500); await expect("a shared link opens the same quiz", "/shared quiz: 20 questions/.test(document.querySelector('[data-page=quiz]').textContent)"); await look("quiz-shared", false);
+    await S("Page.navigate", { url: "about:blank" }); await S("Page.navigate", { url: URL_ + "#tab=settings" }); await wait(2000); await click("[data-cons^='flask:'][aria-pressed='true']"); await click("[data-buff='windfuryTotem']"); await S("Page.reload"); await wait(2500);
+    await expect("settings survive a refresh", "!document.querySelector(\"[data-cons^='flask:'][aria-pressed='true']\") && document.querySelector(\"[data-buff='windfuryTotem']\").getAttribute('aria-pressed') === 'false' && !document.querySelector('[data-page=settings]').hidden");
     for (const [h_, t] of [["tab=sim", "gear"], ["tab=overview", "guide"], ["tab=tips", "rotation"], ["tab=nonsense", "gear"], ["tab=quiz&quiz=%3Cscript%3E", "quiz"], ["tab=fights&boss=nobody", "fights"], ["scen=mt", "gear"]]) { await S("Page.navigate", { url: "about:blank" }); await S("Page.navigate", { url: URL_ + "#" + h_ }); await wait(1800); await expect("old or broken link " + h_, `!document.querySelector("[data-page='${t}']").hidden`); await look("link", false); }
     for (const v of ["ibr", "spec"]) { await click(".tabsbar [data-tab='talents']"); if (await E(`!!document.querySelector("[data-opt='talents'][data-val='${v}']")`)) await click(`[data-opt='talents'][data-val='${v}']`); await look("talents-" + v, false); }
     await click("[data-import]"); await look("import", false); await E("document.querySelector('#paste').value = 'not a link'"); await click("#read"); await look("import-error", size === "phone", false); await click("#import [data-close]"); await click("[data-about]"); await look("about", false); await click("#about [data-close]");

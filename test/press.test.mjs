@@ -126,3 +126,7 @@ test("walkthrough: the bars show both swings and every cooldown, and the time to
   for (let k = 1; k < l.length - 1; k++) if (l[k].t > 0 && l[k].hp < 20) assert.notEqual(l[k].a, "overpower", JSON.stringify(l[k]));
   for (const m of ["st", "mt"]) { const x = Y.steps(w, m, 4); for (let k = 1; k < x.length - 1; k++) if (x[k].t >= 0 && !["battle_stance", "berserker_stance", "bloodrage", "potion", "intercept", "charge"].includes(x[k].a)) assert.ok(x[k + 1].t - x[k].t > 0.9 || ["battle_stance", "berserker_stance", "bloodrage", "potion"].includes(x[k + 1].a), "two presses inside one global: " + x[k].a + " " + x[k].t + " " + x[k + 1].a + " " + x[k + 1].t); }
 });
+test("walkthrough: Death Wish follows our own rule, held on one boss and in the pull on a pack", () => {
+  for (let lv = 1; lv <= 4; lv++) { const dw = Y.steps(w, "st", lv).filter(s => s.a === "death_wish"); assert.equal(dw.length, 1); assert.ok(dw[0].t > 25 && dw[0].t < 33 && dw[0].hp >= 20, JSON.stringify(dw[0])); assert.ok(Y.steps(w, "mt", lv).find(s => s.a === "death_wish").t < 3); }
+  const l = Y.steps(w, "mt", 4).slice(); l[3] = Object.assign({}, l[3], { hp: 0 }); assert.match(Y.render(g, { pack: [0, 0, 0, l], boss: [] }, "mt", { i: 3, level: 4 }), /under 1%/);
+});

@@ -27,7 +27,7 @@
   // marks = { slot: key } where our pre-raid pick differs from another guide
   function columns(g, items, kit, base, marks) {
     const one = s => { const m = U.own(marks || {}, s); return "<div class='slotw'>" + slotBtn(g, items, kit, base, s) + (m ? "<button type='button' class='whyb' data-why='" + U.esc(m) + "' aria-label='Why our " + M.LABEL[s].toLowerCase() + " is different'>Why this is different</button>" : "") + "</div>"; };
-    return "<div class='cols'><div class='gmain'><div class='g2'><div class='gcol'>" + LEFT.map(one).join("") + "</div><div class='gcol right'>" + RIGHT.map(one).join("") + "</div></div><div data-sec='why'></div><div data-sec='types'></div></div><aside class='rank' aria-label='Kits'><h3>Our kits</h3><div data-sec='presets' class='presets'></div><div data-sec='rank'></div></aside></div>";
+    return "<div class='cols'><div class='gmain'><div class='g2'><div class='gcol'>" + LEFT.map(one).join("") + "</div><div class='gcol right'>" + RIGHT.map(one).join("") + "</div></div><div data-sec='why'></div><div data-sec='types'></div></div><aside class='rank' aria-label='Kits'><h3>Our kits <small class='muted'>on one boss</small></h3><div data-sec='presets' class='presets'></div><div data-sec='rank'></div></aside></div>";
   }
   function presets(g, cur, mine, dps) {   // dps = { preset key: DPS on one boss in our own sim }
     const groups = []; for (const p of g.presets) { let x = groups.find(y => y[0] === p.group); if (!x) groups.push(x = [p.group, []]); x[1].push(p); }
@@ -51,7 +51,7 @@
     if (p.group === "Tank") return "<div class='now'><div class='big'><b>" + n0(b.tps) + "</b><small>threat a second</small></div><div class='big two'><b>" + n0(b.ehp) + "</b><small>effective health</small></div><small class='muted'>" + U.esc(p.label) + (dirty ? ", before your swaps" : "") + "</small>" + undo + "</div>";
     // known = this exact kit in our own sim; base = the preset in our own sim, so swaps can be estimated from it
     const k = run || {}, e = M.estimate(g, p, scen, kit, items), avg = k.known || (k.base ? k.base + e.dps - b.dps : 0), d = k.base ? avg - k.base : 0;
-    if (!avg) return "<div class='now'><p class='muted'>Press Simulate to see the DPS of this setup.</p>" + undo + "</div>";
+    if (!avg || !k.known && e.unknown) return "<div class='now'><p class='muted'>Press Simulate to see the DPS of this setup.</p>" + undo + "</div>";
     return "<div class='now'><div class='big'><b>" + (k.known ? "" : "&asymp;") + avg.toFixed(1) + "</b><small>DPS, " + U.esc(k.fight || "one boss") + "</small></div><small class='muted'>" + (k.known ? (dirty ? "Your swaps" : U.esc(p.label)) + ", already simmed" : "Estimate for your swaps. Press Simulate.") + "</small>" +
       (dirty && Math.abs(d) > 0.05 ? "<span class='ref " + (d > 0 ? "up" : "down") + "'>" + (d >= 0 ? "+" : "&minus;") + Math.abs(d).toFixed(1) + " vs " + U.esc(p.label) + "</span>" : "") + undo + "</div>";
   }

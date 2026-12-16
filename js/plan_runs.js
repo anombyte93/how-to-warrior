@@ -27,6 +27,8 @@
   const boss = (b, kit, opt) => b.swaps.map(s => ({ id: "s:" + s.slot + ":" + s.to, kit: wearAll(kit, [s]), opt: opt || {} })).concat(b.swaps.length > 1 ? [{ id: "s:all", kit: wearAll(kit, b.swaps), opt: opt || {} }] : []);
   // how many enemies each boss fight has in the sim, and whether they all live to the end
   function enemies(g, sim) { for (const r of g.fights) for (const b of r.bosses) { const t = ((sim.bosses || {})[b.key] || {}).targets || []; b.n = t.length || 1; b.steady = !t.length || t[0].id !== 99999; } return g; }
-  const api = { enemies, gains, weights, why, types, boss, wearAll };
+  // one name for a kit, whichever finger a ring is on
+  function key(kit) { const k = M.copy(kit); for (const [a, b] of [["finger1", "finger2"], ["trinket1", "trinket2"]]) if (M.id(k, a) > M.id(k, b)) [k[a], k[b]] = [k[b], k[a]]; return M.pack(k); }
+  const api = { key, enemies, gains, weights, why, types, boss, wearAll };
   if (node) module.exports = api; else root.PlanRuns = api;
 })(typeof window !== "undefined" ? window : globalThis);

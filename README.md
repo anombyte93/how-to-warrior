@@ -16,7 +16,7 @@ A Fury Warrior simulator and guide for **WoW Forever, Phase 1**. Everything runs
 ## How the numbers were made
 
 - [wowsims/forever](https://github.com/wowsims/forever) at `484de46` (the 15 December 2026 hotfix: Spearing Strike gives rage).
-- Kit rankings are 20,000 fights on two independent seeds, from the unchanged sim.
+- Kit rankings are 20,000 fights on two independent seeds, from a sim with the same off-hand crit fix as the one in the page.
 - Gains shown before you press anything (`data/bake.json`) are 5,000 fights each from our own build, made by `tools/bake.mjs` with the page's own code.
   They only show for exactly that kit and those settings. Anything else is simmed in your browser, on request.
 - Single target: one level-63 boss for 3 minutes. Multi-target: the same boss with 4 level-62 adds every 30 s, each alive 10 s.
@@ -30,7 +30,7 @@ A Fury Warrior simulator and guide for **WoW Forever, Phase 1**. Everything runs
 `sim/howto.wasm.gz` is our own build of wowsims/forever `484de46` for the browser, loaded on the first run (about 7 MB).
 We changed it where raid logs disagreed: an off-hand crit gives 2.5 times the base rage, not 3 times (two warriors' logs so far).
 It also has code for replaying real fights, which the page does not use. The guide's rotation, stats, races and consumables numbers
-(`data/study.json`) come from this build: 20,000 fights each, one seed. The kit numbers under Gear come from the unchanged sim.
+(`data/study.json`) come from this build: 20,000 fights each, one seed. The kit rankings under Gear come from the same version with the same fix, run by a separate tool.
 
 wowsims is MIT licensed (`sim/LICENSE-wowsims`); `sim/wasm_exec.js` is from Go (`sim/LICENSE-go`).
 

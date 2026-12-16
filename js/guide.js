@@ -110,9 +110,10 @@
     shownBoss = opt.boss; put("fights", F.strip(g, opt.raid, opt.boss)); put("boss", html);
   }
   const drawWalk = () => put("walk", Y.render(g, walk, opt.rot, walkSt, press));
-  const drawFight = () => put("rfight", V.fight(g, opt.rb, opt.pull, opt.rot));
+  let killT = 0;                                                                                // the kill time slider; 0 = the boss's usual time
+  const drawFight = () => put("rfight", V.fight(g, opt.rb, opt.pull, opt.rot, killT));
   function drawRotation() {
-    put("rotation", V.render(g, opt.rot, opt.rb, opt.pull, "<div data-sec='walk'>" + Y.render(g, walk, opt.rot, walkSt, press) + "</div>", D.rendBox(study) + D.learn(g, study, opt.rot) + D.mistakes(study, opt.rot) + D.tips(g, study) + D.versus(study)));
+    put("rotation", V.render(g, opt.rot, opt.rb, opt.pull, "<div data-sec='walk'>" + Y.render(g, walk, opt.rot, walkSt, press) + "</div>", D.rendBox(study) + D.learn(g, study, opt.rot) + D.mistakes(study, opt.rot) + D.tips(g, study) + D.versus(study), killT));
   }
   const quizUrl = () => location.origin + location.pathname + "#tab=quiz&quiz=" + opt.quiz;
   const drawQuiz = () => put("quiz", Z.render(g, quizSt, k => F.find(g, k), quizUrl()));
@@ -197,7 +198,7 @@
     if ((b = at("[data-goboss]"))) return goBoss(b.dataset.goboss);
     if ((b = at("[data-boss]"))) { opt.boss = b.dataset.boss; drawBoss(); save(); return refocus("[data-boss='" + q(opt.boss) + "']"); }
     if ((b = at("[data-gsec]"))) { const x = $("#g-" + b.dataset.gsec); if (x) x.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
-    if ((b = at("[data-gorot]"))) { opt.rb = b.dataset.gorot; const x = F.find(g, opt.rb); opt.rot = x && RW.forBoss(x).mode || "st"; walkReset(); drawRotation(); show("rotation", true); $("[data-sec='rfight']").scrollIntoView({ block: "center" }); return; }
+    if ((b = at("[data-gorot]"))) { opt.rb = b.dataset.gorot; killT = 0; const x = F.find(g, opt.rb); opt.rot = x && RW.forBoss(x).mode || "st"; walkReset(); drawRotation(); show("rotation", true); $("[data-sec='rfight']").scrollIntoView({ block: "start" }); return; }
     // rotation and the press tool
     if ((b = at("[data-pull]"))) { opt.pull = b.dataset.pull; drawFight(); save(); return refocus("[data-pull='" + opt.pull + "']"); }
     if ((b = at("[data-walkmode]"))) { const m = b.dataset.walkmode; walkReset({ mode: m, guess: m === "play" }); drawWalk(); return refocus("[data-walkmode='" + m + "']"); }
@@ -218,7 +219,7 @@
     if (at("[data-quiznext]")) { Object.assign(quizSt, { i: quizSt.i + 1, ans: null, put: [] }); drawQuiz(); const h = $("[data-sec='quiz']"); if (h.getBoundingClientRect().top < 0) h.scrollIntoView(); return; }
     if ((b = at("[data-quizshare]"))) return copyText(b, Z.share(quizSt, quizUrl()));
     if ((b = at("[data-opt]"))) { const o = b.dataset.opt, v = b.dataset.val; opt[o] = v;
-      if (o === "pool") drawGear(); else if (o === "raid") { opt.boss = ""; drawBoss(); } else if (o === "talents") { put("talents", T.render(g, v)); simSt.stale = !!simSt.res; drawSide(); } else if (o === "rot") { walkReset(); drawRotation(); }
+      if (o === "pool") drawGear(); else if (o === "raid") { opt.boss = ""; drawBoss(); } else if (o === "talents") { put("talents", T.render(g, v)); simSt.stale = !!simSt.res; drawSide(); } else if (o === "rot") { killT = 0; walkReset(); drawRotation(); }
       save(); return refocus("[data-opt='" + q(o) + "'][data-val='" + q(v) + "']"); }
     if (at("[data-import]")) { $("#import").showModal(); $("#paste").focus(); return; }
     if (at("[data-about]")) { $("#about").innerHTML = F.about(g); $("#about").showModal(); }
@@ -228,7 +229,7 @@
   document.addEventListener("dragover", e => { if (e.target.closest("[data-slotat]")) e.preventDefault(); });
   document.addEventListener("drop", e => { const s = e.target.closest("[data-slotat]"), k = e.dataTransfer && e.dataTransfer.getData("text/plain"); if (!s || !quizSt.qs || quizSt.ans !== null || !(quizSt.qs[quizSt.i] || {}).items || !quizSt.qs[quizSt.i].items.includes(k)) return; e.preventDefault(); place(k, Number(s.dataset.slotat)); });
   document.addEventListener("change", e => {
-    if (e.target.matches("[data-rotboss]")) { opt.rb = e.target.value; drawFight(); save(); return refocus("[data-rotboss]"); }
+    if (e.target.matches("[data-rotboss]")) { opt.rb = e.target.value; killT = 0; drawFight(); save(); return refocus("[data-rotboss]"); }
     const so = e.target.closest("[data-simopt]"); if (!so) return; const k = so.dataset.simopt, v = so.type === "checkbox" ? so.checked : so.value, sel = "[data-simopt='" + k + "']", side = !!so.closest(".side");
     if (k === "scene") setScene(v); else if (k === "mob") { simOpt.set = Object.assign({ cons: {}, buffs: {} }, simOpt.set, { mob: v }); if (S.isDefault(simOpt.set)) simOpt.set = null; } else simOpt[k] = /^(cleave|secs|n)$/.test(k) ? Number(v) : v;
     if (k === "n") return; changed(); refocus((side ? ".side " : "main ") + sel);
@@ -236,6 +237,9 @@
   document.addEventListener("input", e => {
     if (e.target.matches("[data-q]")) { ui.q = e.target.value; $("#picker .opts").innerHTML = G.pickerList(g, items, opt.scen, slot, kit, ui, opt.p); return; }
     if (e.target.matches("[data-simopt='secs']")) { e.target.closest("label").querySelector("output").textContent = U.mmss(e.target.value); return; }
+    if (e.target.matches("[data-kill]")) {   // only what is under the slider is redrawn, so the drag goes on
+      killT = Number(e.target.value); const l = e.target.closest("label"), t = document.createElement("template"); t.innerHTML = V.fight(g, opt.rb, opt.pull, opt.rot, killT); l.querySelector("output").textContent = U.mmss(killT);
+      while (l.nextSibling) l.nextSibling.remove(); let n = t.content.querySelector(".killt").nextSibling; while (n) { const nx = n.nextSibling; l.parentNode.append(n); n = nx; } return; }
     const el = e.target.closest("[data-press]"); if (!el) return; const k = el.dataset.press;
     if (k === "rage") press.rage = Number(el.value); else if (k === "pct") press.targetPct = Number(el.value);
     else if (k === "overpower") press.proc.overpower = el.checked; else if (k === "rend") press.rend = el.checked; else press.ready[k] = el.checked;

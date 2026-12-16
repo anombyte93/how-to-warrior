@@ -130,3 +130,7 @@ test("walkthrough: Death Wish follows our own rule, held on one boss and in the 
   for (let lv = 1; lv <= 4; lv++) { const dw = Y.steps(w, "st", lv).filter(s => s.a === "death_wish"); assert.equal(dw.length, 1); assert.ok(dw[0].t > 25 && dw[0].t < 33 && dw[0].hp >= 20, JSON.stringify(dw[0])); assert.ok(Y.steps(w, "mt", lv).find(s => s.a === "death_wish").t < 3); }
   const l = Y.steps(w, "mt", 4).slice(); l[3] = Object.assign({}, l[3], { hp: 0 }); assert.match(Y.render(g, { pack: [0, 0, 0, l], boss: [] }, "mt", { i: 3, level: 4 }), /under 1%/);
 });
+test("per-fight pull: the kill time slider moves Death Wish in and out of the pull, and trash has no slider", () => {
+  const n = (h, t) => (h.split("<h4>Then")[0].match(/<li>/g) || []).length - t, b = g.fights[0].bosses.find(x => x.key === "hyjal_bandalar"); const held = V.fight(g, b.key, "intercept", "st"), long = V.fight(g, b.key, "intercept", "st", 300);
+  assert.match(held, /In the pull: NO|in the pull: NO/); assert.match(long, /in the pull: yes/); assert.equal(n(long, n(held, 0)), 1); assert.match(long, /<output>5:00/); assert.doesNotMatch(V.fight(g, "trash_hyjal", "intercept", "st"), /data-kill/); assert.match(V.fight(g, "", "intercept", "st", 150), /in the pull: NO/);
+});

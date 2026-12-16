@@ -3,12 +3,13 @@
 (function () {
   "use strict";
   const C = window.GuideCustom, W = window.WowsimsLink, U = window.GuideUI, M = window.GuideModel, G = window.ViewGear, K = window.ViewRank,
-    T = window.ViewTalents, V = window.ViewRotation, F = window.ViewFights, D = window.ViewGuide, X = window.ViewSim, C2 = window.SimCore;
+    T = window.ViewTalents, V = window.ViewRotation, F = window.ViewFights, D = window.ViewGuide, X = window.ViewSim, Y = window.ViewWalk, C2 = window.SimCore;
   const STORE = "htw-import", PAGES = ["overview", "talents", "rotation", "sim", "stats", "gear", "settings", "races", "fights", "tips"];
-  let g, items, study, simData = null, imp = null, kit = null, slot = null;
+  let g, items, study, walk, simData = null, imp = null, kit = null, slot = null;
   const opt = { tab: "overview", p: "phase1", scen: "st", pool: "raid", talents: "spec", rot: "st", raid: "Hyjal Summit", boss: "", k: "", w: "" };
   const ui = { tab: "item", q: "", shut: window.matchMedia("(max-width: 860px)").matches ? { attr: true, phys: true, def: true, sets: true, buy: true } : {}, hide: { raid: false, pvp: true, exalted: true, unseen: false } };
   const press = { stance: "zerk", rend: true, targets: 1, targetPct: 100, rage: 40, ready: { bloodthirst: true }, proc: {} };
+  const walkSt = { i: 0, level: 4, guess: false, shown: false };
   const simOpt = Object.assign({}, C2.DEFAULTS), simSt = { res: null, base: null, busy: false };
   const $ = s => document.querySelector(s), put = (sec, html) => { $("[data-sec='" + sec + "']").innerHTML = html; };
   // what a tooltip adds from the kit on screen: the enchant on it, and how much of its set is worn
@@ -49,7 +50,8 @@
     } catch (e) { simSt.error = e.message || "The sim stopped. Try again."; }
     simSt.busy = false; drawSim(); refocus("[data-simrun]");
   }
-  const rotation = () => D.learn(g, study, opt.rot);
+  const rotation = () => D.learn(g, study, opt.rot) + "<div data-sec='walk'>" + Y.render(g, walk, opt.rot, walkSt) + "</div>";
+  const drawWalk = () => put("walk", Y.render(g, walk, opt.rot, walkSt));
   function drawRotation() { put("rotation", V.render(g, opt.rot, press, rotation()) + D.mistakes(study, opt.rot) + D.versus(study)); }
   function drawFights() { put("fights", F.tiles(g, opt.raid, opt.boss)); put("boss", opt.boss ? F.detail(g, items, opt.boss) : ""); }
   function drawTab() {
@@ -107,16 +109,20 @@
     if ((b = at("[data-wear]"))) { const x = F.find(g, b.dataset.wear); if (x) { opt.p = "phase1"; opt.pool = "raid"; wear(x.kit); jump("gear", true); } return; }
     if ((b = at("[data-boss]"))) { const was = b.dataset.boss; opt.boss = opt.boss === was ? "" : was; drawFights(); save(); refocus("[data-boss='" + q(was) + "']");
       if (opt.boss) $("[data-sec='boss']").scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
+    if ((b = at("[data-walk]"))) { Object.assign(walkSt, Y.move(walk, opt.rot, walkSt, Number(b.dataset.walk))); drawWalk(); refocus("[data-walk='" + b.dataset.walk + "']"); return; }
+    if ((b = at("[data-walkto]"))) { Object.assign(walkSt, { i: Number(b.dataset.walkto), shown: false }); drawWalk(); refocus("[data-walkto='" + walkSt.i + "']"); return; }
+    if ((b = at("[data-walklevel]"))) { Object.assign(walkSt, { level: Number(b.dataset.walklevel), i: 0, shown: false }); drawWalk(); refocus("[data-walklevel='" + walkSt.level + "']"); return; }
     if ((b = at("[data-stance]"))) { press.stance = b.dataset.stance; drawRotation(); refocus("[data-stance='" + press.stance + "']"); return; }
     if ((b = at("[data-opt]"))) { const o = b.dataset.opt, v = b.dataset.val, swapped = !M.same(kit, base()); opt[o] = v;
       if (o === "scen") { if (!swapped) kit = M.copy(base()); drawKit(); } else if (o === "pool") drawKit(); else if (o === "raid") { opt.boss = ""; drawFights(); }
-      else if (o === "talents") put("talents", T.render(g, v)); else if (o === "rot") drawRotation();
+      else if (o === "talents") put("talents", T.render(g, v)); else if (o === "rot") { Object.assign(walkSt, { i: 0, shown: false }); drawRotation(); }
       save(); refocus("[data-opt='" + q(o) + "'][data-val='" + q(v) + "']"); return; }
     if (at("[data-import]")) { $("#import").showModal(); $("#paste").focus(); return; }
     if (at("[data-about]")) { $("#about").innerHTML = F.about(g); $("#about").showModal(); }
   });
   document.addEventListener("input", e => {
     if (e.target.matches("[data-q]")) { ui.q = e.target.value; $("#picker .opts").innerHTML = G.pickerList(g, items, opt.scen, slot, kit, ui, opt.p); return; }
+    if (e.target.matches("[data-walkguess]")) { Object.assign(walkSt, { guess: e.target.checked, shown: false }); drawWalk(); refocus("[data-walkguess]"); return; }
     const so = e.target.closest("[data-simopt]");
     if (so) { const k = so.dataset.simopt; simOpt[k] = so.type === "checkbox" ? so.checked : /^(hs|cleave|secs|n)$/.test(k) ? Number(so.value) : so.value; if (k === "secs") so.closest("label").querySelector("output").textContent = U.mmss(so.value); return; }
     const el = e.target.closest("[data-press]"); if (!el) return; const k = el.dataset.press;
@@ -140,7 +146,7 @@
   window.GuideTip.start(tipInfo);
   async function init() {
     const h = new URLSearchParams(location.hash.slice(1)); for (const k of Object.keys(opt)) if (h.get(k)) opt[k] = h.get(k);
-    [g, items, study] = await Promise.all(["guide", "items", "study"].map(n => fetch("data/" + n + ".json").then(r => r.json())));
+    [g, items, study, walk] = await Promise.all(["guide", "items", "study", "walk"].map(n => fetch("data/" + n + ".json").then(r => r.json())));
     if (!g.fights.some(r => r.raid === opt.raid)) opt.raid = g.fights[0].raid;
     if (!M.SCENS.some(s => s[0] === opt.scen)) opt.scen = "st";
     let saved = opt.w ? "https://wowsims.com/forever/warrior/dps/#" + opt.w : null; if (!saved) try { saved = localStorage.getItem(STORE); } catch (_) {}

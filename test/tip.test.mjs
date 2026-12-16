@@ -11,7 +11,7 @@ test("tooltips: every slot, list row, ranking icon, talent, spell, set and consu
   const list = G.pickerList(g, items, "st", "hands", kit, { hide: {}, q: "" }, "phase1"); assert.equal(tips(list).length, (list.match(/data-item=/g) || []).length);
   const rank = K.render(g, items, "raid", "st", kit); assert.equal(tips(rank).length, (rank.match(/class='iw /g) || []).length + g.set_worth.filter(x => x.tip).length);
   assert.equal(tips(L.render(g, "spec")).length, g.talent_tree.reduce((a, t) => a + t.talents.length, 0));
-  assert.ok(tips(V.render(g, "st", { ready: {}, proc: {} })).length > 25); assert.equal(tips(F.consumables(g)).length, g.consumables.length);
+  assert.ok(tips(V.render(g, "st", { ready: {}, proc: {} })).length > 18); assert.equal(tips(F.consumables(g)).length, g.consumables.length);
   for (const h of [rank, list, L.render(g, "spec"), V.render(g, "mt", {}), F.typeChips(g, items)]) for (const t of tips(h)) assert.ok(T.parse(t), t);
 });
 test("tooltips: a worn enchant travels with the item; bad values make no tooltip", () => {

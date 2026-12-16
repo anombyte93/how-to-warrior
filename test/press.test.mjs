@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const P = require("../js/press.js"), V = require("../js/view_rotation.js");
+const P = require("../js/press.js"), V = require("../js/view_rotation.js"), R = require("../js/rotation_words.js"), Y = require("../js/view_walk.js");
+const w = JSON.parse(readFileSync(new URL("../data/walk.json", import.meta.url)));
 const g = JSON.parse(readFileSync(new URL("../data/guide.json", import.meta.url)));
 const base = { stance: "zerk", targets: 1, targetPct: 100, rage: 30, ready: {}, proc: {} }, ask = o => P.nextPress({ ...base, ...o });
 
@@ -51,7 +52,7 @@ test("press: execute under 20%, Whirlwind first on packs, Cleave and Heroic Stri
   const w = ask({ ...b, targets: 3 }); assert.deepEqual([w.ability, w.stance], ["whirlwind", "zerk"]);   // 3 or more: at any rage, before any weave
   assert.equal(ask({ ...b, targets: 2 }).ability, "overpower");
   assert.equal(P.nextQueue({ ...base, targets: 3, rage: 60 }).ability, "cleave"); assert.equal(P.nextQueue({ ...base, targets: 3, rage: 20 }).ability, "none");
-  assert.equal(P.nextQueue({ ...base, rage: 40 }).ability, "heroic_strike"); assert.equal(P.nextQueue({ ...base, rage: 35 }).ability, "none");
+  assert.equal(P.nextQueue({ ...base, rage: 30 }).ability, "heroic_strike"); assert.equal(P.nextQueue({ ...base, rage: 25 }).ability, "none");
 });
 test("press: every state gives one known, affordable button", () => {
   const names = ["bloodthirst", "whirlwind", "spearing", "overpower"];
@@ -65,14 +66,39 @@ test("press: every state gives one known, affordable button", () => {
 test("rotation view: pull, stance, rage and priority are all there, every icon known", () => {
   for (const mode of ["st", "mt"]) {
     const h = V.render(g, mode, base);
-    for (const t of ["On the pull", "Stance swap", "Your rage", "What do I press", "Stuck in Battle Stance"]) assert.ok(h.includes(t), t);
+    for (const t of ["On the pull", "first one that is ready", "When to change stance", "What do I press", "go back or stay"]) assert.ok(h.includes(t), t);
     assert.match(h, /data-press='rage'/); assert.match(h, /data-stance='battle'/); assert.match(h, /class='answer'/); assert.ok(!/undefined|NaN/.test(h));
   }
-  for (const k of ["pull", "open", "dance", "steps_st", "steps_mt"]) for (const s of g.rotation[k]) { assert.ok(g.abilities[s.ability] && g.abilities[s.ability].icon, k + " " + s.ability); assert.ok(s.short.split(" ").length <= 8, s.short); }
+  for (const l of [...Object.values(R.pull), ...Object.values(R.steps)]) for (const s of l) { assert.ok((g.abilities[s.ability] || {}).icon || ["charge", "hamstring"].includes(s.ability), s.ability); assert.ok(s.short.split(" ").length <= 8, s.short); }
 });
-
-test("packs: Execute comes after Whirlwind and Cleave, before Bloodthirst; the trash opener charges and goes straight back", () => {
-  const k = g.rotation.steps_mt.map(x => x.ability); assert.ok(k.indexOf("whirlwind") < k.indexOf("execute") && k.indexOf("cleave") < k.indexOf("execute") && k.indexOf("execute") < k.indexOf("bloodthirst"), k.join());
-  assert.deepEqual(g.rotation.open.map(x => x.ability), ["battle_stance", "charge", "spearing", "berserker_stance", "whirlwind"]);
-  const open = m => V.render(g, m, base).split("Trash: Charge in")[1].split("<h3>")[0]; assert.match(open("st"), />Spearing</); assert.doesNotMatch(open("mt"), />Spearing</); assert.match(open("mt"), />Charge</);
+test("rotation words: the strip is the order the press tool gives, and Sweeping Strikes is nowhere (Fury never talents it)", () => {
+  for (const [mode, targets] of [["st", 1], ["mt", 5]]) {
+    const s = { stance: "battle", rage: 40, targets, targetPct: 100, ready: { bloodthirst: true, spearing: true }, proc: { overpower: true }, rend: false };
+    const want = R.steps[mode].map(x => x.ability); assert.equal(P.nextPress(s).ability, "overpower"); assert.ok(want.indexOf("overpower") < want.indexOf("execute") && want.indexOf("execute") < want.indexOf("bloodthirst"), want.join());
+    assert.equal(P.nextPress({ ...s, stance: "zerk", ready: { ...s.ready, whirlwind: true }, proc: {} }).ability, "whirlwind");
+  }
+  for (const mode of ["st", "mt"]) assert.doesNotMatch(V.render(g, mode, base), /sweeping/i);
+});
+test("queue: pressing the shown button and then the queued one never costs more rage than you have", () => {
+  for (const stance of ["zerk", "battle"]) for (let m = 0; m < 16; m++) for (let rage = 0; rage <= 100; rage++) for (const targetPct of [10, 100]) for (const targets of [1, 5]) {
+    const s = { stance, rage, targets, targetPct, ready: { bloodthirst: !!(m & 1), whirlwind: !!(m & 2), spearing: !!(m & 4) }, proc: { overpower: !!(m & 8) }, rend: true }, a = P.nextPress(s), q = P.queueAfter(s, a).ability; if (q === "none") continue;
+    const held = a.stance || a.ability === "berserker_stance" ? Math.min(rage, 25) : rage, after = held - (P.COST[a.ability] || 0) + (P.GAIN[a.ability] || 0);
+    assert.ok(after >= P.COST[q], JSON.stringify({ s, a, q, after }));
+    if (q === "heroic_strike" && after <= 60 && s.ready.bloodthirst && a.ability !== "bloodthirst") assert.ok(after - 12 >= 30, JSON.stringify({ s, a, after }));
+  }
+  assert.equal(P.queueAfter({ ...base, rage: 40, ready: { bloodthirst: true } }, { ability: "bloodthirst" }).ability, "none");   // 45 rage is not 40
+});
+test("in Battle Stance on a pack with 80 rage and Whirlwind not ready it stays and spends", () => {
+  const s = { stance: "battle", rage: 80, targets: 5, targetPct: 100, ready: { bloodthirst: true }, proc: {}, rend: true }, a = P.nextPress(s);
+  assert.deepEqual([a.ability, a.stance, P.queueAfter(s, a).ability], ["bloodthirst", null, "cleave"]); assert.notEqual(P.nextPress({ ...s, ready: {} }).ability, "berserker_stance");
+});
+test("walkthrough: every step has a reason, rage adds up, and nothing in it needs the wrong stance", () => {
+  for (const mode of ["st", "mt"]) for (let level = 1; level <= 4; level++) { const l = Y.steps(w, mode, level); assert.ok(l.length > 25);
+    l.forEach((s, i) => { const h = Y.render(g, w, mode, { i, level, guess: false, shown: false }); assert.ok(Y.why(l, i, mode), s.a); assert.doesNotMatch(h, /undefined|NaN/); assert.ok(s.r >= (P.COST[s.a] || 0), JSON.stringify(s));
+      if (s.a === "whirlwind") assert.equal(s.s, "zerk"); if (["overpower", "spearing", "rend", "charge"].includes(s.a)) assert.equal(s.s, "battle"); if (i) assert.ok(s.t >= l[i - 1].t); });
+    if (level === 1) assert.ok(!l.some(s => ["overpower", "spearing", "rend", "battle_stance"].includes(s.a))); }
+});
+test("walkthrough: guessing hides the answer until you ask for it", () => {
+  const a = { i: 8, level: 4, guess: true, shown: false }, name = g.abilities[Y.steps(w, "st", 4)[8].a].name, box = s => Y.render(g, w, "st", s).split("class='wans'")[1].split("wstrip")[0];
+  assert.ok(!box(a).includes(name)); const b = Y.move(w, "st", a, 1); assert.deepEqual([b.i, b.shown], [8, true]); assert.ok(box(b).includes(name)); assert.deepEqual([Y.move(w, "st", b, 1).i, Y.move(w, "st", b, 1).shown], [9, false]);
 });

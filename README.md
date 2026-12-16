@@ -32,6 +32,16 @@ It also has code for replaying real fights, which the page does not use. The gui
 
 wowsims is MIT licensed (`sim/LICENSE-wowsims`); `sim/wasm_exec.js` is from Go (`sim/LICENSE-go`).
 
+## Where the rotation rules come from
+
+The words are in `js/rotation_words.js`; the press tool (`js/press.js`) follows the same rules, and a test keeps the two in step.
+
+- **Heroic Strike only with rage to spare.** Keeping enough rage for a strike that is back within 3 seconds simmed the same as or slightly
+  better than queueing at a flat 40 rage: +1.2 to +1.4 DPS in pre-raid gear, +0.2 to +0.4 in raid gear (one boss, 20,000 fights, two seeds).
+- **Charge on the pull.** Starting at 0 rage, Charge, Bloodthirst, Berserker Stance, Whirlwind beat Intercept by 36 DPS over the first
+  30 seconds. Over 3 minutes it is a tie.
+- **The walkthrough** (`data/walk.json`) is one simmed 1-minute fight per learning step: the middle result of nine, not the best one.
+
 ## Run it locally
 
 ```

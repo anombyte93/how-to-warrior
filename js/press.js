@@ -4,7 +4,7 @@
 //           rend: up?, soon: Bloodthirst or Whirlwind comes back within one global cooldown }
 (function (root) {
   "use strict";
-  const COST = { bloodthirst: 30, whirlwind: 25, execute: 15, overpower: 5, spearing: 0, rend: 10, heroic_strike: 12, cleave: 20, hamstring: 10, reckless_swings: 0 };
+  const COST = { bloodthirst: 30, whirlwind: 25, execute: 10, overpower: 5, spearing: 0, rend: 10, heroic_strike: 12, cleave: 20, hamstring: 10, reckless_swings: 0 };
   const GAIN = { spearing: 15 };      // Spearing Strike is free and adds 15 rage, landed or not
   const KEEP = 25;          // rage kept through a stance swap with Improved Tactical Mastery 3/3 (10 + 15)
   const SWAP_MAX = 40;      // swap stance, in or out, only at this much rage or less
@@ -29,16 +29,25 @@
     if (!pack && !exec && (battle || gap) && rage >= HAM_MIN) return ans("hamstring", dump || "Fills the gap: every hit can set off Windfury");
     if (gap && r.reckless_swings) return ans("reckless_swings", "Your next 4 hits give 5 rage each");
     const q = nextQueue(s); if (q.ability !== "none") return ans(q.ability, dump || "Nothing else is ready: it goes off on your next swing");
-    if (exec) return ans("wait", "Execute needs 15 rage");
+    if (exec) return ans("wait", "Execute needs 10 rage");
     if (wwReady || btReady) return ans("wait", "Save rage for " + (wwReady && !battle ? "Whirlwind (25)" : "Bloodthirst (30)"));
     return ans("wait");
   }
-  // Heroic Strike / Cleave sit on the next swing, so they are a separate answer from the button above
+  // Heroic Strike / Cleave sit on the next swing, so they are a separate answer from the button above.
+  // Heroic Strike only with rage to spare: after its 12 you can still pay for the strike that comes back within 3 seconds.
+  const queueAt = s => { const r = s.ready || {}; return COST.heroic_strike + (r.bloodthirst || s.soon ? COST.bloodthirst : r.whirlwind ? COST.whirlwind : 18); };
   function nextQueue(s) {
     const rage = s.rage || 0, r = s.ready || {}, exec = (s.targetPct ?? 100) < 20;
     if ((s.targets || 1) > 1) return rage >= 25 ? ans("cleave") : ans("none");
-    if (!exec && rage >= 40 || rage > 60 && !r.whirlwind && !r.bloodthirst) return ans("heroic_strike");
+    if (!exec && rage >= queueAt(s) || rage > 60 && !r.whirlwind && !r.bloodthirst) return ans("heroic_strike");
     return ans("none");
+  }
+  // the same question once the button above is pressed and paid for
+  function queueAfter(s, a) {
+    if (a.ability === "wait" || a.ability === "heroic_strike" || a.ability === "cleave") return ans("none");
+    const held = a.stance || a.ability === "berserker_stance" ? left(s.rage || 0) : s.rage || 0;
+    const rage = a.ability === "execute" ? 0 : Math.min(100, held - (COST[a.ability] || 0) + (GAIN[a.ability] || 0));
+    return nextQueue(Object.assign({}, s, { rage, ready: Object.assign({}, s.ready, { [a.ability]: false }) }));
   }
   // "What to do when": the same decision asked over and over with everything ready, so the picture can never disagree with the widget
   function order(stance, rage, targets, targetPct) {
@@ -49,6 +58,6 @@
     }
     const q = nextQueue(s).ability; return { steps: out, queue: q === "none" || out.some(x => x.ability === q) ? null : q };
   }
-  const api = { nextPress, nextQueue, order, COST, GAIN, KEEP, SWAP_MAX, HAM_MIN };
+  const api = { nextPress, nextQueue, queueAfter, queueAt, order, COST, GAIN, KEEP, SWAP_MAX, HAM_MIN };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.GuidePress = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -24,7 +24,14 @@
       const ics = diff(top.kit, r.kit).map(x => { const it = items[String(x)] || {}; return "<span class='iw q" + (it.q || 0) + "'" + U.tip("item:" + x) + ">" + U.ic(it.i, 28, it.n || "") + "</span>"; }).join("");
       const g1 = M.cost(r.kit, items).gold;
       return row("data-rank='" + i + "'", i + 1, Math.round(r.dps), i ? "&minus;" + U.fmt(top.dps - r.dps) : "DPS",
-        i ? "<span class='ics'>" + ics + "</span>" + (g1 !== g0 ? "<small class='rg'>" + G.gold(g1) + "</small>" : "") : "<span><b>Best</b>" + (g0 ? " <small class='rg'>" + G.gold(g0) + "</small>" : "") + "</span>", M.same(r.kit, kit)); }).join("") + "</ol>" + sets(g);
+        i ? "<span class='ics'>" + ics + "</span>" + (g1 !== g0 ? "<small class='rg'>" + G.gold(g1) + "</small>" : "") : "<span><b>Best</b>" + (g0 ? " <small class='rg'>" + G.gold(g0) + "</small>" : "") + "</span>", M.same(r.kit, kit)); }).join("") + "</ol>" + pairs(g, items, p, scen) + sets(g);
+  }
+  // two pieces that are better together: both items, the total, and what each does alone, against the kit of that list
+  function pairs(g, items, p, scen) {
+    const l = ((g.pairs || {})[p && p.key] || {})[scen] || []; if (!l.length) return "";
+    return "<h3>Set pairs</h3><div class='setw'>" + l.map(x => { const it = Object.entries(x.items).map(([s, id]) => [s, id, items[String(id)] || {}]);
+      return "<div class='sx pr'><span class='ics'>" + it.map(([, id, i]) => "<span class='iw q" + (i.q || 0) + "'" + U.tip("item:" + id) + ">" + U.ic(i.i, 28, i.n || "") + "</span>").join("") + "</span><span><b>" + U.esc(x.name) + " (" + x.n + ")</b><small>" + sgn(x.dps) + " together</small><small>" +
+        it.filter(([s]) => x.parts && x.parts[s] !== undefined).map(([s, , i]) => U.esc(i.n || s) + " alone " + sgn(x.parts[s])).join(", ") + "</small>" + (x.text ? "<small>" + U.esc(x.text) + "</small>" : "") + "</span></div>"; }).join("") + "</div>";
   }
   // what each set bonus adds, boss / boss + adds; red means the pieces cost more than the bonus gives
   const sgn = v => "<b class='" + (v > 0.5 ? "up" : v < -0.5 ? "down" : "") + "'>" + (v > 0 ? "+" : v < 0 ? "&minus;" : "") + U.fmt(Math.abs(v)) + "</b>";
@@ -32,6 +39,6 @@
     const s = g.set_worth || []; if (!s.length) return "";
     return "<h3>Set bonuses: boss / adds</h3><div class='setw'>" + s.map(x => "<div class='sx'" + U.tip(x.tip) + ">" + U.ic(x.icon, 30, "") + "<span><b>" + U.esc(x.name) + " (" + x.n + ")</b><small>" + sgn(x.st) + " / " + sgn(x.mt) + (x.note ? " " + U.esc(x.note) : "") + "</small></span></div>").join("") + "</div>";
   }
-  const api = { render, sets, diff, rows, POOLS };
+  const api = { render, pairs, sets, diff, rows, POOLS };
   if (node) module.exports = api; else root.ViewRank = api;
 })(typeof window !== "undefined" ? window : globalThis);

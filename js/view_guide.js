@@ -16,15 +16,15 @@
   // four steps, each with what it adds; the bar is the share of the full rotation
   const STEPS = [
     { t: "Four buttons", ab: { st: ["whirlwind", "bloodthirst", "execute", "heroic_strike"], mt: ["whirlwind", "cleave", "execute", "bloodthirst"] },
-      st: ["Stay in Berserker Stance.", "Under 20% health: Execute first.", "Then Whirlwind, then Bloodthirst.", "40 rage or more: queue Heroic Strike."],
+      st: ["Stay in Berserker Stance.", "Under 20% health: Execute first.", "Then Whirlwind, then Bloodthirst.", "Rage to spare: queue Heroic Strike."],
       mt: ["Stay in Berserker Stance.", "Whirlwind every time it is ready.", "Keep Cleave queued at 25 rage or more.", "Then Execute, then Bloodthirst."] },
     { t: "Add Overpower", ab: ["battle_stance", "overpower", "spearing", "berserker_stance"],
-      st: ["It lights up when an enemy dodges you.", "40 rage or less: Battle Stance, Overpower.", "Spearing Strike too, if it is ready.", "Go back at 40 rage or less."],
-      mt: ["Only while Whirlwind is on cooldown.", "40 rage or less: Battle Stance, Overpower.", "Spearing Strike too, if it is ready.", "Go back the moment Whirlwind is ready."] },
+      st: ["It lights up when an enemy dodges you.", "40 rage or less: Battle Stance, Overpower.", "Spearing Strike too, if it is ready.", "Then back, once you are at 40 or less."],
+      mt: ["Only while Whirlwind is on cooldown.", "40 rage or less: Battle Stance, Overpower.", "Spearing Strike too, if it is ready.", "Over 40 rage now? Stay: Cleave and Bloodthirst.", "Go back when Whirlwind is ready."] },
     { t: "Add Rend", ab: ["battle_stance", "rend", "berserker_stance"],
       st: ["In Battle Stance and Rend is missing? Press it.", "Skip it under 20% health."], mt: ["Same, on an enemy that will live 25 seconds.", "Skip it on packs that die fast."] },
     { t: "Swap just for Spearing", ab: ["battle_stance", "spearing", "berserker_stance"],
-      st: ["Whirlwind and Bloodthirst both on cooldown, 40 rage or less.", "It is free and gives 15 rage, even if it is dodged."], mt: ["Same rule. Do this last: it is the smallest gain."] }];
+      st: ["Whirlwind and Bloodthirst both on cooldown, 40 rage or less.", "It is free and gives 15 rage, even if it is dodged."], mt: ["Whirlwind and Bloodthirst both on cooldown, 40 rage or less.", "Big Windfury? Spend it before you go back.", "Do this last: it is the smallest gain."] }];
   function learn(g, s, mode) {
     const mt = mode === "mt", v = s.learn[mt ? "pack" : "one"], full = v[v.length - 1];
     return "<h3>Learn it in four steps</h3><p class='muted'>" + (mt ? "Five enemies that all live." : "One boss.") + " Move on when a step feels automatic.</p><ol class='learn'>" + STEPS.map((x, i) => { const p = Math.round(100 * v[i] / full);
@@ -39,7 +39,7 @@
     return "<h3>What each mistake costs</h3><ul class='costs'>" + L.sort((a, b) => a[1] - b[1]).map(([t, v]) => "<li><span>" + t + "</span><span class='rb'><i style='width:" + Math.round(100 * -v / top) + "%'></i></span><b class='down'>" + sg(v) + "</b></li>").join("") + "</ul>";
   }
   function versus(s) {
-    const a = s.versus.one, b = s.versus.two, L = [["Heroic Strike at 40 rage, not 60", -a.hs60, null], ["Use Spearing Strike", -a.no_spear, -b.no_spear], ["Swap stance at 40 rage, not 25", -a.op25, -b.op25], ["Two Death Wishes on a 4 minute fight, not one at the end", -a.dw_end_only, -b.dw_end_only]];
+    const a = s.versus.one, b = s.versus.two, L = [["Heroic Strike from about 40 rage, not 60", -a.hs60, null], ["Use Spearing Strike", -a.no_spear, -b.no_spear], ["Swap stance at 40 rage, not 25", -a.op25, -b.op25], ["Two Death Wishes on a 4 minute fight, not one at the end", -a.dw_end_only, -b.dw_end_only]];
     return "<h3>What we changed, and what it is worth</h3><p class='muted'>Our starting point was Ahlaundoh's guide of 10 December, from before Spearing Strike was improved. This is our reading of it, in our sim, over 4 minutes.</p><ul class='costs vs'>" +
       L.map(([t, x, y]) => "<li><span>" + t + "</span><b class='up'>" + sg(x) + " <small>one target</small></b><b class='up'>" + (y === null ? "" : sg(y) + " <small>two targets</small>") + "</b></li>").join("") + "</ul>";
   }

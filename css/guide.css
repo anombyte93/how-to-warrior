@@ -1,0 +1,50 @@
+/* Night sky over Hyjal, ember rage, parchment ink, item-quality colours. */
+:root { --night: #1b1a2b; --dusk: #242237; --well: #2d2a44; --iron: #46415f; --parch: #efe7d4; --mist: #aca5c1;
+  --rage: #d9452f; --rage-hi: #ff6a4d; --gold: #f2b24a; --good: #5fe35f; --warn: #ffb347; --bad: #ff6a4d;
+  --q0: #9d9d9d; --q1: #efe7d4; --q2: #5fe35f; --q3: #4ea8ff; --q4: #c983ff; --q5: #ff9a3c;
+  --display: "Grenze Gotisch", "Palatino Linotype", serif; --body: "Alegreya Sans", "Segoe UI", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html { scroll-padding-top: 3.4rem; }
+body { margin: 0; background: radial-gradient(ellipse at top, #2b2746 0%, var(--night) 60%) fixed; color: var(--parch);
+  font: 400 1.05rem/1.5 var(--body); font-variant-numeric: tabular-nums; }
+.hero { text-align: center; padding: 2.2rem 1rem 1.2rem; border-bottom: 3px solid var(--rage); }
+.hero h1 { margin: 0; font: 700 clamp(2.2rem, 6vw, 3.6rem) var(--display); color: var(--gold); letter-spacing: .02em;
+  text-shadow: 0 2px 0 #000, 0 0 24px rgba(217, 69, 47, .35); }
+.hero .sub { margin: .3rem 0 0; color: var(--mist); }
+.toc { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; justify-content: center; gap: .2rem .9rem;
+  padding: .55rem 1rem; background: rgba(36, 34, 55, .96); border-bottom: 1px solid var(--iron); }
+.toc a { color: var(--parch); text-decoration: none; font-weight: 500; } .toc a:hover { color: var(--gold); }
+main { max-width: 1100px; margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; }
+.panel { background: var(--dusk); border: 1px solid var(--iron); border-radius: 10px; padding: 1rem 1.2rem; min-width: 0; }
+.panel h2 { margin: 0 0 .5rem; font: 700 1.8rem var(--display); color: var(--gold); }
+h3 { font: 700 1.25rem var(--display); color: var(--parch); margin: 1rem 0 .3rem; }
+h4 { margin: .6rem 0 .2rem; color: var(--gold); font-size: 1rem; }
+a { color: #8fc4ff; } a.q2 { color: var(--q2); } a.q3 { color: var(--q3); } a.q4 { color: var(--q4); } a.q5 { color: var(--q5); }
+.muted, .src { color: var(--mist); } .src { font-size: .9rem; }
+.gain { color: var(--good); font-weight: 700; } .warn { color: var(--warn); } .err { color: var(--bad); font-weight: 700; }
+.lead { font-size: 1.15rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin: .3rem 0 .6rem; }
+.tabs button { font: inherit; color: var(--parch); background: var(--well); border: 1px solid var(--iron); border-radius: 999px;
+  padding: .2rem .8rem; cursor: pointer; }
+.tabs button[aria-pressed="true"] { background: var(--rage); border-color: var(--rage-hi); font-weight: 700; }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; color: var(--mist); font-weight: 500; border-bottom: 1px solid var(--iron); padding: .3rem .4rem; }
+td { border-bottom: 1px solid var(--well); padding: .3rem .4rem; vertical-align: middle; }
+td.num, th.num { text-align: right; }
+.ic { display: inline-block; width: 26px; height: 26px; border-radius: 4px; vertical-align: middle; margin-right: .35rem;
+  border: 1px solid #000; background: var(--well); }
+code.talent { background: var(--well); padding: .1rem .4rem; border-radius: 4px; font-size: .95rem; }
+ol.prio li, ul li { margin: .15rem 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: .8rem; }
+.card { background: var(--well); border: 1px solid var(--iron); border-radius: 8px; padding: .7rem .9rem; }
+.card h3 { margin-top: 0; color: var(--gold); }
+.import { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-start; margin-bottom: .6rem; }
+.import textarea { flex: 1 1 320px; min-width: 0; font: .95rem monospace; color: var(--parch); background: var(--well);
+  border: 1px solid var(--iron); border-radius: 6px; padding: .4rem; }
+button { font: inherit; color: var(--parch); background: var(--well); border: 1px solid var(--iron); border-radius: 6px;
+  padding: .3rem .7rem; cursor: pointer; }
+button:hover { border-color: var(--gold); }
+#read { background: var(--rage); border-color: var(--rage-hi); font-weight: 700; }
+ul.cons { list-style: none; padding: 0; columns: 2 260px; }
+@media (max-width: 600px) { .panel { padding: .8rem; } .cards { grid-template-columns: 1fr; } td, th { padding: .25rem; } }

@@ -44,6 +44,9 @@
     refreshTips();
   }
 
+  // a re-render replaces the clicked button; put keyboard focus back on its replacement
+  const refocus = sel => { const el = sel && $(sel); if (el) el.focus({ preventScroll: true }); };
+  const q = v => (window.CSS && CSS.escape) ? CSS.escape(v) : String(v).replace(/["'\\\]\[]/g, "\\$&");
   document.addEventListener("click", async e => {
     const nav = e.target.closest(".navtiles a");   // scroll without replacing the hash: options and an imported kit stay in the URL
     if (nav) { e.preventDefault(); const el = $(nav.getAttribute("href")); if (el) el.scrollIntoView({ behavior: "smooth" }); return; }
@@ -51,19 +54,19 @@
     if (y) { const src = U.embed(y.dataset.yt, y.dataset.start); if (!src) return;
       const f = document.createElement("iframe"); f.className = "ytf"; f.src = src; f.title = y.getAttribute("aria-label") || "video";
       f.allow = "autoplay; encrypted-media; picture-in-picture"; f.allowFullscreen = true; f.referrerPolicy = "strict-origin-when-cross-origin";
-      y.replaceWith(f); return; }
+      y.replaceWith(f); f.focus(); return; }
     const b = e.target.closest("button[data-opt]");
     if (b) { opt[b.dataset.opt] = b.dataset.val; if (b.dataset.opt === "raid") opt.boss = "";
       writeHash(); if (["tier", "scen"].includes(b.dataset.opt)) renderGear(); else if (b.dataset.opt === "raid") renderFights();
       else if (b.dataset.opt === "talents") put("talents", T.render(g, opt.talents)); else if (b.dataset.opt === "rot") put("rotation", V.render(g, opt.rot, press));
-      refreshTips(); return; }
+      refreshTips(); refocus("button[data-opt='" + q(b.dataset.opt) + "'][data-val='" + q(b.dataset.val) + "']"); return; }
     const s = e.target.closest("button[data-slot]");
-    if (s) { slot = slot === s.dataset.slot ? null : s.dataset.slot; renderGear(); refreshTips();
+    if (s) { const was = s.dataset.slot; slot = slot === was ? null : was; renderGear(); refreshTips(); refocus("[data-slot='" + q(was) + "']");
       if (slot) { const p = $(".pop"); if (p && window.innerWidth < 900) p.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
       return; }
     if (e.target.closest("[data-close]")) { const back = slot; slot = null; renderGear(); const f = $("[data-slot='" + back + "']"); if (f) f.focus(); return; }
     const k = e.target.closest("button[data-boss]");
-    if (k) { opt.boss = opt.boss === k.dataset.boss ? "" : k.dataset.boss; writeHash(); renderFights(); refreshTips();
+    if (k) { const was = k.dataset.boss; opt.boss = opt.boss === was ? "" : was; writeHash(); renderFights(); refreshTips(); refocus("[data-boss='" + q(was) + "']");
       const d = $(".bd"); if (d) d.scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
     const t = e.target.closest("button[data-try]");
     if (t && imp && imp.ok && imp.settings) {
@@ -77,7 +80,7 @@
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
     if (slot) { const back = slot; slot = null; renderGear(); const f = $("[data-slot='" + back + "']"); if (f) f.focus(); return; }
-    if (opt.boss) { const back = opt.boss; opt.boss = ""; writeHash(); renderFights(); const f = $("[data-boss='" + back + "']"); if (f) f.focus(); }
+    if (opt.boss) { const back = opt.boss; opt.boss = ""; writeHash(); renderFights(); const f = $("[data-boss='" + q(back) + "']"); if (f) f.focus(); }
   });
 
   document.addEventListener("input", e => {

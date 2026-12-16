@@ -53,3 +53,19 @@ test("types: only types with a swap get a card; the rest are one line; labels ar
   assert.equal((h.match(/class='chip'/g) || []).length, withSwap);
   assert.match(h, /No swap needed:/); assert.match(h, /Forest Grassland/); assert.doesNotMatch(h, /ForestGrassland/);
 });
+const marks = h => [...h.matchAll(/class='mk' style='left:([\d.]+)%;top:(-?\d+)px' title='([^']*)'/g)].map(m => ({ x: Number(m[1]), y: Number(m[2]), t: m[3] }));
+test("fights: timeline icons never sit on top of each other", () => {
+  for (const b of all.filter(x => !x.trash)) { const ms = marks(F.detail(g, items, b.key)); assert.ok(ms.length >= 3, b.key + " markers " + ms.length);
+    for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++)
+      assert.ok(Math.abs(ms[i].x - ms[j].x) >= 6 || ms[i].y !== ms[j].y, b.key + ": " + ms[i].t + " / " + ms[j].t); }
+});
+test("fights: the second potion is never within 2:00 of the pre-pull potion", () => {
+  for (const b of all.filter(x => !x.trash)) {
+    const p2 = marks(F.detail(g, items, b.key)).find(m => /Second potion/.test(m.t));
+    if (p2) assert.ok(p2.x / 100 * Math.max(30, b.kill_s) >= 119, b.key);
+    else assert.ok(b.kill_s < 125, b.key + " has room for a second potion but none is shown");   // needs 5 s left to use it
+  }
+});
+test("fights: trash shows no boss cooldown timeline", () => {
+  for (const b of all.filter(x => x.trash)) assert.doesNotMatch(F.detail(g, items, b.key), /class=.tl./);
+});

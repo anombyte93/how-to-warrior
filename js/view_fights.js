@@ -16,15 +16,23 @@
       "<span class='bn'>" + U.esc(b.name) + "</span><span class='badges'>" + (b.types || []).map(t => "<span class='badge'>" + U.esc(t) + "</span>").join("") +
       (b.spear_bonus ? "<span class='badge gold'>Spearing +75%</span>" : "") + (b.video ? "<span class='badge cyan'>&#9654; video</span>" : "") + "</span></button>").join("") + "</div>";
   }
+  // Markers: pre-pull potion; Death Wish at the pull and again at 3:00 (kills of 3:15+) or once at 20%; Recklessness in the last
+  // ~35 s; the second potion at 20% but never within the 2:00 potion cooldown of the pre-pull one. Close icons stack in rows.
   function timeline(g, b) {
-    const k = Math.max(30, b.kill_s || 180), pct = s => Math.max(0, Math.min(100, (s / k) * 100)).toFixed(1);
+    const k = Math.max(30, b.kill_s || 180), pct = s => Math.max(0, Math.min(100, (s / k) * 100));
     const A = n => U.own(g.abilities, n) || {};
-    const marks = [[0, "potion", "Mighty Rage Potion ~1 s before the pull"]];
-    if (b.death_wish === 2) marks.push([0, "death_wish", "Death Wish at the pull"], [Math.min(180, k), "death_wish", "Death Wish again (3:00)"]);
-    else marks.push([k * 0.8, "death_wish", "Death Wish at 20%"]);
-    marks.push([Math.max(0, k - 35), "recklessness", "Recklessness, last ~35 s"], [k * 0.8, "potion", "Second potion at 20%"]);
-    return "<div class='tl'><div class='tlbar'>" + marks.map(([s, a, t]) => "<span class='mk' style='left:" + pct(s) + "%' title='" + U.esc(t + " · " + U.mmss(s)) + "'>" +
-      U.ic(A(a).icon, 30, t) + "</span>").join("") + "<span class='exe' style='left:80%'></span></div><div class='tlax'><span>0:00</span><span>20% ≈ " +
+    const ms = [[0, "potion", "Mighty Rage Potion ~1 s before the pull"]];
+    if (b.death_wish === 2) ms.push([0, "death_wish", "Death Wish at the pull"], [Math.min(180, k), "death_wish", "Death Wish again"]);
+    else ms.push([k * 0.8, "death_wish", "Death Wish at 20%"]);
+    ms.push([Math.max(0, k - 35), "recklessness", "Recklessness, last ~35 s"]);
+    const p2 = Math.max(k * 0.8, 120);
+    if (p2 <= k - 5) ms.push([p2, "potion", "Second potion" + (p2 > k * 0.8 ? " (cooldown: 2:00 after the first)" : " at 20%")]);
+    ms.sort((x, y) => x[0] - y[0]);
+    const rows = [];
+    const html = ms.map(([s, a, t]) => { const x = pct(s); let r = 0; while (rows[r] !== undefined && x - rows[r] < 6) r++; rows[r] = x;
+      return "<span class='mk' style='left:" + x.toFixed(1) + "%;top:" + (-36 - r * 32) + "px' title='" + U.esc(t + " · " + U.mmss(s)) + "'>" +
+        U.ic(A(a).icon, 30, t) + "</span>"; }).join("");
+    return "<div class='tl' style='margin-top:" + (24 + rows.length * 32) + "px'><div class='tlbar'>" + html + "<span class='exe' style='left:80%'></span></div><div class='tlax'><span>0:00</span><span>20% ≈ " +
       U.mmss(k * 0.8) + "</span><span>" + U.mmss(k) + "</span></div></div>";
   }
   function lines(xs, cls, abilities) {
@@ -41,7 +49,7 @@
       : "<span class='muted'>Phase 1 kit, no swap</span>";
     return "<div class='bd'><div class='bdh'>" + U.ic(bossIcon(b), 56) + "<div><h3>" + U.esc(b.name) + "</h3><span class='muted'>" + U.esc((b.types || []).join(", ") || "mixed") +
       (b.trash ? "" : " · kill ≈ " + U.mmss(b.kill_s)) + "</span></div></div>" +
-      "<div class='bdg'><div><h4>Cooldowns</h4>" + timeline(g, b) + "<h4>Swap in</h4><div class='sws'>" + swaps + "</div>" +
+      "<div class='bdg'><div>" + (b.trash ? "<h4>Trash</h4><p class='muted'>Packs: the Packs-and-adds rotation. Save Death Wish and Recklessness for bosses.</p>" : "<h4>Cooldowns</h4>" + timeline(g, b)) + "<h4>Swap in</h4><div class='sws'>" + swaps + "</div>" +
       (b.dont_die.length ? "<h4>Don't die</h4>" + lines(b.dont_die, "dd", b.abilities) : "") +
       (b.mechanics.length ? "<h4>Damage</h4>" + lines(b.mechanics, "mx", b.abilities) : "") + "</div>" +
       "<div>" + U.yt(b.video, b.name + " guide") + "</div></div></div>";

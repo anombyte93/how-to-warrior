@@ -125,9 +125,9 @@ iframe.ytf { width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--line-2);
 .bdh { display: flex; gap: 12px; align-items: center; } .bdh h3 { margin: 0; color: var(--gold); }
 .bdg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 16px; }
 .tl { margin: 48px 18px 4px; }
+.answer .q { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--text-2); margin-top: 4px; }
 .tlbar { position: relative; height: 10px; background: linear-gradient(90deg, var(--bg-4) 80%, rgba(255, 90, 90, .45) 80%); border-radius: 5px; }
-.mk { position: absolute; top: -36px; transform: translateX(-50%); } .mk .ic { border-color: var(--gold); }
-.mk:nth-child(2n) { top: -18px; }
+.mk { position: absolute; transform: translateX(-50%); } .mk .ic { border-color: var(--gold); }
 .exe { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--red); }
 .tlax { display: flex; justify-content: space-between; font-size: .72rem; color: var(--text-3); margin-top: 6px; }
 .sws { display: flex; flex-wrap: wrap; gap: 8px; } .sw { display: inline-flex; align-items: center; gap: 6px; background: var(--bg-3); border: 1px solid var(--line-2); border-radius: var(--r); padding: 3px 8px 3px 3px; }

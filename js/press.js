@@ -11,13 +11,16 @@
     const ks = Object.keys(when || {});
     return ks.length > 0 && ks.every(k => TEST[k] ? TEST[k](when[k], s) : false);
   }
-  function nextPress(steps, state) {
+  function first(steps, state, queue) {
     for (let i = 0; i < (steps || []).length; i++) {
       const st = steps[i];
-      if (holds(st.when, state) && (state.rage || 0) >= (COST[st.ability] || 0)) return { ability: st.ability, index: i };
+      if (!!st.queue === queue && holds(st.when, state) && (state.rage || 0) >= (COST[st.ability] || 0)) return { ability: st.ability, index: i };
     }
-    return { ability: "wait", index: -1 };
+    return null;
   }
-  const api = { nextPress, COST };
+  // the button for this global cooldown; Heroic Strike / Cleave are queued on the next swing, so they are a separate answer
+  const nextPress = (steps, state) => first(steps, state, false) || { ability: "wait", index: -1 };
+  const nextQueue = (steps, state) => first(steps, state, true) || { ability: "none", index: -1 };
+  const api = { nextPress, nextQueue, COST };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.GuidePress = api;
 })(typeof window !== "undefined" ? window : globalThis);

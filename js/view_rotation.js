@@ -7,7 +7,9 @@
   function answer(g, mode, state) {
     const steps = mode === "mt" ? g.rotation.steps_mt : g.rotation.steps_st;
     const r = P.nextPress(steps, state), a = U.own(g.abilities, r.ability) || { name: r.ability };
-    return "<div class='answer' aria-live='polite'>" + U.ic(a.icon, 64, a.name) + "<div><small>Press</small><b>" + U.esc(a.name) + "</b></div></div>";
+    const q = P.nextQueue(steps, state), qa = q.ability !== "none" ? (U.own(g.abilities, q.ability) || { name: q.ability }) : null;
+    return "<div class='answer' aria-live='polite'>" + U.ic(a.icon, 64, a.name) + "<div><small>Press</small><b>" + U.esc(a.name) + "</b>" +
+      (qa ? "<span class='q'>" + U.ic(qa.icon, 22, qa.name) + "and queue " + U.esc(qa.name) + "</span>" : "") + "</div></div>";
   }
   function render(g, mode, state) {
     mode = mode === "mt" ? "mt" : "st";

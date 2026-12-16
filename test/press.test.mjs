@@ -25,7 +25,7 @@ test("press: always one answer", () => {
       const r = P.nextPress(steps, { targets, targetPct, rage, ready, proc });
       assert.ok(r && typeof r.ability === "string" && r.ability.length, JSON.stringify({ m, rage, targetPct, targets }));
     }
-  assert.equal(P.nextPress(g.rotation.steps_st, { ...base, rage: 0, targetPct: 100 }).ability, "bloodrage");
+  assert.equal(P.nextPress(g.rotation.steps_st, { ...base, rage: 0, targetPct: 100 }).ability, "wait");
   assert.equal(P.nextPress([], base).ability, "wait");
 });
 test("rotation view: steps render as icons, short labels", () => {
@@ -36,6 +36,17 @@ test("rotation view: steps render as icons, short labels", () => {
   assert.match(h, /data-press='rage'/); assert.match(h, /class='answer'/);
 });
 test("press: a ready ability you cannot afford is skipped", () => {
-  assert.equal(P.nextPress(g.rotation.steps_st, { ...base, rage: 10, ready: { bloodthirst: true } }).ability, "bloodrage");
+  assert.equal(P.nextPress(g.rotation.steps_st, { ...base, rage: 10, ready: { bloodthirst: true } }).ability, "wait");
   assert.equal(P.nextPress(g.rotation.steps_st, { ...base, rage: 30, ready: { bloodthirst: true } }).ability, "bloodthirst");
+});
+test("press: on packs the button and the swing queue are separate answers", () => {
+  const s = { targets: 3, targetPct: 100, rage: 60, ready: { bloodthirst: true }, proc: {} };
+  assert.equal(P.nextPress(g.rotation.steps_mt, s).ability, "bloodthirst");
+  assert.equal(P.nextQueue(g.rotation.steps_mt, s).ability, "cleave");
+  assert.equal(P.nextPress(g.rotation.steps_mt, { ...s, ready: { whirlwind: true }, rage: 25 }).ability, "whirlwind");
+  assert.equal(P.nextQueue(g.rotation.steps_mt, { ...s, rage: 20 }).ability, "none");
+});
+test("press: a quiet moment on one target says wait, not Bloodrage", () => {
+  assert.equal(P.nextPress(g.rotation.steps_st, { targets: 1, targetPct: 100, rage: 10, ready: {}, proc: {} }).ability, "wait");
+  assert.equal(P.nextQueue(g.rotation.steps_st, { targets: 1, targetPct: 100, rage: 60, ready: {}, proc: {} }).ability, "heroic_strike");
 });

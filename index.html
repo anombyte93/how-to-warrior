@@ -3,51 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>This Is How to Warrior: Fury guide for WoW Forever, Phase 1</title>
-<meta name="description" content="Fury Warrior guide for WoW Forever Phase 1, built from simulations: gear, talents, rotation, every raid fight with videos, and your own gear from a wowsims link.">
+<title>This Is How to Warrior: WoW Forever, Phase 1</title>
+<meta name="description" content="Interactive Warrior gear planner for WoW Forever Phase 1: simmed kits ranked by DPS, click any slot to swap it, every raid fight, and your own gear from a wowsims link.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/guide.css">
 </head>
 <body>
-<div class="topbar"><span class="live">PHASE 1</span><span>WoW Forever · Fury Warrior</span><span class="r">Updated for the 15 Dec 2026 hotfix</span></div>
-<header class="hero">
-  <img class="crest" width="56" height="56" alt="" src="https://wow.zamimg.com/images/wow/icons/large/ability_warrior_innerrage.jpg">
-  <div><h1>This Is How to Warrior</h1><p class="sub">Every number simmed. Paste your wowsims link and it's about you.</p></div>
-</header>
-<nav class="navtiles" aria-label="Sections">
-  <a href="#gear"><img width="36" height="36" alt="" src="https://wow.zamimg.com/images/wow/icons/large/inv_chest_plate16.jpg"><span>Gear</span></a>
-  <a href="#talents"><img width="36" height="36" alt="" src="https://wow.zamimg.com/images/wow/icons/large/ability_warrior_innerrage.jpg"><span>Talents</span></a>
-  <a href="#rotation"><img width="36" height="36" alt="" src="https://wow.zamimg.com/images/wow/icons/large/ability_whirlwind.jpg"><span>Rotation</span></a>
-  <a href="#fights"><img width="36" height="36" alt="" src="https://wow.zamimg.com/images/wow/icons/large/achievement_boss_onyxia.jpg"><span>Fights</span></a>
-  <a href="#types"><img width="36" height="36" alt="" src="https://wow.zamimg.com/images/wow/icons/large/inv_misc_head_dragon_black.jpg"><span>Monster types</span></a>
-  <a href="#consumables"><img width="36" height="36" alt="" src="https://wow.zamimg.com/images/wow/icons/large/inv_potion_41.jpg"><span>Consumables</span></a>
-  <a href="#r14"><img width="36" height="36" alt="" src="https://wow.zamimg.com/images/wow/icons/large/inv_bannerpvp_02.jpg"><span>Rank 14</span></a>
-</nav>
-<main class="container">
-  <section id="overview" class="panel"><div data-sec="overview"></div></section>
-  <section id="gear" class="panel"><h2>Gear</h2>
-    <div class="import"><input id="paste" type="text" autocomplete="off" spellcheck="false" placeholder="Paste your wowsims link (Copy Link) to see YOUR gear">
-      <button type="button" id="read">Read my gear</button><button type="button" id="forget">Forget</button></div>
-    <div data-sec="gear-tabs"></div><div class="dollwrap"><div data-sec="doll"></div><div data-sec="pop" class="popwrap"></div></div>
-    <div data-sec="yours"></div>
-    <details class="more"><summary>Full gear and enchant tables</summary><div data-sec="tables"></div></details></section>
-  <section id="talents" class="panel"><h2>Talents</h2><div data-sec="talents"></div></section>
-  <section id="rotation" class="panel"><h2>Rotation</h2><div data-sec="rotation"></div></section>
-  <section id="fights" class="panel"><h2>Fights</h2><div data-sec="fights"></div><div data-sec="boss" class="bosswrap"></div></section>
-  <section id="types" class="panel"><h2>Monster types and terrain</h2><div data-sec="types"></div></section>
-  <section id="consumables" class="panel"><h2>Consumables</h2><div data-sec="consumables"></div></section>
-  <section id="r14" class="panel"><h2>Rank 14</h2><div data-sec="r14"></div></section>
-  <section id="method" class="panel"><details class="more"><summary>How the numbers were made</summary><div data-sec="method"></div></details></section>
-</main>
-<footer class="container foot">Unofficial fan guide. World of Warcraft is a trademark of Blizzard Entertainment. Icons and item links: Wowhead. Videos: their YouTube creators.</footer>
+<aside class="side" aria-label="Your kit">
+  <div class="brand"><img width="44" height="44" alt="" src="https://wow.zamimg.com/images/wow/icons/large/ability_warrior_innerrage.jpg"><div><small>WoW Forever</small><h1>How to Warrior</h1><small class="ph">Phase 1</small></div></div>
+  <div class="sidein"><div data-sec="presets" class="presets"></div><div data-sec="side"></div></div>
+</aside>
+<div class="app">
+  <nav class="tabsbar" role="tablist" aria-label="Sections">
+    <button type="button" data-tab="gear">Gear</button><button type="button" data-tab="rank">Ranking</button><button type="button" data-tab="fights">Fights</button>
+    <button type="button" data-tab="rotation">Rotation</button><button type="button" data-tab="talents">Talents</button><button type="button" data-tab="settings">Consumables</button>
+    <button type="button" class="imp" data-import>Import my gear</button>
+  </nav>
+  <main>
+    <section data-page="gear"><div data-sec="cols"></div></section>
+    <section data-page="rank" hidden><div data-sec="rank"></div></section>
+    <section data-page="fights" hidden><div data-sec="fights"></div><div data-sec="boss"></div></section>
+    <section data-page="rotation" hidden><div data-sec="rotation"></div></section>
+    <section data-page="talents" hidden><div data-sec="talents"></div></section>
+    <section data-page="settings" hidden><div data-sec="cons"></div></section>
+  </main>
+  <footer>Unofficial fan tool, not affiliated with Blizzard, Wowhead or wowsims. <button type="button" class="lnk" data-about>How the numbers were made</button></footer>
+</div>
+<dialog id="picker" aria-label="Choose an item"></dialog>
+<dialog id="about" aria-label="About"></dialog>
+<dialog id="import" aria-label="Import my gear">
+  <div class="mh"><b>Import my gear</b><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
+  <div class="mb"><input id="paste" type="text" autocomplete="off" spellcheck="false" placeholder="Paste a wowsims Copy Link" aria-label="wowsims link">
+  <p id="why" class="down" role="alert"></p><button type="button" class="prime" id="read">Read my gear</button> <button type="button" class="ghost" id="forget">Forget</button></div>
+</dialog>
 <script>const whTooltips = { colorLinks: false, iconizeLinks: false, renameLinks: false };</script>
 <script src="https://wow.zamimg.com/js/tooltips.js" async></script>
 <script src="js/ui.js"></script>
 <script src="js/wowsims_link.js"></script>
 <script src="js/custom.js"></script>
 <script src="js/press.js"></script>
-<script src="js/render.js"></script>
-<script src="js/view_doll.js"></script>
+<script src="js/model.js"></script>
+<script src="js/view_gear.js"></script>
+<script src="js/view_rank.js"></script>
 <script src="js/view_talents.js"></script>
 <script src="js/view_rotation.js"></script>
 <script src="js/view_fights.js"></script>

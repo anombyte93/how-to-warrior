@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const M = require("../js/model.js"), G = require("../js/view_gear.js"), K = require("../js/view_rank.js");
+const g = JSON.parse(readFileSync(new URL("../data/guide.json", import.meta.url)));
+const items = JSON.parse(readFileSync(new URL("../data/items.json", import.meta.url)));
+const pre = k => g.presets.find(p => p.key === k), ids = (p, s = "st") => M.SLOTS.map(x => M.id(p.kits[s].kit, x));
+const NO = { raid: false, pvp: false, exalted: false, unseen: false };
+
+test("presets: three pre-raid kits, each at least as good as the one before", () => {
+  const ks = ["pre_now", "pre_crafted", "pre_unseen"].map(pre); assert.ok(ks.every(Boolean));
+  for (const s of ["st", "mt"]) { assert.ok(ks[0].kits[s].dps <= ks[1].kits[s].dps); assert.ok(ks[1].kits[s].dps <= ks[2].kits[s].dps); }
+});
+test("presets: no Onyxia neck, Exalted or raid item in any pre-raid kit; nothing unlisted before the last one", () => {
+  for (const k of ["pre_now", "pre_crafted", "pre_unseen"]) for (const s of ["st", "mt"]) for (const i of ids(pre(k), s)) {
+    const it = items[String(i)]; assert.notEqual(i, 18404); assert.ok(it.rep !== "Exalted", it.n + " needs Exalted"); assert.ok(!["raid", "token", "pvp"].includes(it.k), it.n); if (it.k === "rep") assert.ok(["Friendly", "Honored", "Revered"].includes(it.rep), it.n + " has no known reputation level");
+    if (k !== "pre_unseen") assert.ok(!it.ah || it.ah.seen, it.n + " was never listed");
+  }
+});
+test("presets: no tank kit wears leather or cloth armour", () => {
+  const t = g.presets.filter(p => p.group === "Tank"); assert.ok(t.length >= 1);
+  for (const p of t) { assert.equal(p.kits.st.leather, 0); assert.ok(p.kits.st.tps > 0 && p.kits.st.ehp > 0); }
+});
+test("ranking: ten kits or fewer, best first, every kit really different from those above", () => {
+  for (const pool of ["raid", "pre"]) for (const s of ["st", "mt"]) {
+    const r = K.rows(g, pool, s); assert.ok(r.length >= 3 && r.length <= 10, pool + s + r.length);
+    r.forEach((x, i) => { if (!i) return; assert.ok(x.dps <= r[i - 1].dps); assert.ok(K.diff(r[0].kit, x.kit).length >= 2); });
+  }
+  assert.equal(K.rows(g, "raid", "st")[0].dps, pre("phase1").kits.st.dps);
+});
+test("estimate: untouched preset shows its simmed DPS; a swap moves it by the measured gap", () => {
+  const p = pre("phase1"), kit = M.copy(p.kits.st.kit); assert.deepEqual(M.estimate(g, p, "st", kit), { dps: p.kits.st.dps, changed: 0, unknown: 0 });
+  const o = M.options(g, items, "st", "hands", kit, NO, "", "phase1").find(x => x.d !== null && x.d < 0); kit.hands = [o.id, 0];
+  const e = M.estimate(g, p, "st", kit); assert.equal(e.changed, 1); assert.ok(Math.abs(e.dps - (p.kits.st.dps + o.d)) < 0.11);
+});
+test("picker: never offers the ring already on the other hand; filters hide; search matches", () => {
+  const kit = pre("phase1").kits.st.kit, o = M.options(g, items, "st", "finger1", kit, NO, "");
+  assert.ok(!o.some(x => x.id === M.id(kit, "finger2"))); assert.ok(o.length > 5);
+  const h = M.options(g, items, "st", "mh", kit, { raid: true, pvp: true, exalted: true, unseen: true }, "").filter(x => x.id !== M.id(kit, "mh"));
+  assert.ok(h.length && h.every(x => !Object.values(M.flags(items[String(x.id)])).some(Boolean)));
+  assert.ok(M.options(g, items, "st", "head", kit, NO, "lionheart").every(x => /lionheart/i.test(items[String(x.id)].n)));
+});
+test("kit string: round trip; junk is refused", () => {
+  const k = pre("pre_now").kits.mt.kit; assert.ok(M.same(M.unpack(M.pack(k)), k)); assert.equal(M.unpack(M.pack(k)).head[1], k.head[1]);
+  for (const bad of ["", "x", "1-2-3", "<script>-".repeat(17)]) assert.equal(M.unpack(bad), null);
+});
+test("gear: 17 slots in two columns, named; a swapped slot is marked", () => {
+  const k = M.copy(pre("phase1").kits.st.kit), b = M.copy(k); assert.equal((G.columns(g, items, k, b).match(/data-slot=/g) || []).length, 17);
+  assert.doesNotMatch(G.columns(g, items, k, b), /slot changed/); k.head = [226860, 0]; assert.equal((G.columns(g, items, k, b).match(/slot changed/g) || []).length, 1);
+});
+test("chips: never-listed crafts say so with the material cost; listed ones show a price", () => {
+  assert.match(G.chips(items["273946"]), /never on AH · mats \d+g/); assert.match(G.chips(items["279259"]), /class='tag gold'>\d+g/);
+});
+test("cost: adds prices and counts the never-listed pieces", () => {
+  const c = M.cost({ head: [12640, 0], legs: [22385, 0] }, items); assert.deepEqual(c.unseen, [22385]); assert.equal(c.gold, items["12640"].ah.ask + items["22385"].ah.mats);
+});
+test("estimate: a ranked kit shows its own simmed DPS, not an estimate", () => {
+  for (const pool of ["raid", "pre"]) for (const s of ["st", "mt"]) for (const r of K.rows(g, pool, s))
+    assert.deepEqual(M.estimate(g, pre("phase1"), s, M.copy(r.kit)), { dps: r.dps, changed: 0, unknown: 0 });
+});
+test("stats panel: the kit's sheet follows a swap by exactly the item's stats", () => {
+  const k = M.copy(pre("phase1").kits.st.kit), a = M.sheet(g, items, k); assert.ok(Math.abs(a.str - g.sheet.v.str) < 1e-9);
+  const naked = M.copy(k); naked.head = [0, 0]; const b = M.sheet(g, items, naked), it = items[String(k.head[0])];
+  assert.ok(Math.abs((a.sta - b.sta) - 1.1 * ((it.s["2"] || 0))) < 12); assert.ok(b.ap < a.ap); assert.ok(a.hitOh - a.hit > 9.9);
+});
+test("stats panel: capped hit stops paying into the crit cap only after the last miss is gone", () => {
+  const v = M.sheet(g, items, pre("phase1").kits.st.kit); assert.ok(Math.abs(v.over - (v.crit - v.critCap)) < 1e-9); assert.ok(v.critCap > 30 && v.critCap < 60);
+});
+test("every item in the worn presets can be picked: it has a measured gain", () => {
+  for (const p of g.presets.filter(x => x.group !== "Tank")) for (const s of ["st", "mt"]) for (const sl of M.SLOTS)
+    if (M.id(p.kits[s].kit, sl)) assert.notEqual(M.gain(g, s, sl, M.id(p.kits[s].kit, sl)), null, p.key + " " + sl);
+});
+test("ranking: every set bonus shows what it is worth, and a losing one is red", () => {
+  const h = K.render(g, items, "raid", "st", {}); assert.ok(g.set_worth.length >= 3);
+  for (const x of g.set_worth) assert.ok(h.includes(x.name + " (" + x.n + ")"), x.name);
+  const four = g.set_worth.find(x => x.n === 4); assert.ok(four.st < 0); assert.match(h, /class='down'>&minus;/);
+});
+test("item lists: measured on the kit they are shown for, so nothing beats a best kit by more than sim noise", () => {
+  for (const p of g.presets) for (const s of Object.keys(p.kits)) {
+    const t = ((g.gear.swaps || {})[p.key] || {})[s]; if (p.group === "Tank") { assert.ok(!t || Object.values(t).every(Array.isArray), "a tank list holds threat and effective health, never Fury DPS"); if (!t) assert.equal(M.options(g, items, s, "hands", p.kits[s].kit, NO, "", p.key).length, 0); continue; }
+    assert.ok(t, "no swap run for " + p.key + " " + s);
+    const hide = p.group === "Pre-raid" ? { raid: true, pvp: true, exalted: true, unseen: p.key !== "pre_unseen" } : { pvp: true, exalted: true };
+    for (const sl of M.SLOTS) for (const o of M.options(g, items, s, sl, p.kits[s].kit, hide, "", p.key)) assert.ok(o.d === null || o.d < 5, p.key + " " + s + " " + sl + " " + items[String(o.id)].n + " +" + o.d);
+  }
+});

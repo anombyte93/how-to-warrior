@@ -9,10 +9,10 @@
     legs: "Legs", feet: "Feet", finger1: "Ring", finger2: "Ring", trinket1: "Trinket", trinket2: "Trinket", mh: "Main hand", oh: "Off hand", ranged: "Ranged" };
   const bossIcon = b => b.icon || (b.boss_icon) || TYPE_ICON[(b.types || [])[0]] || (b.trash ? "ability_warrior_cleave" : "achievement_boss_onyxia");
   const find = (g, key) => { for (const r of g.fights) for (const b of r.bosses) if (b.key === key) return b; return null; };
-  function tiles(g, raid) {
+  function tiles(g, raid, open) {
     const r = g.fights.find(x => x.raid === raid) || g.fights[0];
     return U.tabs("raid", g.fights.map(x => [x.raid, x.raid]), r.raid) + "<div class='tiles'>" + r.bosses.map(b =>
-      "<button type='button' class='bt' data-boss='" + U.esc(b.key) + "' aria-label='" + U.esc(b.name) + "'>" + U.ic(bossIcon(b), 56) +
+      "<button type='button' class='bt' data-boss='" + U.esc(b.key) + "' aria-expanded='" + (b.key === open) + "' aria-label='" + U.esc(b.name) + "'>" + U.ic(bossIcon(b), 56) +
       "<span class='bn'>" + U.esc(b.name) + "</span><span class='badges'>" + (b.types || []).map(t => "<span class='badge'>" + U.esc(t) + "</span>").join("") +
       (b.spear_bonus ? "<span class='badge gold'>Spearing +75%</span>" : "") + (b.video ? "<span class='badge cyan'>&#9654; video</span>" : "") + "</span></button>").join("") + "</div>";
   }
@@ -35,32 +35,37 @@
     return "<div class='tl' style='margin-top:" + (24 + rows.length * 32) + "px'><div class='tlbar'>" + html + "<span class='exe' style='left:80%'></span></div><div class='tlax'><span>0:00</span><span>20% ≈ " +
       U.mmss(k * 0.8) + "</span><span>" + U.mmss(k) + "</span></div></div>";
   }
+  // a warning is an icon with two or three words; the sentence opens on a tap
   function lines(xs, cls, abilities) {
-    const li = x => { const a = (abilities || []).find(a => x.toLowerCase().includes(a.name.toLowerCase()));
-      return "<li class='" + cls + "'>" + (a ? U.ic(a.icon, 24, a.name) : "") + "<span>" + U.esc(x) + "</span></li>"; };
-    if (!xs || !xs.length) return "";
-    return "<ul class='lines'>" + xs.slice(0, 3).map(li).join("") + "</ul>" +
-      (xs.length > 3 ? "<details class='more'><summary>" + (xs.length - 3) + " more</summary><ul class='lines'>" + xs.slice(3).map(li).join("") + "</ul></details>" : "");
+    return "<div class='warns'>" + (xs || []).map(x => { const a = (abilities || []).find(a => x.toLowerCase().includes(a.name.toLowerCase()));
+      const w = x.split(/\s+/), short = a ? a.name : w.slice(0, 4).join(" ").replace(/[,;:.]+$/, "") + (w.length > 4 ? "…" : "");
+      return "<details class='" + cls + "'><summary>" + (a ? U.ic(a.icon, 28, "") : "") + U.esc(short) + "</summary><span>" + U.esc(x) + "</span></details>"; }).join("") + "</div>";
   }
   function detail(g, items, key) {
     const b = typeof key === "string" ? find(g, key) : null;
     if (!b) return "";
     const swaps = b.swaps.length ? b.swaps.map(s => "<span class='sw'>" + U.itemLink(s.to, items, 36) + "<small>" + U.esc(SLOT[s.slot] || s.slot) + "</small></span>").join("")
-      : "<span class='muted'>Phase 1 kit, no swap</span>";
-    return "<div class='bd'><div class='bdh'>" + U.ic(bossIcon(b), 56) + "<div><h3>" + U.esc(b.name) + "</h3><span class='muted'>" + U.esc((b.types || []).join(", ") || "mixed") +
+      : "<span class='muted'>No swap</span>";
+    return "<div class='bd'><div class='bdh'>" + U.ic(bossIcon(b), 56) + "<div><h3>" + U.esc(b.name) + "</h3><b class='up'>" + Math.round(b.dps) + " DPS</b> <span class='muted'>" + U.esc((b.types || []).join(", ") || "mixed") +
       (b.trash ? "" : " · kill ≈ " + U.mmss(b.kill_s)) + "</span></div></div>" +
-      "<div class='bdg'><div>" + (b.trash ? "<h4>Trash</h4><p class='muted'>Packs: the Packs-and-adds rotation. Save Death Wish and Recklessness for bosses.</p>" : "<h4>Cooldowns</h4>" + timeline(g, b)) + "<h4>Swap in</h4><div class='sws'>" + swaps + "</div>" +
+      "<div class='bdg'><div>" + (b.trash ? "" : "<h4>Cooldowns</h4>" + timeline(g, b)) + "<h4>Swap in</h4><div class='sws'>" + swaps + "<button type='button' class='prime' data-wear='" + U.esc(b.key) + "'>Wear this kit</button></div>" +
       (b.dont_die.length ? "<h4>Don't die</h4>" + lines(b.dont_die, "dd", b.abilities) : "") +
       (b.mechanics.length ? "<h4>Damage</h4>" + lines(b.mechanics, "mx", b.abilities) : "") + "</div>" +
       "<div>" + U.yt(b.video, b.name + " guide") + "</div></div></div>";
   }
   const spaced = s => String(s).replace(/([a-z])([A-Z])/g, "$1 $2");
   function typeChips(g, items) {
-    const yes = g.types.filter(t => t.swaps.length), no = g.types.filter(t => !t.swaps.length);
-    return "<div class='chips'>" + yes.map(t => "<div class='chip'><b>" + U.esc(spaced(t.label)) + "</b><small>" + U.esc(t.kind) + "</small><span>" +
-      t.swaps.map(s => U.itemLink(s.to, items, 30)).join(" ") + "</span></div>").join("") + "</div>" +
-      (no.length ? "<p class='muted'>No swap needed: " + no.map(t => U.esc(spaced(t.label))).join(", ") + ".</p>" : "");
+    return "<h4>Swap by monster or terrain</h4><div class='chips'>" + g.types.filter(t => t.swaps.length).map(t => "<div class='chip'><b>" + U.esc(spaced(t.label)) + "</b><span>" +
+      t.swaps.map(s => { const it = items[String(s.to)] || {}; return "<a class='iw q" + (it.q || 0) + "' href='" + U.wh(s.to) + "' target='_blank' rel='noopener' data-wowhead='item=" + Number(s.to) + "&domain=forever' aria-label='" + U.esc(it.n || "") + "'>" +
+        U.ic(it.i, 40, "") + "</a>"; }).join("") + "</span></div>").join("") + "</div>";
   }
-  const api = { tiles, detail, typeChips, TYPE_ICON };
+  function consumables(g) {
+    return "<div class='cons'>" + g.consumables.map(c => "<a class='con' href='" + U.wh(c.id) + "' target='_blank' rel='noopener' data-wowhead='item=" + Number(c.id) + "&domain=forever'>" +
+      U.ic(c.icon, 44, "") + "<span>" + U.esc(c.name) + "</span></a>").join("") + "</div>";
+  }
+  const about = g => "<div class='mh'><b>How the numbers were made</b><button type='button' class='x' data-close aria-label='Close'>&times;</button></div><div class='mb'><ul><li>" + U.esc(g.meta.sim) +
+    ", " + U.esc(g.meta.faction) + ".</li><li>Boss: " + U.esc(g.meta.fights.st) + ".</li><li>Adds: " + U.esc(g.meta.fights.mt) + ".</li><li>Kits and rankings are whole-kit sims. &asymp; marks an estimate after you swap something: press Simulate for the real number.</li>" +
+    "<li>Prices: " + U.esc(g.meta.prices) + "</li><li>Videos belong to their YouTube creators.</li></ul></div>";
+  const api = { tiles, detail, typeChips, consumables, about, find, TYPE_ICON };
   if (node) module.exports = api; else root.ViewFights = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -20,10 +20,7 @@
     const gain = t.gain ? "<div class='pills'><span class='pill'>+" + U.fmt(t.gain.st) + " DPS one target</span><span class='pill'>+" + U.fmt(t.gain.mt) +
       " with adds</span><span class='pill gold'>+" + U.fmt(t.gain.giant) + " on Giants and Dragonkin</span></div>" : "";
     return U.tabs("talents", [["spec", "Spearing Strike (recommended)"], ["ibr", "Before the hotfix"]], which) + gain +
-      "<div class='trees'>" + trees + "</div><p class='tstr'><code>" + U.esc(t.string) + "</code> " +
-      "<a target='_blank' rel='noopener' href='https://wowsims.com/forever/warrior/dps/'>Open wowsims</a> &middot; " +
-      "<a target='_blank' rel='noopener' href='https://foreverdiff.gg/talent-calc/warrior'>ForeverDiff talent calculator</a></p>" +
-      "<details class='more'><summary>Why</summary><ul>" + t.notes.map(n => "<li>" + U.esc(n) + "</li>").join("") + "</ul></details>";
+      "<div class='trees'>" + trees + "</div><p class='tstr'><code>" + U.esc(t.string) + "</code></p>";
   }
   const api = { render };
   if (node) module.exports = api; else root.ViewTalents = api;

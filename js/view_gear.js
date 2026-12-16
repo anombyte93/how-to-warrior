@@ -1,0 +1,95 @@
+// Gear tab in the wowsims layout: two columns of slots, weapons under the left one, presets on the right, and an item
+// picker that opens on a slot. The sidebar (DPS, stats, price) is here too because it reads the same kit.
+(function (root) {
+  "use strict";
+  const node = typeof module !== "undefined" && module.exports;
+  const U = node ? require("./ui.js") : root.GuideUI, C = node ? require("./custom.js") : root.GuideCustom, M = node ? require("./model.js") : root.GuideModel;
+  const LEFT = ["head", "neck", "shoulder", "back", "chest", "wrist", "mh", "oh", "ranged"],
+    RIGHT = ["hands", "waist", "legs", "feet", "finger1", "finger2", "trinket1", "trinket2"];
+  const gold = n => Math.round(n).toLocaleString("en") + "g";
+  function chips(it) {
+    const f = M.flags(it), o = [];
+    if (f.unseen) o.push("<span class='tag bad' title='No auction in 6 weeks of scans on one realm'>never on AH" + (it.ah.mats ? " · mats " + gold(it.ah.mats) : "") + "</span>");
+    else if (it.ah && it.ah.ask) o.push("<span class='tag gold'>" + gold(it.ah.ask) + "</span>");
+    if (f.raid) o.push("<span class='tag raid'>raid</span>");
+    if (it.rep) o.push("<span class='tag" + (f.exalted ? " bad" : "") + "'>" + U.esc(it.rep) + "</span>");
+    if (f.honor) o.push("<span class='tag'>PvP vendor</span>");
+    if (f.pvp) o.push("<span class='tag bad'>PvP rank</span>");
+    return o.join("");
+  }
+  const enchName = (g, it, en) => { if (!en) return ""; const e = (U.own(g.enchants, String(it.t)) || []).find(x => x.id === en); return e ? e.name.replace(/^Enchant [^-]+- /, "") : ""; };
+  function slotBtn(g, items, kit, base, s) {
+    const [iid, en] = kit[s] || [0, 0], it = items[String(iid)] || {}, changed = M.id(base, s) !== iid;
+    return "<button type='button' class='slot" + (changed ? " changed" : "") + "' data-slot='" + s + "' aria-label='" + U.esc(M.LABEL[s] + ": " + (it.n || "empty")) + "'>" +
+      "<span class='iw q" + (it.q || 0) + "'>" + U.ic(it.i, 52, "") + (it.l ? "<i>" + it.l + "</i>" : "") + "</span>" +
+      "<span class='tx'><span class='nm q" + (it.q || 0) + "'>" + U.esc(it.n || M.LABEL[s]) + "</span><span class='en'>" + U.esc(enchName(g, it, en)) + "</span><span class='tg'>" + (it.n ? chips(it) : "") + "</span></span></button>";
+  }
+  function columns(g, items, kit, base) {
+    return "<div class='cols'><div class='gcol'>" + LEFT.map(s => slotBtn(g, items, kit, base, s)).join("") + "</div><div class='mid' data-sec='mid'></div><div class='gcol right'>" +
+      RIGHT.map(s => slotBtn(g, items, kit, base, s)).join("") + "</div></div>";
+  }
+  function presets(g, cur, mine) {
+    const groups = []; for (const p of g.presets) { let x = groups.find(y => y[0] === p.group); if (!x) groups.push(x = [p.group, []]); x[1].push(p); }
+    return (mine ? "<h4>Yours</h4><button type='button' class='pill' data-preset='mine' aria-pressed='" + (cur === "mine") + "'>My gear</button>" : "") +
+      groups.map(([n, ps]) => "<h4>" + U.esc(n) + "</h4>" + ps.map(p => "<button type='button' class='pill' data-preset='" + p.key + "' title='" + U.esc(p.note || "") +
+        "' aria-pressed='" + (p.key === cur) + "'>" + U.esc(p.label) + "<b>" + (p.same ? "<small>same kit</small>" : Math.round(p.group === "Tank" ? p.kits.st.tps : p.kits.st.dps)) + "</b></button>").join("")).join("");
+  }
+  // with your own gear on: the three swaps toward best in slot that gain the most, one tap each
+  function next(g, items, p, scen, kit) {
+    if (p.key !== "mine") return "";
+    const ups = C.upgrades(kit, g, items, "phase1", scen).filter(u => u.gain > 0).slice(0, 3);
+    return ups.length ? "<h4>Biggest upgrades</h4>" + ups.map(u => { const it = items[String(u.to)]; return "<button type='button' class='nx' data-swap='" + u.slot + ":" + u.to + "'><span class='iw q" + it.q + "'>" + U.ic(it.i, 34, "") +
+      "</span><span class='nm q" + it.q + "'>" + U.esc(it.n) + "</span><b class='up'>+" + U.fmt(u.gain) + "</b></button>"; }).join("") : "";
+  }
+  const stat = (k, v, cls) => "<div class='st'><span>" + k + "</span><b" + (cls ? " class='" + cls + "'" : "") + ">" + v + "</b></div>";
+  const grp = (key, label, html, shut) => "<details class='grp' data-grp='" + key + "'" + (shut && shut[key] ? "" : " open") + "><summary>" + label + "</summary>" + html + "</details>";
+  const n0 = v => Math.round(v).toLocaleString("en"), pc = v => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2) + "%";
+  // the middle of the gear page, laid out like the wowsims sidebar: Simulate, the run, then Stats in folding groups
+  function mid(g, items, p, scen, kit, dirty, shut) {
+    const c = M.cost(kit, items), tank = p.group === "Tank", b = M.kitOf(p, scen), e = M.estimate(g, p, scen, kit), v = M.sheet(g, items, kit), est = tank ? dirty : e.changed > 0, d = e.dps - b.dps;
+    const run = tank ? "<div class='big'><b>" + n0(b.tps) + "</b><small>TPS</small></div><div class='big two'><b>" + n0(b.ehp) + "</b><small>effective health</small></div>"
+      : "<div class='big'><b>" + (est ? "≈" : "") + e.dps.toFixed(1) + "</b><small>DPS</small></div><span class='ref " + (d > 0.05 ? "up" : d < -0.05 ? "down" : "") + "'>" + (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(1) + " (" + (d >= 0 ? "+" : "−") + Math.abs(d / b.dps * 100).toFixed(1) + "%) vs " + U.esc(p.label) + "</span>";
+    const stats = tank
+      ? stat("Health", n0(b.hp)) + stat("Armour", n0(b.armor)) + grp("def", "Defence", stat("Defence", n0(b.def)) + stat("Dodge", pc(b.dodge)) + stat("Parry", pc(b.parry)) + stat("Block", pc(b.block)) + stat("Block Value", n0(b.bv)), shut) +
+        grp("phys", "Physical", stat("Melee Hit", pc(b.hit)) + stat("Expertise", pc(b.exp)), shut)
+      : stat("Health", n0(v.hp)) + grp("attr", "Attributes", stat("Strength", n0(v.str)) + stat("Agility", n0(v.agi)) + stat("Stamina", n0(v.sta)), shut) +
+        grp("phys", "Physical", stat("Attack Power", n0(v.ap)) + stat("Melee Hit", "<i>MH</i> " + pc(v.hit) + "<br><i>OH</i> " + pc(v.hitOh), C.yellowCapped(v.hit) ? "" : "down") + stat("Melee Crit", pc(v.crit)) +
+          stat("Melee Crit Cap", (v.over > 0 ? "Over by " : "Under by ") + pc(Math.abs(v.over)), v.over > 0 ? "down" : "up") + stat("Melee Haste", pc(v.haste)) + stat("Expertise", pc(v.exp)) + stat("Armor Penetration", n0(v.arp)), shut);
+    return "<button type='button' class='prime' data-sim>Simulate in wowsims</button>" +
+      "<div class='seg' role='group' aria-label='Fight'>" + M.SCENS.map(([k, l]) => "<button type='button' data-opt='scen' data-val='" + k + "' aria-pressed='" + (k === scen) + "'" + (tank && k !== "st" ? " disabled" : "") + ">" + l + "</button>").join("") + "</div>" +
+      "<div class='run'><span>" + (est ? "Your swaps" : "Simmed kit") + "</span><span class='" + (est ? "est" : "ok") + "'>" + (est ? (tank ? "Press Simulate" : e.unknown ? "Estimate, " + e.unknown + " unknown" : "Estimate") : (((g.meta.n || {})[scen]) || 20000).toLocaleString("en") + " fights") + "</span></div>" + run +
+      (dirty ? "<button type='button' class='ghost' data-reset>Undo my swaps</button>" : "") + "<div class='stats'><h4>Stats</h4>" + stats +
+      (c.gold ? grp("buy", "To buy", stat("Auction + crafts", gold(c.gold), "gold") + (c.unseen.length ? stat("Never on AH", c.unseen.length, "down") : ""), shut) : "") + (v.sets.length ? grp("sets", "Set bonuses", v.sets.map(x => "<div class='set'>" + U.esc(x) + "</div>").join(""), shut) : "") + "</div>";
+  }
+  function side(g, items, p, scen, kit) {
+    return next(g, items, p, scen, kit);
+  }
+  const sg = (v, unit) => { const r = unit ? Math.round(v) : v; return "<span class='d " + (r > 0 ? "up" : r < 0 ? "down" : "") + "'>" + (r > 0 ? "+" : r < 0 ? "−" : "") + (unit ? n0(Math.abs(r)) + " <small>" + unit + "</small>" : U.fmt(Math.abs(r))) + "</span>"; };
+  function row(g, items, o, cur, kind) {
+    if (kind === "ench") return "<li><button type='button' class='opt' data-ench='" + o.id + "' aria-pressed='" + (o.id === cur) + "'>" + U.ic(o.icon, 40, "") + "<span class='tx'><span class='nm q2'>" + U.esc(o.name) +
+      "</span><span class='src'>" + U.esc(o.source || "") + "</span></span><span class='d'>" + (o.gain == null ? "" : "+" + U.fmt(o.gain)) + "</span></button></li>";
+    const it = items[String(o.id)];
+    return "<li><button type='button' class='opt' data-item='" + o.id + "' aria-pressed='" + (o.id === cur) + "'><span class='iw q" + (it.q || 0) + "'>" + U.ic(it.i, 40, "") + (it.l ? "<i>" + it.l + "</i>" : "") +
+      "</span><span class='tx'><span class='nm q" + (it.q || 0) + "'>" + U.esc(it.n) + "</span><span class='src'>" + U.esc(it.src || "") + "</span><span class='tg'>" + chips(it) + "</span></span>" +
+      (o.id === cur ? "<span class='d'>worn</span>" : o.d === null ? "<span class='d'>?</span>" : Array.isArray(o.d) ? "<span class='d two'>" + sg(o.d[1], "health") + sg(o.d[0], "threat") + "</span>" : sg(o.d)) + "</button></li>";
+  }
+  function pickerList(g, items, scen, slot, kit, ui, key) {
+    if (ui.tab === "ench") {
+      const it = items[String(M.id(kit, slot))] || {}, seen = new Set();
+      const es = (U.own(g.enchants, String(it.t)) || []).filter(e => e.dmg && !seen.has(e.name) && seen.add(e.name)).slice(0, 12).map(e => Object.assign({ icon: U.own(g.enchant_icon, it.t + "|" + e.id) }, e));
+      return es.length ? es.map(e => row(g, items, e, (kit[slot] || [0, 0])[1], "ench")).join("") : "<li class='muted'>No damage enchant for this slot.</li>";
+    }
+    const os = M.options(g, items, scen, slot, kit, ui.hide, ui.q, key);
+    return os.length ? os.map(o => row(g, items, o, M.id(kit, slot))).join("") : M.tankKey(g, key) && !Object.keys(M.table(g, scen, key)).length ? "<li class='muted'>Tank swaps are still being simmed.</li>" : "<li class='muted'>Nothing matches.</li>";
+  }
+  function picker(g, items, scen, slot, kit, ui, key) {
+    if (!U.own(M.LABEL, slot)) return "";
+    return "<div class='mh'><b>" + M.LABEL[slot] + "</b><div class='mt'><button type='button' data-ptab='item' aria-pressed='" + (ui.tab !== "ench") + "'>Items</button><button type='button' data-ptab='ench' aria-pressed='" + (ui.tab === "ench") + "'>Enchants</button></div>" +
+      "<button type='button' class='x' data-close aria-label='Close'>&times;</button></div>" +
+      (ui.tab === "ench" ? "" : "<div class='mf'><input type='search' data-q placeholder='Search' aria-label='Search items' value='" + U.esc(ui.q || "") + "'>" +
+        M.KIND.map(([k, l]) => "<button type='button' class='fchip' data-hide='" + k + "' aria-pressed='" + !ui.hide[k] + "'>" + l + "</button>").join("") + "</div>") +
+      "<ol class='opts'>" + pickerList(g, items, scen, slot, kit, ui, key) + "</ol>";
+  }
+  const api = { columns, presets, mid, side, picker, pickerList, chips, gold, LEFT, RIGHT };
+  if (node) module.exports = api; else root.ViewGear = api;
+})(typeof window !== "undefined" ? window : globalThis);

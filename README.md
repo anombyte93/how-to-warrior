@@ -1,16 +1,13 @@
 # This Is How to Warrior
 
-A Fury Warrior guide for **WoW Forever, Phase 1**, built from simulations rather than opinion, and made to click rather than read:
+A Warrior gear tool for **WoW Forever, Phase 1**, laid out like wowsims and built from its simulations:
 
-- **Gear** as a character sheet: tap any slot for its ranked options, with DPS bars and the best enchant.
-- **Talents** as the three trees, with the one point that changed highlighted.
-- **Rotation** as icons, plus a "what do I press?" widget (rage, target health, targets, what is ready).
-- **Fights**: every boss as a tile, with a cooldown timeline, gear swaps, the warnings that matter, and a boss-guide video.
-- Monster types, consumables and Rank 14 at a glance.
+- **Gear:** click any slot to swap an item or enchant; the DPS, stats and gold cost follow. Presets for pre-raid, raid and tank.
+- **Ranking:** the best complete kits in order, and what each one wears instead of #1.
+- **Fights, Rotation, Talents, Consumables:** every boss with a cooldown timeline, kit and video; a "what do I press?" widget.
 
-**Your gear:** paste your wowsims link (wowsims.com/forever, *Copy Link*) and the page shows your hit, your upgrades,
-your missing enchants and a "Try it in wowsims" link for each swap. It all runs in your browser; nothing is sent anywhere.
-The page address then includes your gear, so you can share your personalised view.
+**Your gear:** *Import my gear* takes a wowsims *Copy Link*. It all runs in your browser; nothing is sent anywhere.
+*Simulate in wowsims* opens the kit you built there.
 
 ## How the numbers were made
 
@@ -18,6 +15,8 @@ The page address then includes your gear, so you can share your personalised vie
 - Final results are 20,000 fights on two independent seeds.
 - Single target: one level-63 boss for 3 minutes. Multi-target: the same boss with 4 level-62 adds every 30 s, each alive 10 s.
 - Raid fights are rebuilt from top Warcraft Logs kills.
+- A number marked ≈ is an estimate after a swap: simulate it for the real one.
+- Prices: one Horde realm's auction house, 16 December 2026. "Never on AH" means no listing in any scan since 6 November.
 - Horde items only for now.
 
 ## Run it locally

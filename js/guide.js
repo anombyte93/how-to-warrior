@@ -1,120 +1,113 @@
-// Page wiring: loads the data, keeps the options in the URL hash, renders each view, and handles the doll popover,
-// the boss panel, the "what do I press?" widget, click-to-play videos and an imported wowsims link.
+// Page wiring: one worn kit shared by every tab. Presets, rankings and boss kits put a kit on; the picker swaps one slot;
+// the sidebar follows. Tab, fight, preset and swaps live in the URL, so any view can be shared.
 (function () {
   "use strict";
-  const R = window.GuideRender, C = window.GuideCustom, W = window.WowsimsLink, U = window.GuideUI;
-  const D = window.ViewDoll, T = window.ViewTalents, V = window.ViewRotation, F = window.ViewFights;
-  const STORE = "htw-import";
-  let g, items, imp = null, slot = null;
-  const opt = { tier: "phase1", scen: "st", talents: "spec", rot: "st", raid: "Hyjal Summit", boss: "" };
-  const press = { targets: 1, targetPct: 100, rage: 40, ready: { bloodthirst: true }, proc: {} };
-  let shared = "";   // the imported link's data part, kept in the URL as w= so a personalised view can be shared
+  const C = window.GuideCustom, W = window.WowsimsLink, U = window.GuideUI, M = window.GuideModel, G = window.ViewGear, K = window.ViewRank,
+    T = window.ViewTalents, V = window.ViewRotation, F = window.ViewFights;
+  const STORE = "htw-import", PAGES = ["gear", "rank", "fights", "rotation", "talents", "settings"];
+  let g, items, imp = null, kit = null, slot = null;
+  const opt = { tab: "gear", p: "phase1", scen: "st", pool: "raid", talents: "spec", rot: "st", raid: "Hyjal Summit", boss: "", k: "", w: "" };
+  const ui = { tab: "item", q: "", shut: window.matchMedia("(max-width: 860px)").matches ? { attr: true, phys: true, def: true, sets: true, buy: true } : {}, hide: { raid: false, pvp: true, exalted: true, unseen: false } };
+  const press = { stance: "zerk", rend: true, targets: 1, targetPct: 100, rage: 40, ready: { bloodthirst: true }, proc: {} };
+  const $ = s => document.querySelector(s), put = (sec, html) => { $("[data-sec='" + sec + "']").innerHTML = html; };
+  const tips = () => { if (window.$WowheadPower && window.$WowheadPower.refreshLinks) window.$WowheadPower.refreshLinks(); };
+  const q = v => CSS.escape(String(v)), refocus = s => { const el = $(s); if (el) el.focus({ preventScroll: true }); };
 
-  function readHash() {
-    const h = new URLSearchParams(location.hash.slice(1));
-    for (const k of Object.keys(opt)) if (h.get(k)) opt[k] = h.get(k);
-    shared = h.get("w") || "";
-  }
-  function writeHash() {
+  const preset = () => opt.p === "mine" && imp ? { key: "mine", group: "Yours", label: "My gear", kits: { st: mineKit("st"), mt: mineKit("mt") } } : M.preset(g, opt.p);
+  function mineKit(sc) { const b = M.preset(g, "phase1"), e = M.estimate(g, b, sc, imp.kit); return { kit: imp.kit, dps: e.dps }; }
+  const base = () => M.kitOf(preset(), opt.scen).kit;
+  function save() {
+    opt.k = M.same(kit, base()) ? "" : M.pack(kit);
     const h = new URLSearchParams(); for (const [k, v] of Object.entries(opt)) if (v) h.set(k, v);
-    if (shared) h.set("w", shared);
-    history.replaceState(null, "", "#" + h.toString());
+    history.replaceState(null, "", "#" + h);
   }
-  const $ = sel => document.querySelector(sel);
-  const put = (sec, html) => { const el = $("[data-sec='" + sec + "']"); if (el) el.innerHTML = html; };
-  const refreshTips = () => { if (window.$WowheadPower && window.$WowheadPower.refreshLinks) window.$WowheadPower.refreshLinks(); };
+  function drawKit() {
+    const p = preset(), dirty = !M.same(kit, base());
+    put("side", G.side(g, items, p, opt.scen, kit)); put("cols", G.columns(g, items, kit, base())); put("mid", G.mid(g, items, p, opt.scen, kit, dirty, ui.shut));
+    put("presets", G.presets(g, opt.p, !!imp)); put("rank", K.render(g, items, opt.pool, opt.scen, kit)); save();
+  }
+  function drawFights() { put("fights", F.tiles(g, opt.raid, opt.boss)); put("boss", opt.boss ? F.detail(g, items, opt.boss) : ""); }
+  function drawTab() {
+    if (!PAGES.includes(opt.tab)) opt.tab = "gear";
+    document.querySelectorAll("[data-page]").forEach(s => { s.hidden = s.dataset.page !== opt.tab; });
+    document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === opt.tab)));
+  }
+  function drawAll() {
+    drawTab(); drawKit(); drawFights(); put("rotation", V.render(g, opt.rot, press)); put("talents", T.render(g, opt.talents));
+    put("cons", F.consumables(g) + F.typeChips(g, items)); tips();
+  }
+  const wear = k => { kit = M.copy(k); drawKit(); tips(); };
+  function openPicker(s) { slot = s; ui.q = ""; ui.tab = "item"; drawPicker(); if (!$("#picker").open) $("#picker").showModal(); }
+  function drawPicker() { $("#picker").innerHTML = G.picker(g, items, opt.scen, slot, kit, ui, opt.p); }
+  const close = () => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); };
 
-  function renderGear() {
-    put("gear-tabs", U.tabs("tier", R.TIERS, opt.tier) + U.tabs("scen", R.SCENS, opt.scen));
-    put("doll", D.render(g, items, opt.tier, opt.scen, imp));
-    put("pop", slot ? D.popover(g, items, opt.tier, opt.scen, imp, slot) : "");
-    document.querySelectorAll("[data-slot]").forEach(b => b.setAttribute("aria-expanded", String(b.dataset.slot === slot)));
-    put("yours", imp && !imp.ok ? R.yourGear(imp, g, items, C, opt.tier, opt.scen)
-      : imp ? "<details class='more'><summary>Your upgrade list</summary>" + R.yourGear(imp, g, items, C, opt.tier, opt.scen) + "</details>" : "");
-    put("tables", R.gear(g, items, opt.tier, opt.scen) + "<h3>Enchants</h3>" + R.enchants(g));
+  async function simulate() {
+    const tank = preset().group === "Tank", link = tank ? g.base_link_tank : g.base_link;
+    const tab = window.open("", "_blank");            // opened on the click itself, so it is not blocked as a pop-up
+    const dec = imp && imp.settings && !tank ? imp : await W.decodeLink(link);
+    const url = dec.ok ? await W.encodeWithKit(dec, kit) : "https://wowsims.com/forever/warrior/dps/";
+    if (tab) { tab.opener = null; tab.location.href = url; } else location.href = url;
   }
-  function renderFights() {
-    put("fights", F.tiles(g, opt.raid)); put("boss", opt.boss ? F.detail(g, items, opt.boss) : "");
-    document.querySelectorAll("[data-boss]").forEach(b => b.setAttribute("aria-expanded", String(b.dataset.boss === opt.boss)));
-  }
-  function render() {
-    put("overview", R.overview(g)); renderGear();
-    put("talents", T.render(g, opt.talents)); put("rotation", V.render(g, opt.rot, press)); renderFights();
-    put("types", F.typeChips(g, items)); put("consumables", R.consumables(g)); put("r14", R.r14(g)); put("method", R.method(g));
-    refreshTips();
-  }
-
-  // a re-render replaces the clicked button; put keyboard focus back on its replacement
-  const refocus = sel => { const el = sel && $(sel); if (el) el.focus({ preventScroll: true }); };
-  const q = v => (window.CSS && CSS.escape) ? CSS.escape(v) : String(v).replace(/["'\\\]\[]/g, "\\$&");
-  document.addEventListener("click", async e => {
-    const nav = e.target.closest(".navtiles a");   // scroll without replacing the hash: options and an imported kit stay in the URL
-    if (nav) { e.preventDefault(); const el = $(nav.getAttribute("href")); if (el) el.scrollIntoView({ behavior: "smooth" }); return; }
-    const y = e.target.closest("button.yt[data-yt]");
-    if (y) { const src = U.embed(y.dataset.yt, y.dataset.start); if (!src) return;
-      const f = document.createElement("iframe"); f.className = "ytf"; f.src = src; f.title = y.getAttribute("aria-label") || "video";
-      f.allow = "autoplay; encrypted-media; picture-in-picture"; f.allowFullscreen = true; f.referrerPolicy = "strict-origin-when-cross-origin";
-      y.replaceWith(f); f.focus(); return; }
-    const b = e.target.closest("button[data-opt]");
-    if (b) { opt[b.dataset.opt] = b.dataset.val; if (b.dataset.opt === "raid") opt.boss = "";
-      writeHash(); if (["tier", "scen"].includes(b.dataset.opt)) renderGear(); else if (b.dataset.opt === "raid") renderFights();
-      else if (b.dataset.opt === "talents") put("talents", T.render(g, opt.talents)); else if (b.dataset.opt === "rot") put("rotation", V.render(g, opt.rot, press));
-      refreshTips(); refocus("button[data-opt='" + q(b.dataset.opt) + "'][data-val='" + q(b.dataset.val) + "']"); return; }
-    const s = e.target.closest("button[data-slot]");
-    if (s) { const was = s.dataset.slot; slot = slot === was ? null : was; renderGear(); refreshTips(); refocus("[data-slot='" + q(was) + "']");
-      if (slot) { const p = $(".pop"); if (p && window.innerWidth < 900) p.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
-      return; }
-    if (e.target.closest("[data-close]")) { const back = slot; slot = null; renderGear(); const f = $("[data-slot='" + back + "']"); if (f) f.focus(); return; }
-    const k = e.target.closest("button[data-boss]");
-    if (k) { const was = k.dataset.boss; opt.boss = opt.boss === was ? "" : was; writeHash(); renderFights(); refreshTips(); refocus("[data-boss='" + q(was) + "']");
-      const d = $(".bd"); if (d) d.scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
-    const t = e.target.closest("button[data-try]");
-    if (t && imp && imp.ok && imp.settings) {
-      const u = C.upgrades(imp.kit, g, items, opt.tier, opt.scen)[Number(t.dataset.try)];
-      if (!u) return;
-      const kit = JSON.parse(JSON.stringify(imp.kit)); kit[u.slot] = [u.to, (kit[u.slot] || [0, 0])[1]];
-      t.disabled = true; window.open(await W.encodeWithKit(imp, kit), "_blank", "noopener"); t.disabled = false;
-    } else if (t && imp && imp.json) t.textContent = "Needs a Copy Link link, not JSON";
+  document.addEventListener("toggle", e => { const k = e.target.dataset && e.target.dataset.grp; if (k) ui.shut[k] = !e.target.open; }, true);
+  document.addEventListener("click", e => {
+    const at = s => e.target.closest(s); let b;
+    if (e.target.tagName === "DIALOG") return close();   // a click on the backdrop
+    if (at("[data-close]")) return close();
+    if ((b = at("button.yt[data-yt]"))) { const src = U.embed(b.dataset.yt, b.dataset.start); if (!src) return;
+      const f = document.createElement("iframe"); f.className = "ytf"; f.src = src; f.title = b.getAttribute("aria-label") || "video";
+      f.allow = "autoplay; encrypted-media; picture-in-picture"; f.allowFullscreen = true; f.referrerPolicy = "strict-origin-when-cross-origin"; b.replaceWith(f); f.focus(); return; }
+    if ((b = at("[data-tab]"))) { opt.tab = b.dataset.tab; drawTab(); save(); window.scrollTo(0, 0); return; }
+    if ((b = at("[data-slot]"))) return openPicker(b.dataset.slot);
+    if ((b = at("[data-item]"))) { const s = slot; kit[s] = [Number(b.dataset.item), (kit[s] || [0, 0])[1]]; close(); wear(kit); refocus("[data-slot='" + s + "']"); return; }
+    if ((b = at("[data-ench]"))) { const s = slot; kit[s] = [M.id(kit, s), Number(b.dataset.ench)]; close(); wear(kit); refocus("[data-slot='" + s + "']"); return; }
+    if ((b = at("[data-ptab]"))) { ui.tab = b.dataset.ptab; drawPicker(); refocus("[data-ptab='" + ui.tab + "']"); return; }
+    if ((b = at("[data-hide]"))) { const k = b.dataset.hide; ui.hide[k] = !ui.hide[k]; drawPicker(); refocus("[data-hide='" + k + "']"); return; }
+    if ((b = at("[data-preset]"))) { opt.p = b.dataset.preset; if (preset().group === "Tank") opt.scen = "st"; wear(base()); refocus("[data-preset='" + q(opt.p) + "']"); return; }
+    if ((b = at("[data-swap]"))) { const [s, i] = b.dataset.swap.split(":"); kit[s] = [Number(i), (kit[s] || [0, 0])[1]]; wear(kit); return; }
+    if (at("[data-reset]")) { wear(base()); return; }
+    if (at("[data-sim]")) { simulate(); return; }
+    if ((b = at("[data-rank]"))) { const r = K.rows(g, opt.pool, opt.scen)[Number(b.dataset.rank)]; if (!r) return;
+      opt.p = opt.pool === "pre" ? "pre_unseen" : "phase1"; wear(r.kit); refocus("[data-rank='" + q(b.dataset.rank) + "']"); return; }
+    if ((b = at("[data-wear]"))) { const x = F.find(g, b.dataset.wear); if (x) { opt.p = "phase1"; opt.tab = "gear"; drawTab(); wear(x.kit); window.scrollTo(0, 0); } return; }
+    if ((b = at("[data-boss]"))) { const was = b.dataset.boss; opt.boss = opt.boss === was ? "" : was; drawFights(); save(); tips(); refocus("[data-boss='" + q(was) + "']");
+      if (opt.boss) $("[data-sec='boss']").scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
+    if ((b = at("[data-stance]"))) { press.stance = b.dataset.stance; put("rotation", V.render(g, opt.rot, press)); refocus("[data-stance='" + press.stance + "']"); return; }
+    if ((b = at("[data-opt]"))) { const o = b.dataset.opt, v = b.dataset.val, swapped = !M.same(kit, base()); opt[o] = v;
+      if (o === "scen") { if (!swapped) kit = M.copy(base()); drawKit(); } else if (o === "pool") drawKit(); else if (o === "raid") { opt.boss = ""; drawFights(); }
+      else if (o === "talents") put("talents", T.render(g, v)); else if (o === "rot") put("rotation", V.render(g, v, press));
+      save(); tips(); refocus("[data-opt='" + q(o) + "'][data-val='" + q(v) + "']"); return; }
+    if (at("[data-import]")) { $("#import").showModal(); $("#paste").focus(); return; }
+    if (at("[data-about]")) { $("#about").innerHTML = F.about(g); $("#about").showModal(); }
   });
-
-  document.addEventListener("keydown", e => {
-    if (e.key !== "Escape") return;
-    if (slot) { const back = slot; slot = null; renderGear(); const f = $("[data-slot='" + back + "']"); if (f) f.focus(); return; }
-    if (opt.boss) { const back = opt.boss; opt.boss = ""; writeHash(); renderFights(); const f = $("[data-boss='" + q(back) + "']"); if (f) f.focus(); }
-  });
-
   document.addEventListener("input", e => {
-    const el = e.target.closest("[data-press]"); if (!el) return;
-    const k = el.dataset.press;
-    if (k === "rage") press.rage = Number(el.value); else if (k === "pct") press.targetPct = Number(el.value);
-    else if (k === "targets") press.targets = Number(el.value);
-    else if (k === "overpower") press.proc.overpower = el.checked; else press.ready[k] = el.checked;
-    const out = el.closest("label") && el.closest("label").querySelector("output");
-    if (out) out.textContent = k === "pct" ? el.value + "%" : el.value;
-    const a = $(".answer"); if (a) a.outerHTML = V.answer(g, press.targets >= 2 ? "mt" : opt.rot, press);
+    if (e.target.matches("[data-q]")) { ui.q = e.target.value; $("#picker .opts").innerHTML = G.pickerList(g, items, opt.scen, slot, kit, ui, opt.p); return; }
+    const el = e.target.closest("[data-press]"); if (!el) return; const k = el.dataset.press;
+    if (k === "rage") press.rage = Number(el.value); else if (k === "pct") press.targetPct = Number(el.value); else if (k === "targets") press.targets = Number(el.value);
+    else if (k === "overpower") press.proc.overpower = el.checked; else if (k === "rend") press.rend = el.checked; else press.ready[k] = el.checked;
+    const out = el.closest("label") && el.closest("label").querySelector("output"); if (out) out.textContent = k === "pct" ? el.value + "%" : el.value;
+    const a = $(".answer"); if (a) a.outerHTML = V.answer(g, opt.rot, press);
   });
 
   async function readGear(text, remember) {
-    const s = (text || "").trim();
-    imp = s.startsWith("{") ? W.parseJsonExport(s) : await W.decodeLink(s);
-    if (imp.ok && remember) try { localStorage.setItem(STORE, s); } catch (_) {}
-    shared = imp.ok && !s.startsWith("{") && s.includes("#") ? s.slice(s.indexOf("#") + 1) : ""; writeHash();
-    renderGear(); refreshTips();
+    const s = (text || "").trim(), r = s.startsWith("{") ? W.parseJsonExport(s) : await W.decodeLink(s);
+    $("#why").textContent = r.ok ? "" : r.why; if (!r.ok) return false;
+    imp = r; opt.w = !s.startsWith("{") && s.includes("#") ? s.slice(s.indexOf("#") + 1) : "";
+    if (remember) { try { localStorage.setItem(STORE, s); } catch (_) {} opt.p = "mine"; opt.tab = "gear"; kit = M.copy(imp.kit); close(); }
+    return true;
   }
-  $("#read").addEventListener("click", () => readGear($("#paste").value, true));
-  $("#paste").addEventListener("keydown", e => { if (e.key === "Enter") readGear($("#paste").value, true); });
-  $("#forget").addEventListener("click", () => {
-    imp = null; shared = ""; writeHash(); $("#paste").value = ""; try { localStorage.removeItem(STORE); } catch (_) {} renderGear();
-  });
+  $("#read").addEventListener("click", async () => { if (await readGear($("#paste").value, true)) drawAll(); });
+  $("#paste").addEventListener("keydown", e => { if (e.key === "Enter") $("#read").click(); });
+  $("#forget").addEventListener("click", () => { imp = null; opt.w = ""; if (opt.p === "mine") opt.p = "phase1"; $("#paste").value = ""; try { localStorage.removeItem(STORE); } catch (_) {} kit = M.copy(base()); close(); drawAll(); });
 
   async function init() {
-    readHash();
-    [g, items] = await Promise.all([fetch("data/guide.json").then(r => r.json()), fetch("data/items.json").then(r => r.json())]);
+    const h = new URLSearchParams(location.hash.slice(1)); for (const k of Object.keys(opt)) if (h.get(k)) opt[k] = h.get(k);
+    [g, items] = await Promise.all(["guide", "items"].map(n => fetch("data/" + n + ".json").then(r => r.json())));
     if (!g.fights.some(r => r.raid === opt.raid)) opt.raid = g.fights[0].raid;
-    render();
-    let saved = shared ? "https://wowsims.com/forever/warrior/dps/#" + shared : null;
-    if (!saved) try { saved = localStorage.getItem(STORE); } catch (_) {}
+    if (!M.SCENS.some(s => s[0] === opt.scen)) opt.scen = "st";
+    let saved = opt.w ? "https://wowsims.com/forever/warrior/dps/#" + opt.w : null; if (!saved) try { saved = localStorage.getItem(STORE); } catch (_) {}
     if (saved) { $("#paste").value = saved; await readGear(saved, false); }
+    if (opt.p === "mine" && !imp || opt.p !== "mine" && !g.presets.some(p => p.key === opt.p)) opt.p = "phase1";
+    kit = M.unpack(opt.k) || M.copy(base()); drawAll();
   }
   init();
 })();

@@ -1,0 +1,54 @@
+// Visual walkthrough: opens every state of the page at three sizes, saves a screenshot of each and lists layout faults
+// (cut-off names, sideways scroll, broken images, text outside its box, script errors). Look at the pictures too.
+// node tools/walk.js <chrome binary> <url> <output folder>
+"use strict";
+const { spawn } = require("child_process"), http = require("http"), fs = require("fs"), path = require("path");
+const [, , CHROME, URL_, OUT] = process.argv; fs.mkdirSync(OUT, { recursive: true });
+const prof = fs.mkdtempSync(path.join(OUT, "prof-")), PORT = 19400 + process.pid % 400;
+const c = spawn(CHROME, ["--no-sandbox", "--headless", "--hide-scrollbars", "--remote-debugging-port=" + PORT, "--user-data-dir=" + prof, "about:blank"], { stdio: "ignore" });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const get = u => new Promise((r, j) => http.get(u, x => { let d = ""; x.on("data", a => d += a); x.on("end", () => r(JSON.parse(d))); }).on("error", j));
+const CHECK = `(() => { const bad = [], vis = e => { const r = e.getBoundingClientRect(); return r.width && r.height && !e.closest("[hidden]"); };
+  const W = document.documentElement.clientWidth; if (document.documentElement.scrollWidth > W + 1) bad.push("page scrolls sideways by " + (document.documentElement.scrollWidth - W));
+  const scope = document.querySelector("dialog[open]") || document.body;
+  for (const e of scope.querySelectorAll(".nm,.en,.st,.st b,.st span,button,.tag,.ref,h3,h4,summary,.big b")) { if (!vis(e)) continue; const r = e.getBoundingClientRect(), t = e.textContent.trim().slice(0, 40);
+    if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline") bad.push("cut off: " + e.className + " '" + t + "'");
+    if ((r.right > W + 1 || r.left < -1) && !(e.parentElement && /auto|scroll/.test(getComputedStyle(e.parentElement).overflowX))) bad.push("off screen: " + e.className + " '" + t + "'"); }
+  for (const i of scope.querySelectorAll("img")) if (vis(i) && i.complete && !i.naturalWidth) bad.push("broken image: " + i.src);
+  return [...new Set(bad)]; })()`;
+(async () => {
+  let t; for (let i = 0; i < 60 && !t; i++) { await wait(250); try { t = (await get("http://127.0.0.1:" + PORT + "/json/list")).find(x => x.type === "page"); } catch (e) { /* starting */ } }
+  const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let n = 0, faults = 0; const P = {}, errs = [];
+  ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) P[d.id](d.result || {}); else if (d.method === "Runtime.exceptionThrown") errs.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text); };
+  const S = (method, params = {}) => new Promise(r => { P[++n] = r; ws.send(JSON.stringify({ id: n, method, params })); });
+  const E = async e => { const r = await S("Runtime.evaluate", { expression: e, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) errs.push("in walk: " + e.slice(0, 90) + " -> " + (r.exceptionDetails.exception?.description || "").split("\n")[0]); return r.result && r.result.value; };
+  const click = s => E(`document.querySelector(${JSON.stringify(s)}).click()`), list = s => E(`[...document.querySelectorAll(${JSON.stringify(s)})].map(e => ({ ...e.dataset }))`);
+  await S("Runtime.enable"); await S("Page.enable");
+  for (const [size, w, h] of [["desktop", 1500, 950], ["narrow", 1000, 800], ["phone", 390, 844]]) {
+    await S("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: size === "phone" });
+    await S("Page.navigate", { url: "about:blank" }); await S("Page.navigate", { url: URL_ }); await wait(4500);
+    const look = async (name, shot = true, full = true) => {
+      await wait(shot ? 450 : 60); const bad = await E(CHECK) || ["check failed"]; faults += bad.length; if (bad.length) console.log(size, name, "\n   " + bad.slice(0, 12).join("\n   "));
+      if (!shot) return; const H = full ? Math.min(6000, await E("document.documentElement.scrollHeight")) : h;
+      const r = await S("Page.captureScreenshot", full ? { captureBeyondViewport: true, clip: { x: 0, y: 0, width: w, height: H, scale: 1 } } : {}); fs.writeFileSync(path.join(OUT, size + "-" + name + ".png"), Buffer.from(r.data, "base64")); };
+    await look("gear"); await click("[data-opt='scen'][data-val='mt']"); await look("gear-adds", false); await click("[data-opt='scen'][data-val='st']");
+    for (const p of await list("[data-preset]")) { await click(`[data-preset='${p.preset}']`); await look("preset-" + p.preset, ["pre_unseen", "tank_main"].includes(p.preset)); }
+    await click("[data-preset='phase1']");
+    for (const s of await list("[data-slot]")) { await click(`[data-slot='${s.slot}']`); await look("picker-" + s.slot, ["hands", "oh", "trinket1"].includes(s.slot), false);
+      await click("[data-ptab='ench']"); await look("enchants-" + s.slot, s.slot === "hands", false); await click("#picker [data-close]"); }
+    await click("[data-slot='hands']"); await E("(() => { const q = document.querySelector('#picker [data-q]'); q.value = 'zzzz'; q.dispatchEvent(new Event('input', { bubbles: true })); })()"); await look("picker-empty", true, false); await click("#picker [data-close]");
+    await click("[data-slot='oh']"); await click("#picker .opt[aria-pressed='false']"); await look("swapped");
+    await click("[data-reset]"); await click("[data-tab='rank']");
+    for (const pool of ["raid", "pre"]) { await click(`[data-opt='pool'][data-val='${pool}']`); await look("rank-" + pool); } await E("document.querySelectorAll('[data-rank]')[1].click()"); await look("rank-worn", false);
+    await click("[data-tab='gear']"); await look("gear-from-rank", size === "desktop"); await click("[data-tab='fights']");
+    for (const r of await list("[data-opt='raid']")) { await click(`[data-opt='raid'][data-val="${r.val}"]`); await look("raid-" + r.val.replace(/\W+/g, "_")); let k = 0;
+      for (const b of await list("[data-boss]")) { await click(`[data-boss="${b.boss}"]`); await E("document.querySelectorAll('[data-sec=boss] details').forEach(d => d.open = true)"); await look("boss-" + b.boss, k++ === 0); await click(`[data-boss="${b.boss}"]`); } }
+    await click("[data-tab='rotation']"); await look("rotation"); await click("[data-stance='battle']"); await look("rotation-battle"); await click("[data-press='spearing']"); await look("rotation-battle-spearing", false); await click("[data-stance='zerk']"); await look("rotation-swap"); await E("document.querySelectorAll('[data-page=rotation] details').forEach(d => d.open = true)"); await look("rotation-open", false);
+    for (const r of await list("[data-opt='rot']")) { await click(`[data-opt='rot'][data-val='${r.val}']`); await look("rot-" + r.val, false); }
+    await click("[data-tab='talents']"); for (const r of await list("[data-opt='talents']")) { await click(`[data-opt='talents'][data-val='${r.val}']`); await look("talents-" + r.val); }
+    await click("[data-tab='settings']"); await look("consumables");
+    await click("[data-import]"); await look("import", true, false); await E("document.querySelector('#paste').value = 'not a link'"); await click("#read"); await look("import-error", true, false); await click("#import [data-close]");
+    await click("[data-about]"); await look("about", true, false); await click("#about [data-close]");
+  }
+  console.log("layout faults", faults, "| script errors", errs.length, [...new Set(errs)].slice(0, 8)); c.kill(); fs.rmSync(prof, { recursive: true, force: true }); process.exit(faults || errs.length ? 1 : 0);
+})().catch(e => { console.log("FAIL", e); c.kill(); process.exit(2); });

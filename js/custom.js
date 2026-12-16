@@ -8,7 +8,7 @@
     "finger1", "finger2", "trinket1", "trinket2", "mh", "oh", "ranged"];
 
   function kitStats(kit, items, sets) {
-    const out = { hitPct: 0, critPct: 0, str: 0, agi: 0, ap: 0, setBonuses: [], unknown: [] };
+    const out = { hitPct: 0, critPct: 0, str: 0, agi: 0, sta: 0, ap: 0, setBonuses: [], unknown: [] };
     const count = {};
     for (const s of SLOTS) {
       const [id] = kit[s] || [0, 0];
@@ -17,7 +17,7 @@
       if (!it) { out.unknown.push(s); continue; }
       const st = it.s || {};
       out.hitPct += (st["17"] || 0) / HIT_PER_PCT; out.critPct += (st["18"] || 0) / CRIT_PER_PCT;
-      out.str += st["0"] || 0; out.agi += st["1"] || 0; out.ap += st["14"] || 0;
+      out.str += st["0"] || 0; out.agi += st["1"] || 0; out.ap += st["14"] || 0; out.sta += st["2"] || 0;
       if (it.set) count[it.set] = (count[it.set] || 0) + 1;
     }
     for (const [sid, n] of Object.entries(count)) {

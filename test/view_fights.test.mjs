@@ -26,11 +26,17 @@ test("fights: no iframe before click; facade uses the thumbnail", () => {
   const h = F.detail(g, items, b.key);
   assert.doesNotMatch(h, /<iframe/); assert.match(h, new RegExp("i\\.ytimg\\.com/vi/" + b.video.id + "/hqdefault\\.jpg"));
 });
-test("fights: don't-die shows at most 3 then details", () => {
-  const b = all.find(x => x.dont_die.length > 3) || all[0];
-  const h = F.detail(g, items, b.key);
-  const top = h.slice(0, h.indexOf("<details") > 0 ? h.indexOf("<details") : h.length);
-  assert.ok((top.match(/class='dd'/g) || []).length <= 3);
+test("fights: each warning is a closed chip; the sentence opens on a tap", () => {
+  const b = all.find(x => x.dont_die.length > 3) || all[0], h = F.detail(g, items, b.key);
+  assert.equal((h.match(/<details class='dd'>/g) || []).length, b.dont_die.length); assert.doesNotMatch(h, /<details[^>]* open/);
+  for (const m of h.matchAll(/<summary>(.*?)<\/summary>/g)) assert.ok(m[1].replace(/<[^>]+>/g, "").split(/\s+/).length <= 6, m[1]);
+});
+test("fights: every boss has a button that wears its kit", () => {
+  for (const b of all) { assert.match(F.detail(g, items, b.key), new RegExp("data-wear='" + b.key + "'")); assert.equal(F.find(g, b.key), b); }
+});
+test("fights: no boss kit needs an Exalted reputation or the neck from a pre-raid claim", () => {
+  const bad = new Set(); for (const b of all) for (const [i] of Object.values(b.kit)) if ((items[String(i)] || {}).rep === "Exalted" && i !== 19325) bad.add(b.name + ": " + items[String(i)].n);
+  assert.deepEqual([...bad], []);
 });
 test("fights: unknown boss key renders nothing harmful", () => {
   assert.equal(F.detail(g, items, "__proto__"), ""); assert.equal(F.detail(g, items, "constructor"), "");
@@ -47,11 +53,11 @@ test("fights: the Onyxia tab value is escaped, so the tab works", () => {
 test("fights: odd raid values from the URL fall back to the first raid", () => {
   assert.doesNotThrow(() => F.tiles(g, "__proto__")); assert.match(F.tiles(g, "constructor"), /data-boss=/);
 });
-test("types: only types with a swap get a card; the rest are one line; labels are spaced", () => {
+test("types: only types with a swap get a card; labels are spaced", () => {
   const h = F.typeChips(g, items);
   const withSwap = g.types.filter(t => t.swaps.length).length;
   assert.equal((h.match(/class='chip'/g) || []).length, withSwap);
-  assert.match(h, /No swap needed:/); assert.match(h, /Forest Grassland/); assert.doesNotMatch(h, /ForestGrassland/);
+  assert.doesNotMatch(h, /<b>[A-Z][a-z]+[A-Z]/);
 });
 const marks = h => [...h.matchAll(/class='mk' style='left:([\d.]+)%;top:(-?\d+)px' title='([^']*)'/g)].map(m => ({ x: Number(m[1]), y: Number(m[2]), t: m[3] }));
 test("fights: timeline icons never sit on top of each other", () => {

@@ -130,3 +130,10 @@ test("owned: an item marked never is not used, and a swap list names every slot 
   const r2 = M.ownedBest(g, items, "st", kit, owned, "phase1", { [first]: "never" }); assert.ok(!r2.picks.some(q => q.to === first));
   const sw = M.swapList(kit, r.kit); assert.deepEqual(sw.map(x => x.slot).sort(), r.picks.map(x => x.slot).sort()); assert.equal(M.swapList(kit, kit).length, 0);
 });
+test("owned: what to get next names items you do not own, best first, each a measured gain", () => {
+  const kit = M.copy(pre("pre_now").kits.st.kit), nx = M.nextUp(g, items, "st", kit, [], "phase1");
+  assert.equal(nx.length, M.SLOTS.length); const up = nx.filter(x => x.to); assert.ok(up.length > 3);
+  for (let i = 1; i < nx.length; i++) assert.ok(nx[i - 1].d >= nx[i].d);
+  for (const x of up) { assert.ok(x.d > 0.5); assert.notEqual(x.to, M.id(kit, x.slot)); assert.ok(!items[String(x.to)].x); }
+  const own = up.map(x => x.to), nx2 = M.nextUp(g, items, "st", kit, own, "phase1"); assert.ok(!nx2.some(x => own.includes(x.to)));
+});

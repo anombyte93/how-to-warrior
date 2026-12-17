@@ -164,6 +164,22 @@
     }
     return { kit: out, picks, none: none.filter(i => !picks.some(p => p.to === i)) };
   }
+  // what to get next: per slot, the best item you do not own (in the game, simmed, not PvP rank) and how much it beats what
+  // you wear there; slots where you already wear the best come back with gap 0
+  function nextUp(g, items, scen, kit, owned, key) {
+    const have = new Set((owned || []).map(Number).concat(SLOTS.map(s => id(kit, s)))), out = [];
+    for (const slot of SLOTS) {
+      const from = id(kit, slot); let best = null;
+      for (const n of Object.keys(items)) {
+        const i = Number(n), it = items[n]; if (have.has(i) || !fits(it, slot) || it.x || it.k === "unseen" || it.k === "pvp") continue;
+        if (TWIN[slot] && id(kit, TWIN[slot]) === i) continue; if (clash(items, kit, slot, i)) continue;
+        const d = delta(g, scen, slot, from, i, key); if (d === null || Array.isArray(d)) continue;
+        if (!best || d > best.d) best = { slot, from, to: i, d };
+      }
+      out.push(best && best.d > 0.5 ? best : { slot, from, to: 0, d: 0 });
+    }
+    return out.sort((a, b) => b.d - a.d);
+  }
   // what to change between two setups (per-fight kits): [{slot, from, to}] for every slot that differs
   const swapList = (a, b) => SLOTS.filter(s => id(a, s) !== id(b, s) || ((a || {})[s] || [0, 0])[1] !== ((b || {})[s] || [0, 0])[1]).map(s => ({ slot: s, from: (a || {})[s] || [0, 0], to: (b || {})[s] || [0, 0] }));
   const pack = kit => SLOTS.map(s => { const [a, b] = (kit || {})[s] || [0, 0]; return (a || 0).toString(36) + (b ? "." + b.toString(36) : ""); }).join("-");
@@ -172,6 +188,6 @@
     const k = {}; p.forEach((x, i) => { const [a, b] = x.split("."); k[SLOTS[i]] = [parseInt(a, 36), b ? parseInt(b, 36) : 0]; }); return k;
   }
   const same = (a, b) => SLOTS.every(s => id(a, s) === id(b, s));
-  const api = { SLOTS, LABEL, TWIN, SCENS, KIND, SCHOOLS, resist, fightEh, id, ownedBest, swapList, candidates, hiddenBy, deltaOf, copy, reduce, tough, worth, ehp, twoSet, TWO, preset, kitOf, gain, delta, simmed, enchDelta, estimate, tankKey, table, gearStats, sheet, cost, flags, options, pack, unpack, same };
+  const api = { SLOTS, LABEL, TWIN, SCENS, KIND, SCHOOLS, resist, fightEh, id, ownedBest, nextUp, swapList, candidates, hiddenBy, deltaOf, copy, reduce, tough, worth, ehp, twoSet, TWO, preset, kitOf, gain, delta, simmed, enchDelta, estimate, tankKey, table, gearStats, sheet, cost, flags, options, pack, unpack, same };
   if (node) module.exports = api; else root.GuideModel = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -256,7 +256,10 @@
       save(); return refocus("[data-opt='" + q(o) + "'][data-val='" + q(v) + "']"); }
     if (at("[data-ownbest]")) { const r = M.ownedBest(g, items, opt.scen, kit, imp.owned, "phase1"); kit = r.kit; simSt.stale = !!simSt.res;
       ui.ownNote = r.picks.length ? r.picks.length + " swaps from your bags and bank, about " + Math.round(r.picks.reduce((a, p) => a + p.d, 0)) + " DPS by the single-item numbers. Press Run to sim the whole kit." : "Nothing you own beats what you wear, by our numbers.";
-      if (r.none.length) ui.ownNote += " " + r.none.length + " of your items have no number yet."; refresh(); return; }
+      if (r.none.length) ui.ownNote += " " + r.none.length + " of your items have no number yet.";
+      const nx = M.nextUp(g, items, opt.scen, kit, imp.owned, "phase1").filter(x => x.to).slice(0, 5);
+      if (nx.length) ui.ownNote += " Biggest upgrades you do not own yet: " + nx.map(x => (items[String(x.to)] || {}).n + " (" + M.LABEL[x.slot] + ", +" + x.d.toFixed(1) + ")").join(", ") + ".";
+      refresh(); return; }
     if (at("[data-import]")) { $("#import").showModal(); $("#paste").focus(); return; }
     if (at("[data-about]")) { $("#about").innerHTML = F.about(g); $("#about").showModal(); }
   });

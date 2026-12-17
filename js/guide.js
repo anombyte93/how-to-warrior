@@ -7,9 +7,9 @@
   const STORE = "htw-import", PAGES = ["gear", "settings", "talents", "rotation", "results", "stats", "fights", "quiz", "guide"];
   const OLD = { overview: "guide", sim: "gear", races: "guide", tips: "rotation" };             // tabs that moved, so old links still open
   const phone = window.matchMedia("(max-width: 860px)").matches;
-  let ready = false, g, items, study, walk, quizData, simData, refs, bake, imp = null, kit = null, slot = null;
+  let ready = false, g, items, study, walk, quizData, danger, simData, refs, bake, imp = null, kit = null, slot = null;
   const opt = { tab: "gear", p: "phase1", scen: "st", scene: "", pool: "raid", talents: "spec", rot: "st", raid: "Hyjal Summit", boss: "", rb: "", pull: "intercept", quiz: "", s: "", k: "", w: "" };
-  const ui = { tab: "item", q: "", shut: phone ? { drawer: true, attr: true, phys: true, def: true, sets: true, buy: true } : {}, hide: { raid: false, pvp: true, exalted: true, unseen: false }, why: new Set() };
+  const ui = { tab: "item", q: "", shut: phone ? { drawer: true, attr: true, phys: true, def: true, sets: true, buy: true } : {}, hide: { raid: false, pvp: true, exalted: true, unseen: false }, why: new Set(), surv: "", danger: null };
   const press = { stance: "zerk", rend: true, targets: 1, targetPct: 100, rage: 40, ready: { bloodthirst: true, reckless_swings: false }, proc: {} };
   const walkSt = { mode: "fight", i: 0, level: 4, guess: false, shown: false }, quizSt = { n: 20, kinds: [], qs: null };
   const simOpt = Object.assign({}, C2.DEFAULTS), simSt = { res: null, base: null, busy: false, log: [] };
@@ -92,9 +92,10 @@
     if (tank()) return put("types", ""); const plan = P.types(g, kit, O({ scene: "one" })), sk = stateKey(kit, "one", sig(simOpt, ["mob"])), o = {};
     for (const p of plan) { const v = diff(sk, p.job.id, p.base.id); if (v) o[p.mob + ":" + p.swap.to] = v; } put("types", F.typeChips(g, items, plan, o, simSt.busy));
   }
+  const survLine = () => { const b = ui.surv && !tank() && F.find(g, ui.surv); return b ? "<p class='survb'>" + U.ic("spell_holy_wordfortitude", 28, "") + "<span>Swaps ranked for staying alive on <b>" + U.esc(b.name.replace(/ \(.*/, "")) + "</b>. Press a slot to see them.</span><button type='button' class='lnk' data-survoff>Rank by DPS</button></p>" : ""; };
   function drawGear() {
     const ds = diffs(), marks = {}; for (const d of ds) for (const s of d.diff.slots) marks[s] = marks[s] || d.diff.key;
-    put("cols", G.columns(g, items, kit, base(), marks)); put("presets", G.presets(g, opt.p, !!imp, kitDps())); put("rank", K.render(g, items, opt.pool, opt.scen, kit, preset())); drawTypes(); drawWhy();
+    put("cols", survLine() + G.columns(g, items, kit, base(), marks)); put("presets", G.presets(g, opt.p, !!imp, kitDps())); put("rank", K.render(g, items, opt.pool, opt.scen, kit, preset())); drawTypes(); drawWhy();
   }
   // stat weights on a preset use its boss kit and its pack kit; on your own swaps the kit on screen
   function weightSets() {
@@ -114,7 +115,7 @@
   function drawBoss() {
     const b = F.find(g, opt.boss) || g.fights.find(r => r.raid === opt.raid).bosses[0]; opt.boss = b.key; opt.raid = g.fights.find(r => r.bosses.includes(b)).raid;
     const s = tank() ? null : bossSet(b), a = s && got(s.sk, "base"), gn = {}; if (a) for (const j of s.jobs.slice(1)) { const v = diff(s.sk, j.id); if (v) gn[j.id.slice(2)] = M.same(j.kit, kit) ? "worn" : v; }
-    const html = F.guide(g, items, opt.boss, { dps: a && a.avg, gains: gn, busy: simSt.busy, who: who(), tank: tank() }), was = $("#g-gear");
+    const html = F.guide(g, items, opt.boss, { dps: a && a.avg, gains: gn, busy: simSt.busy, who: who(), tank: tank(), danger: danger.bosses[b.key] }), was = $("#g-gear");
     if (was && shownBoss === opt.boss) { const t = document.createElement("template"); t.innerHTML = html; was.replaceWith(t.content.querySelector("#g-gear")); return; }      // same boss: only its numbers change, so a video keeps playing
     shownBoss = opt.boss; const was0 = $(".faces"), left = was0 ? was0.scrollLeft : 0; put("fights", F.strip(g, opt.raid, opt.boss)); put("boss", html); faceInView(left);
   }
@@ -194,6 +195,8 @@
     if ((b = at("[data-hide]"))) { const k = b.dataset.hide; ui.hide[k] = !ui.hide[k]; drawPicker(); return refocus("[data-hide='" + k + "']"); }
     if ((b = at("[data-preset]"))) { opt.p = b.dataset.preset; const gr = preset().group; if (gr === "Tank") { simOpt.scene = "one"; opt.scen = "st"; } else { opt.pool = POOL[gr] || "raid"; hideFor(gr); } ui.why.clear(); wear(base()); if (phone) { window.scrollTo({ top: 0, behavior: "smooth" }); return refocus("[data-simrun]"); } return refocus("[data-preset='" + q(opt.p) + "']"); }
     if ((b = at("[data-swap]"))) { const [s, i] = b.dataset.swap.split(":"); wear(P.wearAll(kit, [{ slot: s, to: Number(i) }])); return; }
+    if ((b = at("[data-survgo]"))) { ui.surv = b.dataset.survgo; drawGear(); show("gear", true); return; }
+    if (at("[data-survoff]")) { ui.surv = ""; drawGear(); return refocus("[data-slot]"); }
     if (at("[data-reset]")) return wear(base());
     if ((b = at("[data-rank]"))) { const r = K.rows(g, opt.pool, opt.scen)[Number(b.dataset.rank)]; if (!r) return;
       opt.p = { pre: "pre_crafted", soon: "pre_unseen" }[opt.pool] || "phase1"; wear(r.kit); if (phone) { window.scrollTo({ top: 0, behavior: "smooth" }); return refocus("[data-simrun]"); } return refocus("[data-rank='" + q(b.dataset.rank) + "']"); }
@@ -243,6 +246,7 @@
   });
   // drag an ability to its time; tapping does the same
   document.addEventListener("change", e => {
+    if (e.target.matches("[data-surv]")) { ui.surv = e.target.value; drawPicker(); drawGear(); return refocus("#picker [data-surv]"); }
     if (e.target.matches("[data-rotboss]")) { opt.rb = e.target.value; killT = 0; drawFight(); save(); return refocus("[data-rotboss]"); }
     const so = e.target.closest("[data-simopt]"); if (!so) return; const k = so.dataset.simopt, v = so.type === "checkbox" ? so.checked : so.value, sel = "[data-simopt='" + k + "']", side = !!so.closest(".side");
     if (k === "scene") setScene(v); else if (k === "mob") { simOpt.set = Object.assign({ cons: {}, buffs: {} }, simOpt.set, { mob: v }); if (S.isDefault(simOpt.set)) simOpt.set = null; } else simOpt[k] = /^(cleave|secs|n)$/.test(k) ? Number(v) : v;
@@ -278,7 +282,7 @@
   async function init() {
     if (!init.ran) { init.ran = true; const h = new URLSearchParams(location.hash.slice(1)); for (const k of Object.keys(opt)) if (h.get(k)) opt[k] = h.get(k); waiting(opt.tab); }   // a retry keeps the tab you picked meanwhile
     failed = "";
-    try { [g, items, study, walk, quizData, simData, refs, bake] = await Promise.all(["guide", "items", "study", "walk", "quiz", "sim", "refs", "bake"].map(jsonOf)); }
+    try { [g, items, study, walk, quizData, danger, simData, refs, bake] = await Promise.all(["guide", "items", "study", "walk", "quiz", "danger", "sim", "refs", "bake"].map(jsonOf)); ui.danger = danger.bosses; }
     catch (e) { failed = e.message; return waiting(opt.tab, failed); }
     P.enemies(g, simData);
     if (!g.fights.some(r => r.raid === opt.raid)) opt.raid = g.fights[0].raid; if (!F.find(g, opt.rb)) opt.rb = ""; if (opt.rot !== "mt") opt.rot = "st"; if (opt.pull !== "charge") opt.pull = "intercept";

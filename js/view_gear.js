@@ -67,13 +67,23 @@
       (v.sets.length ? grp("sets", "Set bonuses", v.sets.map(x => "<div class='set'>" + U.esc(x) + "</div>").join(""), shut) : "") + "</div>" + next(g, items, p, scen, kit);
   }
   const sg = (v, unit) => { const r = unit ? Math.round(v) : v; return "<span class='d " + (r > 0 ? "up" : r < 0 ? "down" : "") + "'>" + (r > 0 ? "+" : r < 0 ? "−" : "") + (unit ? n0(Math.abs(r)) + " <small>" + unit + "</small>" : U.fmt(Math.abs(r))) + "</span>"; };
-  function row(g, items, o, cur, kind) {
+  // health and armour change beside a DPS change; with a Survive boss, what the swap is worth there
+  const signed = (v, unit) => "<i class='" + (v > 0 ? "up" : v < 0 ? "down" : "") + "'>" + (v > 0 ? "+" : v < 0 ? "−" : "±") + (unit === "%" ? Math.abs(v).toFixed(1) + "%" : unit === "d" ? U.fmt(Math.abs(v)) : n0(Math.abs(v))) + "</i>";
+  const tough = o => o.hp === undefined ? "" : "<small class='tgh'>" + signed(o.hp) + " health " + signed(o.dr, "%") + " armour</small>";
+  const dps = (o, rate) => o.hp === undefined ? sg(o.d) : "<span class='d two'>" + sg(o.d) + tough(o) + (rate ? "<small class='tgh'>worth " + signed(M.worth(o, rate), "d") + "</small>" : "") + "</span>";
+  function row(g, items, o, cur, kind, rate) {
     if (kind === "ench") return "<li><button type='button' class='opt' data-ench='" + o.id + "'" + U.tip(o.on ? "item:" + o.on + ":" + o.id : "") + " aria-pressed='" + (o.id === cur) + "'>" + U.ic(o.icon, 40, "") + "<span class='tx'><span class='nm q2'>" + U.esc(o.text || o.name) +
       "</span><span class='src'>" + U.esc([o.text && o.text !== o.name ? o.name : "", o.source || ""].filter(Boolean).join(", ")) + "</span></span>" + (o.id === cur ? "<span class='d'>worn</span>" : o.d === null ? "<span class='d'></span>" : sg(o.d)) + "</button></li>";
     const it = items[String(o.id)];
     return "<li><button type='button' class='opt' data-item='" + o.id + "'" + U.tip("item:" + o.id) + " aria-pressed='" + (o.id === cur) + "'><span class='iw q" + (it.q || 0) + "'>" + U.ic(it.i, 40, "") + (it.l ? "<i>" + it.l + "</i>" : "") +
       "</span><span class='tx'><span class='nm q" + (it.q || 0) + "'>" + U.esc(it.n) + "</span><span class='src'>" + U.esc(it.src || "") + "</span><span class='tg'>" + chips(it) + "</span></span>" +
-      (o.id === cur ? "<span class='d'>worn</span>" : o.d === null ? "<span class='d'>?</span>" : Array.isArray(o.d) ? "<span class='d two'>" + sg(o.d[1], "eff. health") + sg(o.d[0], "threat") + "</span>" : sg(o.d)) + "</button></li>";
+      (o.id === cur ? "<span class='d'>worn</span>" : o.d === null ? "<span class='d'>?</span>" : Array.isArray(o.d) ? "<span class='d two'>" + sg(o.d[1], "eff. health") + sg(o.d[0], "threat") + "</span>" : dps(o, rate)) + "</button></li>";
+  }
+  // the most DPS against the pick within 3 DPS of it that gives the most health, when that is 150 health or more
+  function costly(items, os) {
+    const ok = os.filter(o => typeof o.d === "number" && o.hp !== undefined); if (!ok.length) return ""; const top = ok.reduce((a, b) => b.d > a.d ? b : a);
+    const alt = ok.filter(o => o !== top && o.d >= top.d - 3 && o.hp - top.hp >= 150).sort((a, b) => b.hp - a.hp)[0]; if (!alt) return "";
+    return "<li class='hpnote'>" + U.ic("spell_holy_wordfortitude", 28, "") + "<span>Most DPS: <b>" + U.esc(items[String(top.id)].n) + "</b>, " + U.fmt(Math.round((top.d - alt.d) * 10) / 10) + " DPS more than " + U.esc(items[String(alt.id)].n) + " but " + n0(alt.hp - top.hp) + " less health.</span></li>";
   }
   function pickerList(g, items, scen, slot, kit, ui, key) {
     if (ui.tab === "ench") {
@@ -83,15 +93,21 @@
         .map(e => Object.assign({ icon: U.own(g.enchant_icon, it.t + "|" + e.id), on, d: d(e) }, e)).sort((a, b) => b.d - a.d);
       return es.length ? es.map(e => row(g, items, e, (kit[slot] || [0, 0])[1], "ench")).join("") : "<li class='muted'>No damage enchant for this slot.</li>";
     }
-    const os = M.options(g, items, scen, slot, kit, ui.hide, ui.q, key);
-    return os.length ? os.map(o => row(g, items, o, M.id(kit, slot))).join("") : M.tankKey(g, key) && !Object.keys(M.table(g, scen, key)).length ? "<li class='muted'>Tank swaps are still being simmed.</li>" : "<li class='muted'>Nothing matches.</li>";
+    const rate = M.tankKey(g, key) ? 0 : ((ui.danger || {})[ui.surv] || {}).rate || 0, os = M.options(g, items, scen, slot, kit, ui.hide, ui.q, key, rate);
+    return os.length ? costly(items, os) + os.map(o => row(g, items, o, M.id(kit, slot), "", rate)).join("") : M.tankKey(g, key) && !Object.keys(M.table(g, scen, key)).length ? "<li class='muted'>Tank swaps are still being simmed.</li>" : "<li class='muted'>Nothing matches.</li>";
+  }
+  // rank swaps for one boss where health matters: 1,000 health counts as that boss's rate in DPS (a proposal from logs)
+  function survive(g, ui, key) {
+    if (M.tankKey(g, key) || !ui.danger) return ""; const d = ui.danger, bs = g.fights.flatMap(r => r.bosses).filter(b => (d[b.key] || {}).rate > 0), on = d[ui.surv];
+    return "<div class='surv'><label>" + U.ic("spell_holy_wordfortitude", 24, "") + "<span>Rank for</span><select data-surv aria-label='Rank for'><option value=''>Most DPS</option>" + bs.map(b => "<option value='" + b.key + "'" + (b.key === ui.surv ? " selected" : "") + ">Staying alive: " + U.esc(b.name.replace(/ \(.*/, "")) + "</option>").join("") + "</select></label>" +
+      (on ? "<small>Here 1,000 health counts as " + on.rate + " DPS. " + on.deaths + "% of Fury warriors died on this boss in the logs" + (on.low ? " (few logs)" : "") + ". The rate is our proposal.</small>" : "<small>Armour %: less physical damage from a level-63 boss.</small>") + "</div>";
   }
   function picker(g, items, scen, slot, kit, ui, key) {
     if (!U.own(M.LABEL, slot)) return "";
     return "<div class='mh'><b>" + M.LABEL[slot] + "</b><div class='mt'><button type='button' data-ptab='item' aria-pressed='" + (ui.tab !== "ench") + "'>Items</button><button type='button' data-ptab='ench' aria-pressed='" + (ui.tab === "ench") + "'>Enchants</button></div>" +
       "<button type='button' class='x' data-close aria-label='Close'>&times;</button></div>" +
       (ui.tab === "ench" ? "" : "<div class='mf'><input type='search' data-q placeholder='Search' aria-label='Search items' value='" + U.esc(ui.q || "") + "'>" +
-        M.KIND.map(([k, l]) => "<button type='button' class='fchip' data-hide='" + k + "' aria-pressed='" + !ui.hide[k] + "'>" + l + "</button>").join("") + "</div>") +
+        M.KIND.map(([k, l]) => "<button type='button' class='fchip' data-hide='" + k + "' aria-pressed='" + !ui.hide[k] + "'>" + l + "</button>").join("") + "</div>" + survive(g, ui, key)) +
       "<ol class='opts'>" + pickerList(g, items, scen, slot, kit, ui, key) + "</ol>";
   }
   const api = { columns, presets, now, stats, picker, pickerList, chips, gold, LEFT, RIGHT };

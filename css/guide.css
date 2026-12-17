@@ -169,3 +169,9 @@ section[data-page] { margin: 0; padding: 0; border: 0; } section + section { mar
 .qwho { display: flex; gap: 10px; align-items: center; } .qwho .ic { width: 26px; height: 26px; } .qz.walk .wgrid { margin: 0; } [data-quizkind] .ic, .qk li .ic { width: 22px; height: 22px; margin-right: 6px; vertical-align: middle; }
 @media (max-width: 860px) { .wstrip > span:nth-child(n+7) { display: none; } }
 .pick button { width: 92px; }
+.tgh { display: block; font-size: .72rem; color: var(--dim); white-space: nowrap; } .tgh i { font-style: normal; } .tgh .up { color: var(--good); } .tgh .down { color: var(--bad); }
+.surv { display: grid; gap: 4px; margin: 8px 0 4px; } .surv label { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .surv select { max-width: 100%; } .surv small { color: var(--dim); } .surv .ic { width: 24px; height: 24px; }
+.hpnote { display: flex; gap: 10px; align-items: center; padding: 8px 10px; margin-bottom: 6px; border-left: 3px solid var(--war); background: #0c0d12; font-size: .88rem; } .hpnote .ic { width: 28px; height: 28px; flex: none; }
+.survb { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--good); background: var(--panel); } .survb .ic { width: 28px; height: 28px; }
+.surv { margin: 0; padding: 0 16px 10px; } .hpnote { margin: 0 0 6px; }
+@media (max-width: 860px) { .opt .d.two { max-width: 118px; } .tgh { white-space: normal; text-align: right; line-height: 1.3; } }

@@ -137,3 +137,12 @@ test("owned: what to get next names items you do not own, best first, each a mea
   for (const x of up) { assert.ok(x.d > 0.5); assert.notEqual(x.to, M.id(kit, x.slot)); assert.ok(!items[String(x.to)].x); }
   const own = up.map(x => x.to), nx2 = M.nextUp(g, items, "st", kit, own, "phase1"); assert.ok(!nx2.some(x => own.includes(x.to)));
 });
+test("setups: save per fight, junk dropped, compare lists the swaps, marks list owned items", () => {
+  const VS = require("../js/view_setups.js"), a = pre("pre_now").kits.st.kit, b = pre("phase1").kits.st.kit;
+  let l = VS.add([], "Bandalar", "hyjal_bandalar", "st", b); l = VS.add(l, "Trash", "", "mt", a); l = VS.add(l, "bandalar", "hyjal_bandalar", "st", a);
+  assert.equal(l.length, 2); assert.equal(l[0].name, "bandalar"); assert.equal(VS.clean([{ name: "x", k: "nope" }, null, 3]).length, 0);
+  const h = VS.render(g, items, l, a, "st", "", [0, 1], [M.id(b, "head")], { [M.id(b, "head")]: "never" });
+  assert.match(h, /Your setups/); assert.match(h, /are the same kit/);
+  const h2 = VS.render(g, items, VS.add(l, "Raid", "", "st", b), a, "st", "", [0, 2], [], {}); assert.match(h2, /to change/);
+  assert.match(h, /Mark your items \(1 /); assert.match(h, /value='never' selected/);
+});

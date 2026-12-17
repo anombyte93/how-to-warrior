@@ -52,6 +52,13 @@ const CHECK = `(() => { const bad = [], vis = e => { const r = e.getBoundingClie
     // gear: every preset, slot and list
     await click(".tabsbar [data-tab='gear']");
     for (const p of await list("[data-preset]")) { await click(`[data-preset='${p.preset}']`); await look("preset-" + p.preset, /pre_now|tank_main/.test(p.preset)); if (p.preset.startsWith("tank")) await expect("no Fury sim on a tank kit", "!document.querySelector('.side [data-simrun]')"); }
+    // your setups: save two kits, tick both, the swap list shows; then clean up so later steps see an empty list
+    await E(`document.querySelector("[data-setname]").value = "Pre-raid"`); await click("[data-setsave]"); await click("[data-preset='phase1']");
+    await E(`document.querySelector("[data-setname]").value = "Raid"`); await click("[data-setsave]"); await wait(300);
+    await expect("two setups saved", "document.querySelectorAll('.setrow').length === 2");
+    await click("[data-setcmp='0']"); await click("[data-setcmp='1']"); await wait(300); await expect("ticking two shows the swaps", "/to change/.test(document.querySelector('.setups').textContent)");
+    await E(`document.querySelector(".setups").scrollIntoView()`); await look("setups", true, false);
+    await click("[data-setdel='1']"); await click("[data-setdel='0']"); await expect("setups deleted", "!document.querySelector('.setrow')");
     await click("[data-preset='pre_now']"); await expect("differences are marked on the gear", "document.querySelectorAll('[data-why]').length > 0");
     if (await E("!!document.querySelector('[data-why]')")) { await click("[data-why]"); await wait(900); await expect("the mark opens its explanation", "!!document.querySelector('.whyd[open]')"); await look("why"); await click("[data-whyrun]"); await expect("progress shows beside the button", "(() => { const e = document.querySelector('.inl'); if (!e) return false; const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && /%/.test(e.textContent); })()"); await done("check a difference"); await expect("it shows evidence", "/Evidence: 10,000 fights/.test(document.querySelector('.whyd[open]').textContent)"); await look("why-checked", size !== "laptop"); await click(".whyd[open] [data-whywear]"); await expect("wearing their pick shows the number the check made, not an estimate", "!/\u2248/.test(document.querySelector('.side .now').textContent) && Number(document.querySelector('.side .big b').textContent) > 300"); await look("why-worn", false); await click("[data-reset]"); }
     await click("[data-preset='phase1']");

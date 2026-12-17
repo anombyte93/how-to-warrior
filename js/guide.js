@@ -2,7 +2,7 @@
 // what a change would give. Numbers come from runs already in this page, else from data/bake.json, and only for exactly this kit and these settings.
 (function () {
   "use strict";
-  const W = window.WowsimsLink, U = window.GuideUI, M = window.GuideModel, G = window.ViewGear, K = window.ViewRank, T = window.ViewTalents, V = window.ViewRotation, F = window.ViewFights,
+  const W = window.WowsimsLink, U = window.GuideUI, M = window.GuideModel, G = window.ViewGear, K = window.ViewRank, T = window.ViewTalents, V = window.ViewRotation, F = window.ViewFights, VS = window.ViewSetups,
     D = window.ViewGuide, X = window.ViewSim, Y = window.ViewWalk, C2 = window.SimCore, S = window.Setup, P = window.PlanRuns, Why = window.Why, N = window.ViewWhy, Q = window.Quiz, Z = window.ViewQuiz, RW = window.RotationWords;
   const STORE = "htw-import", PAGES = ["gear", "settings", "talents", "rotation", "results", "stats", "fights", "quiz", "guide"];
   const OLD = { overview: "guide", sim: "gear", races: "guide", tips: "rotation" };             // tabs that moved, so old links still open
@@ -101,8 +101,13 @@
   }
   function drawGear() {
     const ds = diffs(), marks = {}; for (const d of ds) for (const s of d.diff.slots) marks[s] = marks[s] || d.diff.key;
-    put("cols", aliveBar() + G.columns(g, items, kit, base(), marks)); put("presets", G.presets(g, opt.p, !!imp, kitDps())); put("rank", K.render(g, items, opt.pool, opt.scen, kit, preset())); drawTypes(); drawWhy();
+    put("cols", aliveBar() + G.columns(g, items, kit, base(), marks)); put("presets", G.presets(g, opt.p, !!imp, kitDps())); put("rank", K.render(g, items, opt.pool, opt.scen, kit, preset())); drawTypes(); drawWhy(); drawSetups();
   }
+  // your setups and item marks, kept in this browser (view_setups.js)
+  const SETS = "htw-setups", MARKS = "htw-marks", load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (_) { return d; } };
+  const saveTo = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+  const setups = () => VS.clean(load(SETS, [])), marks = () => { const m = load(MARKS, {}); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; };
+  function drawSetups() { put("setups", VS.render(g, items, setups(), kit, opt.scen, opt.boss, ui.cmp || [], imp && imp.owned, marks())); }
   // stat weights on a preset use its boss kit and its pack kit; on your own swaps the kit on screen
   function weightSets() {
     const k = sc => dirty() ? kit : M.kitOf(preset(), sc).kit;
@@ -254,7 +259,11 @@
     if ((b = at("[data-opt]"))) { const o = b.dataset.opt, v = b.dataset.val; opt[o] = v;
       if (o === "pool") drawGear(); else if (o === "raid") { opt.boss = ""; drawBoss(); } else if (o === "talents") { put("talents", T.render(g, v)); simSt.stale = !!simSt.res; drawSide(); } else if (o === "rot") { killT = 0; walkReset(); drawRotation(); }
       save(); return refocus("[data-opt='" + q(o) + "'][data-val='" + q(v) + "']"); }
-    if (at("[data-ownbest]")) { const r = M.ownedBest(g, items, opt.scen, kit, imp.owned, "phase1"); kit = r.kit; simSt.stale = !!simSt.res;
+    if ((b = at("[data-setsave]"))) { const nm = ($("[data-setname]") || {}).value, bs = ($("[data-setboss]") || {}).value || ""; saveTo(SETS, VS.add(setups(), nm || (bs ? (F.find(g, bs) || {}).name : ""), bs, opt.scen, kit)); ui.cmp = []; drawSetups(); return; }
+    if ((b = at("[data-setwear]"))) { const s = setups()[Number(b.dataset.setwear)]; if (s) { kit = M.unpack(s.k); if (s.boss) opt.boss = s.boss; simSt.stale = !!simSt.res; refresh(); } return; }
+    if ((b = at("[data-setdel]"))) { const l = setups(); l.splice(Number(b.dataset.setdel), 1); saveTo(SETS, l); ui.cmp = []; drawSetups(); return; }
+    if ((b = at("[data-setcmp]"))) { const i = Number(b.dataset.setcmp); ui.cmp = (ui.cmp || []).filter(x => x !== i); if (b.checked) ui.cmp = ui.cmp.concat(i).slice(-2); drawSetups(); return; }
+    if (at("[data-ownbest]")) { const r = M.ownedBest(g, items, opt.scen, kit, imp.owned, "phase1", marks()); kit = r.kit; simSt.stale = !!simSt.res;
       ui.ownNote = r.picks.length ? r.picks.length + " swaps from your bags and bank, about " + Math.round(r.picks.reduce((a, p) => a + p.d, 0)) + " DPS by the single-item numbers. Press Run to sim the whole kit." : "Nothing you own beats what you wear, by our numbers.";
       if (r.none.length) ui.ownNote += " " + r.none.length + " of your items have no number yet.";
       const nx = M.nextUp(g, items, opt.scen, kit, imp.owned, "phase1").filter(x => x.to).slice(0, 5);
@@ -269,6 +278,7 @@
   document.addEventListener("drop", e => { const s = e.target.closest("[data-slotat]"), k = e.dataTransfer && e.dataTransfer.getData("text/plain"); if (!s || !quizSt.qs || quizSt.ans !== null || !(quizSt.qs[quizSt.i] || {}).items || !quizSt.qs[quizSt.i].items.includes(k)) return; e.preventDefault(); place(k, Number(s.dataset.slotat)); });
   document.addEventListener("change", e => {
     if (e.target.matches("[data-surv]")) { const inP = !!e.target.closest("#picker"); ui.surv = e.target.value; ui.alive = null; if ($("#picker").open) drawPicker(); drawGear(); return refocus((inP ? "#picker " : "[data-sec='cols'] ") + "[data-surv]"); }
+    if (e.target.matches("[data-mark]")) { const m = marks(); if (e.target.value === "use") delete m[e.target.dataset.mark]; else m[e.target.dataset.mark] = e.target.value; saveTo(MARKS, m); return; }
     if (e.target.matches("[data-rotboss]")) { opt.rb = e.target.value; killT = 0; drawFight(); save(); return refocus("[data-rotboss]"); }
     const so = e.target.closest("[data-simopt]"); if (!so) return; const k = so.dataset.simopt, v = so.type === "checkbox" ? so.checked : so.value, sel = "[data-simopt='" + k + "']", side = !!so.closest(".side");
     if (k === "scene") setScene(v); else if (k === "mob") { simOpt.set = Object.assign({ cons: {}, buffs: {} }, simOpt.set, { mob: v }); if (S.isDefault(simOpt.set)) simOpt.set = null; } else simOpt[k] = /^(cleave|secs|n)$/.test(k) ? Number(v) : v;

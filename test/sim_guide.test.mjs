@@ -15,6 +15,17 @@ test("settings: every consumable, buff and enemy type changes the request, and o
   for (const c of S.CONS) for (const id of [0, ...c.opts.map(x => x.id)]) { const q = text(C.request(sim, kit, { set: S.withCons(null, c.key, id) })); if (id === c.opts[0].id) assert.equal(q, base, c.key); else assert.notEqual(q, base, c.key + " " + id); }
   for (const b of S.BUFFS) assert.notEqual(text(C.request(sim, kit, { set: S.withBuff(null, b.key, false) })), base, b.key); for (const [m] of S.MOBS.slice(1)) assert.notEqual(text(C.request(sim, kit, { set: { mob: m } })), base, m);
 });
+test("settings: each debuff pair is one pick, never both, and every pick changes the request", () => {
+  const deb = q => q.raid.debuffs, keys = x => x.opts.map(o => o.key);
+  for (const x of S.DEBUFFS) { assert.equal(keys(x).filter(k => deb(C.request(sim, kit, {}))[k]).length, 1, x.key + " default is one");
+    for (const v of ["", ...keys(x)]) { const q = C.request(sim, kit, { set: S.withDeb(null, x.key, v) }), on = keys(x).filter(k => deb(q)[k]); assert.deepEqual(on, v ? [v] : [], x.key + " " + v); if (v !== x.opts[0].key) assert.notEqual(text(q), base, x.key + " " + v); } }
+  assert.deepEqual(S.DEBUFFS.map(x => keys(x)), [["sunderArmor", "exposeArmor"], ["curseOfRecklessness", "faerieFire"], ["demoralizingShout", "demoralizingRoar"]]);
+  assert.ok(S.isDefault(S.withDeb(S.withDeb(null, "major", "exposeArmor"), "major", "sunderArmor")));
+  assert.equal(deb(C.request(sim, kit, { buffs: "solo", set: S.withDeb(null, "major", "exposeArmor") })).exposeArmor, undefined, "solo has no debuffs");
+  const o = X.fromLink(X.toLink({ set: S.withDeb(S.withCons(null, "flask", 0), "minor", "faerieFire") })); assert.equal(S.debOf(o.set, "minor"), "faerieFire"); assert.equal(S.cur(o.set, "flask"), 0);
+  assert.equal(S.debOf(X.fromLink(JSON.stringify({ d: { major: "" } })).set, "major"), ""); assert.deepEqual(X.fromLink(JSON.stringify({ d: { major: "windfuryTotem" } })), {});
+  assert.ok(P.gains(kit, {}).some(r => r.id === "d:major:exposeArmor") && !P.gains(kit, {}).some(r => r.id.startsWith("d:demo")));
+});
 test("settings: turning something off and on again is the default again", () => { assert.ok(S.isDefault(S.withCons(S.withCons(null, "flask", 0), "flask", S.CONS[0].opts[0].id))); assert.ok(S.isDefault(S.withBuff(S.withBuff(null, "windfuryTotem", false), "windfuryTotem", true))); });
 test("settings: an empty or two-handed kit still builds a request, with no stone on a hand that holds nothing", () => { const k = M.copy(kit); k.oh = [0, 0]; k.head = [0, 0]; const q = C.request(sim, k, {}); assert.equal(me(q).consumables.ohImbueId, 0); assert.deepEqual(me(q).equipment.items[0], {}); assert.doesNotThrow(() => C.request(sim, {}, {})); });
 test("request: a boss brings its own enemies and length, and a weapon stat is a full-length list", () => { for (const [k, e] of Object.entries(sim.bosses)) { const q = C.request(sim, kit, { scene: "boss:" + k }); assert.equal(q.encounter.targets.length, e.targets.length); assert.equal(q.encounter.duration, e.duration); } assert.equal(me(C.request(sim, kit, { bonus: C.STATS.find(x => x[0] === "mh")[2] })).bonusStats.pseudoStats.length, 40); });

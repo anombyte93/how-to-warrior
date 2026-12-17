@@ -38,7 +38,7 @@
   const spec = () => opt.talents === "ibr" ? "ibr" : "spear";
   function sig(o, skip) {                                                                        // what differs from the defaults the baked numbers were made with
     const d = {}; for (const k of Object.keys(C2.DEFAULTS)) if (!["n", "scene", "set"].concat(skip || []).includes(k) && String(o[k]) !== String(C2.DEFAULTS[k])) d[k] = o[k];
-    const s = o.set || {}; if (Object.keys(s.cons || {}).length) d.c = s.cons; if (Object.keys(s.buffs || {}).length) d.b = s.buffs; if (s.mob && !(skip || []).includes("mob")) d.m = s.mob;
+    const s = o.set || {}; if (Object.keys(s.cons || {}).length) d.c = s.cons; if (Object.keys(s.buffs || {}).length) d.b = s.buffs; if (Object.keys(s.deb || {}).length) d.d = s.deb; if (s.mob && !(skip || []).includes("mob")) d.m = s.mob;
     if (spec() !== "spear") d.t = spec(); return Object.keys(d).length ? JSON.stringify(d) : "";
   }
   const stateKey = (k, scene, sg) => P.key(k) + "|" + scene + "|" + sg;
@@ -219,6 +219,7 @@
     if (at("[data-simbase]")) { simSt.base = simSt.res; drawOut(); if (opt.tab === "results") drawResults(); return; }
     if ((b = at("[data-simlog]"))) { simSt.base = simSt.log[Number(b.dataset.simlog)]; drawOut(); return drawResults(); }
     if ((b = at("[data-cons]"))) { const [k, i] = b.dataset.cons.split(":"); simOpt.set = S.withCons(simOpt.set, k, S.cur(simOpt.set, k) === Number(i) ? 0 : Number(i)); changed(); return refocus("[data-cons='" + q(b.dataset.cons) + "']"); }
+    if ((b = at("[data-deb]"))) { const [k, v] = b.dataset.deb.split(":"); simOpt.set = S.withDeb(simOpt.set, k, S.debOf(simOpt.set, k) === v ? "" : v); changed(); return refocus("[data-deb='" + b.dataset.deb + "']"); }
     if ((b = at("[data-buff]"))) { const k = b.dataset.buff; simOpt.set = S.withBuff(simOpt.set, k, !S.buffOn(simOpt.set, k)); changed(); return refocus("[data-buff='" + k + "']"); }
     if (at("[data-setreset]")) { const sc = simOpt.scene; Object.assign(simOpt, C2.DEFAULTS, { scene: sc, n: simOpt.n, set: null }); return changed(); }
     if (at("[data-gains]")) return work("Testing each change", [{ sk: here(), jobs: withBase(kit, O(), P.gains(kit, O())) }], 2000);

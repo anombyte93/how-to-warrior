@@ -26,13 +26,14 @@
   for (const t of TOGGLES) KEEP[t[0]] = v => typeof v === "boolean" ? v : undefined;
   function toLink(opt) {
     const d = {}, s = opt.set || {}; for (const k in KEEP) if (opt[k] !== undefined && String(opt[k]) !== String(C.DEFAULTS[k])) d[k] = opt[k];
-    if (Object.keys(s.cons || {}).length) d.c = s.cons; if (Object.keys(s.buffs || {}).length) d.b = Object.keys(s.buffs); if (s.mob) d.m = s.mob; return Object.keys(d).length ? JSON.stringify(d) : "";
+    if (Object.keys(s.cons || {}).length) d.c = s.cons; if (Object.keys(s.buffs || {}).length) d.b = Object.keys(s.buffs); if (Object.keys(s.deb || {}).length) d.d = s.deb; if (s.mob) d.m = s.mob; return Object.keys(d).length ? JSON.stringify(d) : "";
   }
   function fromLink(text) {
     let d; try { d = JSON.parse(text); } catch (_) { return {}; } if (!d || typeof d !== "object" || Array.isArray(d)) return {}; const o = {}; let set = null;
     for (const k in KEEP) if (Object.prototype.hasOwnProperty.call(d, k)) { const v = KEEP[k](d[k]); if (v !== undefined) o[k] = v; }
     for (const [k, v] of Object.entries(d.c || {})) { const c = S.slot(k); if (c && (v === 0 || c.opts.some(x => x.id === v))) set = S.withCons(set, k, v); }
     for (const k of Array.isArray(d.b) ? d.b : []) if (S.BUFFS.some(b => b.key === k)) set = S.withBuff(set, k, false);
+    for (const [k, v] of Object.entries(d.d && typeof d.d === "object" ? d.d : {})) { const x = S.debSlot(k); if (x && (v === "" || x.opts.some(o => o.key === v))) set = S.withDeb(set, k, v); }
     if (S.MOBS.some(m => m[0] && m[0] === d.m)) set = Object.assign({ cons: {}, buffs: {} }, set, { mob: d.m }); if (set && !S.isDefault(set)) o.set = set; return o;
   }
   // what was changed from the defaults, in a few words: the name of a run
@@ -40,6 +41,7 @@
     const d = C.DEFAULTS, off = TOGGLES.filter(t => !o[t[0]]).map(t => "no " + t[2].replace(/^(Swap for|Keep) | up$| filler$/g, "")), s = o.set || {};
     if (String(o.hs) !== d.hs) off.push("Heroic Strike at " + o.hs); if (Number(o.cleave) !== d.cleave) off.push("Cleave at " + o.cleave); if (o.race !== d.race) off.push(RACES.find(r => r[0] === o.race)[1]);
     for (const [k, v] of Object.entries(s.cons || {})) { const c = S.slot(k); off.push(v ? c.opts.find(x => x.id === v).name : "no " + c.opts[0].name); } for (const k of Object.keys(s.buffs || {})) off.push("no " + S.BUFFS.find(b => b.key === k).name);
+    for (const [k, v] of Object.entries(s.deb || {})) { const x = S.debSlot(k); off.push(v ? x.opts.find(o => o.key === v).name : "no " + x.label.toLowerCase() + " debuff"); }
     if (s.mob) off.push("vs " + S.MOBS.find(m => m[0] === s.mob)[1]); return off.length ? off.join(", ") : "our rotation";
   }
   function versus(st) {
@@ -71,7 +73,10 @@
     const o = Object.assign({}, C.DEFAULTS, opt), set = o.set || {}, G = gains || {}, one = o.scene === "one";
     const row = c => { const v = S.cur(set, c.key); return "<div class='conr'><span class='cl'>" + c.label + "</span><div class='cos'>" + c.opts.map(x => { const on = x.id === v, k = "c:" + c.key + ":" + (on ? 0 : x.id), gv = G[k], d = gv && (on ? -gv.d : gv.d);
       return "<button type='button' class='co' data-cons='" + c.key + ":" + x.id + "' aria-pressed='" + on + "' aria-label='" + U.esc(x.name) + (on ? ", on" : "") + "'" + (x.id === 12404 ? "" : U.tip("item:" + x.id)) + ">" + U.ic(x.icon, 40, "") + "<span><b>" + U.esc(x.name) + "</b>" + (x.note ? "<small>" + U.esc(x.note) + "</small>" : "") + "</span>" + (gv ? gain(d, gv.e) : "") + "</button>"; }).join("") + "</div></div>"; };
-    const buff = x => { const on = S.buffOn(set, x.key), gv = G["b:" + x.key], tw = S.PAIR[x.key], cov = tw && S.buffOn(set, tw) ? S.BUFFS.find(b => b.key === tw).name : ""; return "<button type='button' class='co' data-buff='" + x.key + "' aria-pressed='" + on + "'>" + U.ic(x.icon, 36, "") + "<span><b>" + x.name + "</b>" + (cov ? "<small>does not stack with " + cov + "</small>" : "") + "</span>" + (gv ? gain(on ? -gv.d : gv.d, gv.e) : "") + "</button>"; };
+    const buff = x => { const on = S.buffOn(set, x.key), gv = G["b:" + x.key]; return "<button type='button' class='co' data-buff='" + x.key + "' aria-pressed='" + on + "'>" + U.ic(x.icon, 36, "") + "<span><b>" + x.name + "</b></span>" + (gv ? gain(on ? -gv.d : gv.d, gv.e) : "") + "</button>"; };
+    // a pair that does not stack is one pick: pressing the one that is on leaves neither
+    const deb = x => { const v = S.debOf(set, x.key); return "<div class='conr'><span class='cl'>" + x.label + "</span><div class='cos'>" + x.opts.map(y => { const on = y.key === v, gv = G["d:" + x.key + ":" + (on ? "" : y.key)], dd = gv && (on ? -gv.d : gv.d);
+      return "<button type='button' class='co' data-deb='" + x.key + ":" + y.key + "' aria-pressed='" + on + "' aria-label='" + y.name + (on ? ", on" : "") + "'>" + U.ic(y.icon, 36, "") + "<span><b>" + y.name + "</b><small>" + (x.note || "one or the other, they do not stack") + "</small></span>" + (gv ? gain(dd, gv.e) : "") + "</button>"; }).join("") + "</div></div>"; };
     return "<div class='setg'><div><h3>Encounter</h3><div class='sels'>" + pick("scene", "Fight", SCENES, o.scene) + pick("mob", "Enemy type", S.MOBS, set.mob || "") + "</div><label class='rng'>Fight length <output>" + U.mmss(o.secs) + "</output><input type='range' min='20' max='420' step='10' value='" + o.secs + "' data-simopt='secs'></label>" +
       "<h3>Player</h3><div class='sels'>" + pick("race", "Race", RACES, o.race) + pick("n", "Fights per run", COUNTS, o.n) + "</div><h3>Rotation</h3><div class='sels'>" + (one ? pick("hs", "Heroic Strike at", HS, o.hs) : pick("cleave", "Cleave at", CL, o.cleave)) + "</div><div class='togs'>" +
       TOGGLES.map(([k, a, l]) => { const gv = G["r:" + k]; return "<label class='tog'><input type='checkbox' data-simopt='" + k + "'" + (o[k] ? " checked" : "") + ">" + U.ic((U.own(g.abilities, a) || { icon: "ability_shockwave" }).icon, 26, "") + l + (gv ? gain(o[k] ? -gv.d : gv.d, gv.e) : "") + "</label>"; }).join("") + "</div></div>" +

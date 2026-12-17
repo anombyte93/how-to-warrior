@@ -23,18 +23,24 @@
   const b = (key, name, icon, at, on) => ({ key, name, icon, at, on });
   const BUFFS = [b("windfuryTotem", "Windfury Totem", "spell_nature_windfury", "raid"), b("greaterBlessingOfKings", "Blessing of Kings", "spell_magic_greaterblessingofkings", "self"), b("greaterBlessingOfMight", "Blessing of Might", "spell_holy_greaterblessingofkings", "self"),
     b("strengthOfEarthTotem", "Strength of Earth", "spell_nature_earthbindtotem", "raid"), b("graceOfAirTotem", "Grace of Air", "spell_nature_invisibilitytotem", "raid"), b("leaderOfThePack", "Leader of the Pack", "spell_nature_unyeildingstamina", "raid"),
-    b("markOfTheWild", "Mark of the Wild", "spell_nature_regeneration", "raid"), b("exposeArmor", "Expose Armor", "ability_warrior_riposte", "debuff"), b("sunderArmor", "Sunder Armor", "ability_warrior_sunder", "debuff"), b("faerieFire", "Faerie Fire", "spell_nature_faeriefire", "debuff"),
-    b("curseOfRecklessness", "Curse of Recklessness", "spell_shadow_unholystrength", "debuff"), b("giftOfArthas", "Gift of Arthas", "spell_nature_nullifydisease", "debuff")];
-  // only the stronger one of each pair works on an enemy, so the other adds nothing while both are up
-  const PAIR = { sunderArmor: "exposeArmor", exposeArmor: "sunderArmor", faerieFire: "curseOfRecklessness", curseOfRecklessness: "faerieFire" };
+    b("markOfTheWild", "Mark of the Wild", "spell_nature_regeneration", "raid"), b("giftOfArthas", "Gift of Arthas", "spell_nature_nullifydisease", "debuff")];
+  // debuffs that do not stack: each pair is one pick, the first one is our default, "" is neither
+  const d = (key, name, icon) => ({ key, name, icon });
+  const DEBUFFS = [{ key: "major", label: "Armour", opts: [d("sunderArmor", "Sunder Armor", "ability_warrior_sunder"), d("exposeArmor", "Expose Armor", "ability_warrior_riposte")] },
+    { key: "minor", label: "Armour curse", opts: [d("curseOfRecklessness", "Curse of Recklessness", "spell_shadow_unholystrength"), d("faerieFire", "Faerie Fire", "spell_nature_faeriefire")] },
+    { key: "demo", label: "Boss attack power", note: "lowers the boss's hits, not your DPS", opts: [d("demoralizingShout", "Demoralizing Shout", "ability_warrior_warcry"), d("demoralizingRoar", "Demoralizing Roar", "ability_druid_demoralizingroar")] }];
   const MOBS = [["", "Any"], ["MobTypeBeast", "Beast"], ["MobTypeDemon", "Demon"], ["MobTypeDragonkin", "Dragonkin"], ["MobTypeElemental", "Elemental"], ["MobTypeGiant", "Giant"], ["MobTypeHumanoid", "Humanoid"], ["MobTypeMechanical", "Mechanical"], ["MobTypeUndead", "Undead"],
     ["CreatureFamilyAquatic", "Aquatic"], ["CreatureFamilyDinosaur", "Dinosaur"], ["CreatureFamilyDwarf", "Dwarf"], ["CreatureFamilyElf", "Elf"], ["CreatureFamilyOgre", "Ogre"], ["CreatureFamilyOrc", "Orc"], ["CreatureFamilyTroll", "Troll"]];
   const slot = k => CONS.find(c => c.key === k), cur = (set, k) => { const v = ((set || {}).cons || {})[k]; return v === undefined ? slot(k).opts[0].id : v; }, buffOn = (set, k) => ((set || {}).buffs || {})[k] !== false;
+  const debSlot = k => DEBUFFS.find(x => x.key === k), debOf = (set, k) => { const v = ((set || {}).deb || {})[k]; return v === undefined ? debSlot(k).opts[0].key : v; };
   const clean = o => { for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o; };
+  const copy = set => ({ cons: Object.assign({}, (set || {}).cons), buffs: Object.assign({}, (set || {}).buffs), deb: Object.assign({}, (set || {}).deb), mob: (set || {}).mob || "" });
+  const tidy = s => { clean(s.cons); clean(s.buffs); clean(s.deb); if (!Object.keys(s.deb).length) delete s.deb; return s; };
   // one change, as a new choice; the default is stored as "missing", so two equal setups are equal objects
-  function withCons(set, k, id) { const s = { cons: Object.assign({}, (set || {}).cons), buffs: Object.assign({}, (set || {}).buffs), mob: (set || {}).mob || "" }; s.cons[k] = id === slot(k).opts[0].id ? undefined : id; clean(s.cons); return s; }
-  function withBuff(set, k, on) { const s = { cons: Object.assign({}, (set || {}).cons), buffs: Object.assign({}, (set || {}).buffs), mob: (set || {}).mob || "" }; s.buffs[k] = on ? undefined : false; clean(s.buffs); return s; }
-  const isDefault = s => !s || !Object.keys(s.cons || {}).length && !Object.keys(s.buffs || {}).length && !s.mob;
+  function withCons(set, k, id) { const s = copy(set); s.cons[k] = id === slot(k).opts[0].id ? undefined : id; return tidy(s); }
+  function withBuff(set, k, on) { const s = copy(set); s.buffs[k] = on ? undefined : false; return tidy(s); }
+  function withDeb(set, k, key) { const s = copy(set); s.deb[k] = key === debSlot(k).opts[0].key ? undefined : key; return tidy(s); }
+  const isDefault = s => !s || !Object.keys(s.cons || {}).length && !Object.keys(s.buffs || {}).length && !Object.keys(s.deb || {}).length && !s.mob;
   function apply(q, set, stones, kit) {
     const p = q.raid.parties[0].players[0], c = p.consumables, ex = [], el = [];
     for (const s of CONS) { const v = cur(set, s.key);
@@ -44,9 +50,10 @@
     c.extraIds = ex; c.elixirIds = el;
     const at = { raid: q.raid.buffs, debuff: q.raid.debuffs, self: p.buffs };
     for (const x of BUFFS) if (!buffOn(set, x.key) && at[x.at]) delete at[x.at][x.key];
+    if (q.raid.debuffs) for (const x of DEBUFFS) { const v = debOf(set, x.key); for (const o of x.opts) delete q.raid.debuffs[o.key]; if (v) q.raid.debuffs[v] = true; }
     const mob = (set || {}).mob || ""; if (mob) for (const t of q.encounter.targets) { delete t.mobType; delete t.creatureFamily; t[mob.startsWith("MobType") ? "mobType" : "creatureFamily"] = mob; }
     return q;
   }
-  const api = { CONS, BUFFS, PAIR, MOBS, slot, cur, buffOn, withCons, withBuff, isDefault, apply };
+  const api = { CONS, BUFFS, DEBUFFS, MOBS, slot, cur, buffOn, debSlot, debOf, withCons, withBuff, withDeb, isDefault, apply };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Setup = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -9,6 +9,7 @@
     const set = opt.set, out = [];
     for (const c of S.CONS) { const v = S.cur(set, c.key); for (const id of [0, ...c.opts.map(x => x.id)]) if (id !== v) out.push({ id: "c:" + c.key + ":" + id, kit, opt: merge(opt, { set: S.withCons(set, c.key, id) }) }); }
     for (const b of S.BUFFS) out.push({ id: "b:" + b.key, kit, opt: merge(opt, { set: S.withBuff(set, b.key, !S.buffOn(set, b.key)) }) });
+    for (const x of S.DEBUFFS) { if (x.note) continue; const v = S.debOf(set, x.key); for (const k of ["", ...x.opts.map(o => o.key)]) if (k !== v) out.push({ id: "d:" + x.key + ":" + k, kit, opt: merge(opt, { set: S.withDeb(set, x.key, k) }) }); }
     for (const k of TOG) out.push({ id: "r:" + k, kit, opt: merge(opt, { [k]: opt[k] === false }) });
     return out;
   }

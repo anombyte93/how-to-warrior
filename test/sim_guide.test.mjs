@@ -59,3 +59,13 @@ test("ready-made numbers: every Fury kit on the page has them, whichever finger 
   const k = M.copy(kit); [k.finger1, k.finger2] = [k.finger2, k.finger1]; assert.equal(P.key(k), P.key(kit)); assert.notEqual(M.pack(k), M.pack(kit));
 });
 test("side: a swap nobody has simmed shows no number, only the button", () => { const V = require("../js/view_gear.js"), p = g.presets.find(x => x.key === "phase1"), k = M.copy(p.kits.st.kit); k.head = [99999999, 0]; const h = V.now(g, J("items"), p, "st", k, true, { base: 1150 }); assert.match(h, /Press Simulate/); assert.doesNotMatch(h, /asymp/); });
+test("guide: the page says when its numbers were made and on which sim", () => { assert.ok(s.made && /20\d\d/.test(s.made.date) && /wowsims/.test(s.made.sim), JSON.stringify(s.made)); assert.match(D.made(s), /umbers last made .+ on .*wowsims/); assert.equal(D.made({}), ""); });
+test("guide: the Cleave and Bloodthirst line holds in the sim and quotes today's numbers", () => {
+  for (const n of ["two", "pack"]) for (const [k, v] of Object.entries(s.cbt[n])) if (k !== "now") assert.ok(v < 0, n + " " + k + " " + v);
+  const RW = require("../js/rotation_words.js");
+  const w = RW.breaks.find(b => b.ab.includes("cleave")), e = RW.breaks.find(b => b.ab.includes("execute"));
+  assert.match(w.d, new RegExp("skipping Bloodthirst cost " + -Math.round(s.cbt.pack.no_bt) + " DPS, holding Cleave back for it cost " + -Math.round(s.cbt.pack.cleave_held_for_bt) + " and never using Cleave cost " + -Math.round(s.cbt.pack.no_cleave)));
+  assert.match(e.d, new RegExp("loses " + -Math.round(s.btex[0][1]) + " now.+gains " + Math.round(s.btex[4][1]) + " at"));
+  assert.match(D.tips(g, s), /Never skip one for the other/);
+});
+

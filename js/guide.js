@@ -145,7 +145,7 @@
   function changed() { simSt.stale = !!simSt.res; refresh(); }                                     // gear or settings moved: the big number is no longer about them
   const wear = k => { kit = M.copy(k); changed(); };
   function setScene(v) { const was = dirty(); simOpt.scene = X.SCENES.some(s => s[0] === v) ? v : "one"; opt.scen = simOpt.scene === "pack" || simOpt.scene === "adds" ? "mt" : "st"; if (tank()) opt.scen = "st"; if (!was) kit = M.copy(base()); }
-  function drawAll() { drawSide(); drawRotation(); put("talents", T.render(g, opt.talents)); drawQuiz(); drawGuide(); put("credits", D.credits); show(opt.tab); }
+  function drawAll() { drawSide(); drawRotation(); put("talents", T.render(g, opt.talents)); drawQuiz(); drawGuide(); put("credits", D.credits + D.made(study)); show(opt.tab); }
 
   async function runSim() {
     if (simSt.busy || tank()) return; const sk = here(), worn = M.copy(kit), o = O(), name = (dirty() ? "Your swaps" : preset().label) + ", " + X.label(o) + (spec() === "ibr" ? ", old talents" : "");

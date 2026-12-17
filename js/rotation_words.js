@@ -29,10 +29,10 @@
       st: [x("execute", "Execute under 20%"), x("overpower", "Overpower when lit, 40 rage or less"), x("whirlwind", "Whirlwind"), x("bloodthirst", "Bloodthirst"), x("spearing", "Spearing, 40 rage or less"), x("rend", "Rend, or refresh it"), x("hamstring", "Hamstring in a gap"), x("reckless_swings", "Reckless Swings in a gap"), x("berserker_rage", "Berserker Rage in a gap")],
       mt: [x("whirlwind", "Whirlwind before everything"), x("execute", "Execute a target under 20%"), x("overpower", "Overpower when lit, 40 rage or less"), x("bloodthirst", "Bloodthirst"), x("spearing", "Spearing, 40 rage or less"), x("rend", "Rend if it lives 25 s"), x("reckless_swings", "Reckless Swings in a gap"), x("berserker_rage", "Berserker Rage in a gap")] },
     breaks: [
-      { ab: ["whirlwind", "bloodthirst"], t: "2 or more enemies: Whirlwind first. One boss: it does not matter.", d: "On one boss the order changed less than 4 DPS, even with 2,000 more Attack Power." },
-      { ab: ["execute", "bloodthirst"], t: "Under 20%: Execute first, until you have about 500 more Attack Power than pre-raid gear.", d: "Bloodthirst first loses 29 now, ties at about 2,000 Attack Power on the Stats panel, and gains 30 at 2,500." },
-      { ab: ["cleave", "bloodthirst"], t: "On a pack: Cleave gets the rage before Bloodthirst.", d: "Saving rage for Bloodthirst cost 14 DPS on five enemies. Never using Cleave cost 213." },
-      { ab: ["hamstring", "reckless_swings", "berserker_rage"], t: "Nothing ready on one boss: Hamstring, then Reckless Swings, then Berserker Rage.", d: "Reckless Swings before Hamstring lost 6 to 7 DPS. All three come after Overpower." }],
+      { ab: ["whirlwind", "bloodthirst"], t: "2 or more enemies: Whirlwind first. One boss: it barely matters.", d: "On one boss Bloodthirst first gained 1 to 4 DPS, even with 2,000 more Attack Power." },
+      { ab: ["execute", "bloodthirst"], t: "Under 20%: Execute first, until you have about 500 more Attack Power than pre-raid gear.", d: "Bloodthirst first loses 29 now, ties at about 2,000 Attack Power on the Stats panel, and gains 29 at 2,500." },
+      { ab: ["cleave", "bloodthirst"], t: "On a pack: Cleave gets the rage before Bloodthirst.", d: "Saving rage for Bloodthirst cost 13 DPS on five enemies. Never using Cleave cost 215." },
+      { ab: ["hamstring", "reckless_swings", "berserker_rage"], t: "Nothing ready on one boss: Hamstring, then Reckless Swings, then Berserker Rage.", d: "Reckless Swings before Hamstring lost 7 to 8 DPS. All three come after Overpower." }],
     macro: "#showtooltip Overpower\n/castsequence reset=4/target Battle Stance, Overpower, Berserker Stance"
   };
   if (typeof module !== "undefined" && module.exports) module.exports = W; else root.RotationWords = W;

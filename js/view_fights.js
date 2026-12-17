@@ -49,7 +49,11 @@
   function topLogs(st) {
     if (!st) return "";
     const L = st.logs || {}, md = st.max_dps || [], w = st.watch || [], de = st.deaths || [], seen = new Set(), hits = [], quiet = [];
-    for (const x of w) { if (seen.has(x.name)) continue; seen.add(x.name); (/no logged damage/.test(x.what || "") ? quiet : hits).push(/no logged damage/.test(x.what || "") ? x.name : x); }   // one row per ability name
+    const killer = n => de.find(d => d.cause === n);
+    for (const x of w) { if (seen.has(x.name)) continue; seen.add(x.name);   // one row per ability name
+      if (!/no logged damage/.test(x.what || "")) hits.push(x);
+      else if (killer(x.name)) hits.push(Object.assign({}, x, { what: "No damage under this name in the logged totals, yet it dealt " + Math.round(100 * killer(x.name).share) + "% of the killing blows on Fury warriors here." }));
+      else quiet.push(x.name); }
     return "<p class='muted'>From the " + (L.top_n || "?") + " best of " + (L.fury_kills || "?") + " logged Fury warriors on this boss" + (L.kill_time_median_s ? ", kills of about " + mmss(L.kill_time_median_s) : "") + ". What most of them do, not a sim.</p>" +
       (md.length ? "<h4>For the most damage</h4><ul class='tl'>" + md.map(x => "<li>" + U.esc(x.text) + " <small class='muted'>" + U.esc(x.from || "") + "</small></li>").join("") + "</ul>" : "") +
       (hits.length ? "<h4>What hits you</h4><ul class='tl'>" + hits.slice(0, 8).map(x => "<li><b>" + U.esc(x.name) + "</b>" + (x.first_s != null ? " <small>first at " + mmss(x.first_s) + (x.gap_s ? ", every " + Math.round(x.gap_s) + " s" : "") + "</small>" : "") +

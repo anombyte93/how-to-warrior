@@ -85,3 +85,8 @@ test("fights: each boss page shows what the top logs do, what hits you and what 
   const h = F2.topLogs(st.hyjal_time_lost_battalion); assert.match(h, /For the most damage/); assert.match(h, /What hits you/); assert.match(h, /What kills Fury warriors here/); assert.match(h, /Death Wish/);
   for (const k of keys) assert.match(st[k].cb1, /^!CB1![A-Za-z0-9+/=]+$/); assert.match(h, /Copy for ChaseBoss/);
 });
+test("fights: an ability that killed Fury warriors is never listed as doing no damage", () => {
+  const F2 = require("../js/view_fights.js"), st = J("strategy");
+  for (const k of Object.keys(st)) { const h = F2.topLogs(st[k]), q = (h.match(/Also cast, with no logged damage on Fury warriors: ([^<]*)\./) || [, ""])[1];
+    for (const d of st[k].deaths || []) assert.ok(!q.split(", ").includes(d.cause), k + " " + d.cause); }
+});

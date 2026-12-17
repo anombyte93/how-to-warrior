@@ -69,9 +69,9 @@
       for (const [k, b] of Object.entries(set.bonuses || {})) if (c >= Number(k)) { for (const a of ADD) o[a] += b[a] || 0; o.sta += b.sta || 0; o.sets.push(set.name + " (" + k + ")"); } }
     return o;
   }
-  // physical damage a level-63 boss deals that armour takes away, in %: armour / (armour + 467.5 x 63 - 22167.5), at most 75%.
+  // physical damage a level-63 boss deals that armour takes away, in %: armour / (armour + 400 + 85 x 63), at most 75% (the sim's own rule)
   // The armour here is the gear's plus 2 per Agility; raid buffs would add the same to every kit.
-  const reduce = a => Math.min(75, 100 * a / (a + 7285));
+  const reduce = a => Math.min(75, 100 * a / (a + 5755));
   // what wearing item `to` in `slot` does to health and armour, set bonuses included
   function tough(g, items, kit, slot, to) {
     const k = copy(kit); k[slot] = [to, (kit[slot] || [0, 0])[1]]; const a = sheet(g, items, kit), b = sheet(g, items, k);

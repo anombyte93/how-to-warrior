@@ -8,7 +8,7 @@ const M = require("../js/model.js"), G = require("../js/view_gear.js"), F = requ
 const NO = { raid: false, pvp: false, exalted: false, unseen: false }, kitOf = k => g.presets.find(p => p.key === k).kits.st.kit;
 const byName = n => Number(Object.keys(items).find(k => items[k].n === n));
 const STA = 1.1 * 15.75;   // Kings, then 15 health a Stamina with the Tauren 5%
-test("armour: a level-63 boss, capped at 75%", () => { assert.equal(M.reduce(0), 0); assert.equal(Math.round(M.reduce(7285) * 10) / 10, 50); assert.equal(M.reduce(1e6), 75); });
+test("armour: a level-63 boss, capped at 75%", () => { assert.equal(M.reduce(0), 0); assert.equal(Math.round(M.reduce(5755) * 10) / 10, 50); assert.equal(M.reduce(1e6), 75); });
 test("a swap's health and armour come from its stamina and armour", () => {
   const kit = kitOf("pre_now"), from = items[String(M.id(kit, "legs"))], to = byName("Legplates of Glory"), t = M.tough(g, items, kit, "legs", to), it = items[String(to)];
   assert.equal(t.hp, Math.round(STA * ((it.s[2] || 0) - (from.s[2] || 0)))); assert.equal(t.armor, Math.round(it.s[27] - from.s[27] + 2 * 1.1 * ((it.s[1] || 0) - (from.s[1] || 0)))); assert.ok(t.dr > 0);

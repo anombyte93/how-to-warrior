@@ -48,7 +48,7 @@ test("Pawn: one line, 1 Attack Power = 1, hit per 1%, the off hand as a differen
 const pages = { overview: D.overview(g, s), st: D.learn(g, s, "st"), mt: D.learn(g, s, "mt"), cost: D.mistakes(s, "st") + D.mistakes(s, "mt"), versus: D.versus(s), worth: D.worth(g, s), races: D.races(s), tips: D.tips(g, s), rend: D.rendBox(s), set: X.settings(g, {}, {}, {}) };
 test("guide: no list item longer than a glance", () => { for (const [k, h] of Object.entries(pages)) for (const m of h.matchAll(/<li\b[^>]*>((?:(?!<li)[\s\S])*?)<\/li>/g)) assert.ok(m[1].replace(/<details[\s\S]*<\/details>/, "").replace(/<[^>]+>/g, "").length < 230, k + ": " + m[1].slice(0, 60)); });
 test("guide: each step adds damage, each listed mistake costs some, and sources are credited", () => { for (const v of Object.values(s.learn)) for (let i = 1; i < v.length; i++) assert.ok(v[i] > v[i - 1]); assert.doesNotMatch(pages.cost, /class='down'>(\+|0)/); for (const w of [/Ahlaundoh/, /mobalytics\.gg/, /method\.gg/, /MIT/]) assert.match(D.credits, w); });
-test("guide: each advanced tip says whether it was simmed, and the Spearing bosses link to their guides", () => { const a = pages.tips.split("class='adv'").slice(1); assert.equal(a.length, 7); for (const x of a) assert.match(x, /Simmed|not simmed|tooltip|Not tested/); for (const b of g.fights.flatMap(r => r.bosses).filter(b => b.spear_bonus)) assert.ok(pages.tips.includes("data-goboss='" + b.key + "'"), b.key); });
+test("guide: each advanced tip says whether it was simmed, and the Spearing bosses link to their guides", () => { const a = pages.tips.split("class='adv'").slice(1); assert.equal(a.length, 6); /* 17 Dec: the two Enrage cards are one */ for (const x of a) assert.match(x, /Simmed|not simmed|tooltip|Not tested/); for (const b of g.fights.flatMap(r => r.bosses).filter(b => b.spear_bonus)) assert.ok(pages.tips.includes("data-goboss='" + b.key + "'"), b.key); });
 test("side: a tank kit is not simulated as Fury; before a run the known number shows, after a change the old run is called old", () => { assert.doesNotMatch(X.side(g, {}, {}, "", true, ""), /data-simrun/); assert.match(X.out(g, {}, "NOW"), /NOW/); assert.match(X.out(g, { res: { avg: 999, se: 1 }, stale: true }, "NOW"), /NOW[\s\S]*Your last run: 999/); });
 test("link: every setting comes back from a link, and nonsense in a link is ignored", () => {
   let set = S.withCons(S.withCons(null, "flask", 0), "food", 13928); set = S.withBuff(set, "windfuryTotem", false); set = Object.assign(set, { mob: "MobTypeUndead" }); const o = Object.assign({}, C.DEFAULTS, { secs: 240, race: "Orc", hs: "60", cleave: 40, op: false, set }), back = X.fromLink(X.toLink(o));
@@ -69,3 +69,19 @@ test("guide: the Cleave and Bloodthirst line holds in the sim and quotes today's
   assert.match(D.tips(g, s), /Never skip one for the other/);
 });
 
+test("import: the ChaseScore and WowSimsExporter addon export reads, and a #imp= link decodes", async () => {
+  const W = require("../js/wowsims_link.js"), z = require("node:zlib");
+  const j = { class: "warrior", race: "tauren", flavor: "forever", talents: "30303213102-050530045022100231", gear: { items: [{ id: 12640, enchant: 1506 }].concat(Array(16).fill(null)) }, chasescore: { owned: [{ id: 19103, where: "bag" }, { id: 871, where: "bank" }] } };
+  const r = W.parseJsonExport(JSON.stringify(j)); assert.ok(r.ok); assert.deepEqual(r.kit.head, [12640, 1506]); assert.deepEqual(r.kit.neck, [0, 0]); assert.deepEqual(r.owned, [19103, 871]); assert.equal(r.talents, j.talents);
+  const pay = z.deflateRawSync(Buffer.from(JSON.stringify(j)), { level: 9 }).toString("base64url");
+  assert.equal(await W.decodeImp(pay), JSON.stringify(j));
+});
+test("fights: a boss kit copies as a ChaseScore set, 17 rows in wowsims slot order", () => {
+  const F2 = require("../js/view_fights.js"), b = g.fights[0].bosses[0], j = JSON.parse(F2.csSet("Bandalar", b.kit || g.presets.find(p => p.key === "phase1").kits.st.kit));
+  assert.equal(j.name, "Bandalar"); assert.equal(j.gear.items.length, 17); assert.ok(j.gear.items[0].id > 0);
+});
+test("fights: each boss page shows what the top logs do, what hits you and what kills you, with no player names", () => {
+  const F2 = require("../js/view_fights.js"), st = J("strategy"), keys = Object.keys(st); assert.ok(keys.length >= 18, keys.length);
+  const h = F2.topLogs(st.hyjal_time_lost_battalion); assert.match(h, /For the most damage/); assert.match(h, /What hits you/); assert.match(h, /What kills Fury warriors here/); assert.match(h, /Death Wish/);
+  for (const k of keys) assert.match(st[k].cb1, /^!CB1![A-Za-z0-9+/=]+$/); assert.match(h, /Copy for ChaseBoss/);
+});

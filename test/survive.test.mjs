@@ -40,7 +40,8 @@ test("the control says dead is 0 DPS, in the player's own terms, with a recommen
 });
 test("the picker shows health and armour, warns when the top DPS pick costs health, and carries the Staying alive control", () => {
   const kit = kitOf("phase1"), ui = { tab: "item", q: "", hide: NO, danger, surv: "", alive: null }, h = G.picker(g, items, "st", "waist", kit, ui, "phase1");
-  assert.match(h, /health/); assert.match(h, /armour/); assert.match(h, /data-surv/); assert.match(h, /class='hpnote'/); assert.match(h, /less health/); assert.match(h, /worth .* to you/); assert.doesNotMatch(h, /undefined|NaN/);
+  assert.match(h, /health/); assert.match(h, /armour/); assert.match(h, /data-surv/); const ids = Object.keys(items).filter(k => (items[k].sl || []).includes("waist")).slice(0, 2).map(Number), hn = G.costly(items, [{ id: ids[0], d: 5, hp: 0 }, { id: ids[1], d: 3, hp: 200 }]);
+  assert.match(hn, /class='hpnote'/); assert.match(hn, /less health/); assert.match(h, /worth .* to you/); assert.doesNotMatch(h, /undefined|NaN/);
   assert.doesNotMatch(G.picker(g, items, "st", "waist", kit, Object.assign({}, ui, { alive: 0 }), "phase1"), /to you/);
   assert.doesNotMatch(G.picker(g, items, "st", "legs", kitOf("tank_main"), ui, "tank_main"), /data-surv/);
 });
@@ -51,4 +52,14 @@ test("danger data: every boss, aggregate numbers only", () => {
 test("a boss guide says how dangerous it is, and a dangerous one links to keep-alive gear", () => {
   const h = F.guide(g, items, "onyxia", { danger: danger.onyxia }); assert.match(h, /Danger/); assert.match(h, /data-survgo='onyxia'/);
   const low = Object.keys(danger).find(k => danger[k].tier === "low"); assert.doesNotMatch(F.guide(g, items, low, { danger: danger[low] }), /data-survgo/);
+});
+test("survive: armour and resistances show as damage cut and effective health, and a boss's mix weighs them", () => {
+  assert.equal(Math.round(M.resist(52.3) * 10) / 10, 9.1);                    // R / (R + 8 x 63 + 19), EV-0091
+  assert.equal(M.resist(10000), 75);
+  const v = { hp: 8000, dr: 40, res: [0, 0, 0, 0, 100] }, sh = { shadow: 1 }, ph = { physical: 1 };
+  assert.equal(Math.round(M.fightEh(v, ph)), Math.round(8000 / 0.6));
+  assert.equal(Math.round(M.fightEh(v, sh)), Math.round(8000 / (1 - M.resist(100) / 100)));
+  const kit = kitOf("phase1"), o = M.options(g, items, "st", "chest", kit, NO, "", "phase1", { n: 2, ref: 300, mix: g.school_mix.hyjal_kathris }).find(x => x.id !== M.id(kit, "chest") && x.armor);
+  assert.equal(typeof o.ehPct, "number"); assert.equal(typeof o.fight, "number");
+  assert.match(G.pickerList(g, items, "st", "chest", kit, { tab: "item", hide: NO, q: "", danger: { hyjal_kathris: { tier: "high" } }, surv: "hyjal_kathris" }, "phase1"), /armour = .+physical eff\. health.+this fight: /);
 });

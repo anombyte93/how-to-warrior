@@ -7,9 +7,9 @@
   const STORE = "htw-import", PAGES = ["gear", "settings", "talents", "rotation", "results", "stats", "fights", "quiz", "guide"];
   const OLD = { overview: "guide", sim: "gear", races: "guide", tips: "rotation" };             // tabs that moved, so old links still open
   const phone = window.matchMedia("(max-width: 860px)").matches;
-  let ready = false, g, items, study, walk, quizData, danger, simData, refs, bake, imp = null, kit = null, slot = null;
+  let ready = false, g, items, study, walk, quizData, danger, simData, refs, bake, strategy = {}, imp = null, kit = null, slot = null;
   const opt = { tab: "gear", p: "phase1", scen: "st", scene: "", pool: "raid", talents: "spec", rot: "st", raid: "Hyjal Summit", boss: "", rb: "", pull: "intercept", quiz: "", s: "", k: "", w: "" };
-  const ui = { tab: "item", q: "", shut: phone ? { drawer: true, attr: true, phys: true, def: true, sets: true, buy: true } : {}, hide: { raid: false, pvp: true, exalted: true, unseen: false }, why: new Set(), surv: "", alive: null, danger: null };
+  const ui = { tab: "item", q: "", shut: phone ? { drawer: true, attr: true, phys: true, def: true, sets: true, buy: true } : {}, hide: { raid: false, pvp: true, exalted: true, unseen: false, gone: true, notsim: true }, why: new Set(), surv: "", alive: null, danger: null };
   const press = { stance: "zerk", rend: true, targets: 1, targetPct: 100, rage: 40, ready: { bloodthirst: true, reckless_swings: false }, proc: {} };
   const walkSt = { mode: "fight", i: 0, level: 4, guess: false, shown: false }, quizSt = { n: 20, kinds: [], qs: null };
   const simOpt = Object.assign({}, C2.DEFAULTS), simSt = { res: null, base: null, busy: false, log: [] };
@@ -21,7 +21,7 @@
     return { set: sid ? { count: worn.length, worn } : null };
   }
   const q = v => CSS.escape(String(v)), refocus = s => { const el = $(s); if (el) el.focus({ preventScroll: true }); };
-  const hideFor = gr => { ui.hide.raid = !!POOL[gr]; ui.hide.unseen = gr === "Pre-raid"; };
+  const hideFor = gr => { ui.hide.raid = !!POOL[gr]; ui.hide.nosrc = !!POOL[gr]; ui.hide.unseen = gr === "Pre-raid"; };
   const POOL = { "Pre-raid": "pre", "Not on AH yet": "soon" };
   const preset = () => opt.p === "mine" && imp ? { key: "mine", group: "Yours", label: "My gear", kits: { st: mineKit("st"), mt: mineKit("mt") } } : M.preset(g, opt.p);
   function mineKit(sc) { const b = M.preset(g, "phase1"), e = M.estimate(g, b, sc, imp.kit, items); return { kit: imp.kit, dps: e.dps }; }
@@ -76,7 +76,7 @@
   // ---- drawing
   function gains() { const sk = here(), o = {}; for (const r of P.gains(kit, simOpt)) { const v = diff(sk, r.id); if (v) o[r.id] = v; } if (Object.keys(o).length) o.note = "The number is DPS on " + U.esc(who()) + ": what it adds now, or what switching to it would change."; return o; }
   const FIGHT = { one: "one boss", two: "2 enemies", pack: "5-enemy pack", adds: "boss + adds" };
-  function now() { const a = v => v ? v.avg : 0; return G.now(g, items, preset(), opt.scen, kit, dirty(), { known: a(got(here(), "base")), base: a(got(stateKey(base(), simOpt.scene, sig(simOpt)), "base")), fight: FIGHT[simOpt.scene] }) + (opt.p === "mine" && imp ? "<p class='muted'>" + U.esc(imp.said) + "</p>" : ""); }
+  function now() { const a = v => v ? v.avg : 0; return G.now(g, items, preset(), opt.scen, kit, dirty(), { known: a(got(here(), "base")), base: a(got(stateKey(base(), simOpt.scene, sig(simOpt)), "base")), fight: FIGHT[simOpt.scene] }) + (opt.p === "mine" && imp ? "<p class='muted'>" + U.esc(imp.said) + "</p>" + (imp.owned && imp.owned.length ? "<button type='button' class='ghost' data-ownbest>Best kit from what I own</button>" + (ui.ownNote ? "<p class='muted'>" + U.esc(ui.ownNote) + "</p>" : "") : "") : ""); }
   const kitDps = () => Object.fromEntries(g.presets.filter(p => p.group !== "Tank").map(p => [p.key, (got(stateKey(M.kitOf(p, "st").kit, "one", ""), "base") || {}).avg]));
   const drawSide = () => put("side", X.side(g, simOpt, simSt, G.stats(g, items, preset(), opt.scen, kit, ui.shut), tank(), now(), ui.shut));
   function drawOut() { put("simout", X.out(g, simSt, now())); drawInline(); }
@@ -121,7 +121,7 @@
   function drawBoss() {
     const b = F.find(g, opt.boss) || g.fights.find(r => r.raid === opt.raid).bosses[0]; opt.boss = b.key; opt.raid = g.fights.find(r => r.bosses.includes(b)).raid;
     const s = tank() ? null : bossSet(b), a = s && got(s.sk, "base"), gn = {}; if (a) for (const j of s.jobs.slice(1)) { const v = diff(s.sk, j.id); if (v) gn[j.id.slice(2)] = M.same(j.kit, kit) ? "worn" : v; }
-    const html = F.guide(g, items, opt.boss, { dps: a && a.avg, gains: gn, busy: simSt.busy, who: who(), tank: tank(), danger: danger.bosses[b.key] }), was = $("#g-gear");
+    const html = F.guide(g, items, opt.boss, { dps: a && a.avg, gains: gn, busy: simSt.busy, who: who(), tank: tank(), danger: danger.bosses[b.key], strat: strategy && strategy[b.key] }), was = $("#g-gear");
     if (was && shownBoss === opt.boss) { const t = document.createElement("template"); t.innerHTML = html; was.replaceWith(t.content.querySelector("#g-gear")); return; }      // same boss: only its numbers change, so a video keeps playing
     shownBoss = opt.boss; const was0 = $(".faces"), left = was0 ? was0.scrollLeft : 0; put("fights", F.strip(g, opt.raid, opt.boss)); put("boss", html); faceInView(left);
   }
@@ -166,7 +166,7 @@
   function answer(a) { if (quizSt.ans !== null) return; quizSt.ans = a; const ok = Q.right(quizSt.qs[quizSt.i], a); quizSt.log.push(ok); if (ok) quizSt.right++; drawQuiz(); refocus("[data-quiznext]"); }
   const copyText = (b, t) => { const was = b.textContent, say = x => { b.textContent = x; setTimeout(() => { if (b.isConnected) b.textContent = was; }, 2500); }; navigator.clipboard.writeText(t).then(() => say("Copied"), () => say("Select the text and copy it")); };
 
-  function openPicker(s) { slot = s; ui.q = ""; ui.tab = "item"; drawPicker(); if (!$("#picker").open) $("#picker").showModal(); }
+  function openPicker(s) { slot = s; ui.q = ""; ui.tab = "item"; ui.more = false; drawPicker(); if (!$("#picker").open) $("#picker").showModal(); }
   function drawPicker() { $("#picker").innerHTML = G.picker(g, items, opt.scen, slot, kit, ui, opt.p); }
   const close = () => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); };
   const walkReset = x => Object.assign(walkSt, { i: 0, shown: false, pick: "", right: 0, tries: 0 }, x);
@@ -200,6 +200,7 @@
     if ((b = at("[data-item]"))) { const s = slot; kit[s] = [Number(b.dataset.item), (kit[s] || [0, 0])[1]]; close(); wear(kit); return refocus("[data-slot='" + s + "']"); }
     if ((b = at("[data-ench]"))) { const s = slot; kit[s] = [M.id(kit, s), Number(b.dataset.ench)]; close(); wear(kit); return refocus("[data-slot='" + s + "']"); }
     if ((b = at("[data-ptab]"))) { ui.tab = b.dataset.ptab; drawPicker(); return refocus("[data-ptab='" + ui.tab + "']"); }
+    if ((b = at("[data-more]"))) { ui.more = true; drawPicker(); return refocus(".opts .opt"); }
     if ((b = at("[data-hide]"))) { const k = b.dataset.hide; ui.hide[k] = !ui.hide[k]; drawPicker(); return refocus("[data-hide='" + k + "']"); }
     if ((b = at("[data-preset]"))) { opt.p = b.dataset.preset; const gr = preset().group; if (gr === "Tank") { simOpt.scene = "one"; opt.scen = "st"; } else { opt.pool = POOL[gr] || "raid"; hideFor(gr); } ui.why.clear(); wear(base()); if (phone) { window.scrollTo({ top: 0, behavior: "smooth" }); return refocus("[data-simrun]"); } return refocus("[data-preset='" + q(opt.p) + "']"); }
     if ((b = at("[data-swap]"))) { const [s, i] = b.dataset.swap.split(":"); wear(P.wearAll(kit, [{ slot: s, to: Number(i) }])); return; }
@@ -253,6 +254,9 @@
     if ((b = at("[data-opt]"))) { const o = b.dataset.opt, v = b.dataset.val; opt[o] = v;
       if (o === "pool") drawGear(); else if (o === "raid") { opt.boss = ""; drawBoss(); } else if (o === "talents") { put("talents", T.render(g, v)); simSt.stale = !!simSt.res; drawSide(); } else if (o === "rot") { killT = 0; walkReset(); drawRotation(); }
       save(); return refocus("[data-opt='" + q(o) + "'][data-val='" + q(v) + "']"); }
+    if (at("[data-ownbest]")) { const r = M.ownedBest(g, items, opt.scen, kit, imp.owned, "phase1"); kit = r.kit; simSt.stale = !!simSt.res;
+      ui.ownNote = r.picks.length ? r.picks.length + " swaps from your bags and bank, about " + Math.round(r.picks.reduce((a, p) => a + p.d, 0)) + " DPS by the single-item numbers. Press Run to sim the whole kit." : "Nothing you own beats what you wear, by our numbers.";
+      if (r.none.length) ui.ownNote += " " + r.none.length + " of your items have no number yet."; refresh(); return; }
     if (at("[data-import]")) { $("#import").showModal(); $("#paste").focus(); return; }
     if (at("[data-about]")) { $("#about").innerHTML = F.about(g); $("#about").showModal(); }
   });
@@ -285,7 +289,7 @@
   async function readGear(text, remember) {
     const s = (text || "").trim(), r = s.startsWith("{") ? W.parseJsonExport(s) : await W.decodeLink(s);
     $("#why").textContent = r.ok ? "" : r.why; if (!r.ok) return false;
-    imp = r; const left_ = ["race, talents and buffs"].concat(r.suffix ? ["random stats such as \"of the Bear\""] : []); r.said = (r.note ? r.note + " " : "") + "Your gear and enchants are in. Not taken over: " + left_.join(", and ") + ". Set those yourself under Settings and Talents."; opt.w = !s.startsWith("{") && s.includes("#") ? s.slice(s.indexOf("#") + 1) : "";
+    imp = r; const left_ = ["race, talents and buffs"].concat(r.suffix ? ["random stats such as \"of the Bear\""] : []); r.said = (r.note ? r.note + " " : "") + (r.owned && r.owned.length ? "ChaseScore: " + r.owned.length + " items you own are read. " : "") + "Your gear and enchants are in. Not taken over: " + left_.join(", and ") + ". Set those yourself under Settings and Talents."; opt.w = !s.startsWith("{") && s.includes("#") ? s.slice(s.indexOf("#") + 1) : "";
     if (remember) { try { localStorage.setItem(STORE, s); } catch (_) {} opt.p = "mine"; opt.tab = "gear"; kit = M.copy(imp.kit); simSt.stale = !!simSt.res; close(); }
     return true;
   }
@@ -300,9 +304,13 @@
     failed = "";
     try { [g, items, study, walk, quizData, danger, simData, refs, bake] = await Promise.all(["guide", "items", "study", "walk", "quiz", "danger", "sim", "refs", "bake"].map(jsonOf)); ui.danger = danger.bosses; }
     catch (e) { failed = e.message; return waiting(opt.tab, failed); }
+    try { strategy = await jsonOf("strategy"); } catch (_) { strategy = {}; }   // the boss pages work without it
     P.enemies(g, simData);
     if (!g.fights.some(r => r.raid === opt.raid)) opt.raid = g.fights[0].raid; if (!F.find(g, opt.rb)) opt.rb = ""; if (opt.rot !== "mt") opt.rot = "st"; if (opt.pull !== "charge") opt.pull = "intercept";
     let saved = opt.w ? "https://wowsims.com/forever/warrior/dps/#" + opt.w : null; if (!saved) try { saved = localStorage.getItem(STORE); } catch (_) {}
+    const ih = new URLSearchParams(location.hash.slice(1)).get("imp");    // the ChaseScore watcher's link: import it, then take it out of the address
+    if (ih) { try { const t = await W.decodeImp(ih); if (await readGear(t, true)) saved = null; } catch (_) { $("#why").textContent = "That ChaseScore link could not be read."; }
+      const h2 = new URLSearchParams(location.hash.slice(1)); h2.delete("imp"); history.replaceState(null, "", location.pathname + location.search + (h2.toString() ? "#" + h2 : "")); }
     if (saved) { $("#paste").value = saved; await readGear(saved, false); }
     if (opt.p === "mine" && !imp || opt.p !== "mine" && !g.presets.some(p => p.key === opt.p)) opt.p = "phase1";
     Object.assign(simOpt, X.fromLink(opt.s));

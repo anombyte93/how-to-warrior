@@ -134,13 +134,17 @@
   function parseJsonExport(text) {
     let j;
     try { j = JSON.parse(text); } catch (e) { return { ok: false, why: BAD }; }
+    // the wowsims addon export (WowSimsExporter, ChaseScore): { class, race, talents, gear: { items: [17 rows] }, chasescore: { owned } }
+    if (j && j.gear && Array.isArray(j.gear.items) && !j.player) j = { player: { class: /warrior/i.test(j.class || "warrior") ? "ClassWarrior" : "Class" + (j.class || ""), dpsWarrior: {}, talentsString: j.talents || "",
+      equipment: { items: j.gear.items.map(x => x || {}) } }, chasescore: j.chasescore };
     const p = j && (j.player || j.settings && j.settings.player);
     if (!p || !p.equipment) return { ok: false, why: BAD };
     const kit = {}; SLOTS.forEach((s, i) => { const it = (p.equipment.items || [])[i] || {}; kit[s] = [it.id || 0, it.enchant || 0]; });
     const classId = { ClassWarrior: 1, ClassPaladin: 2, ClassHunter: 3, ClassRogue: 4, ClassPriest: 5, ClassShaman: 7, ClassMage: 8, ClassWarlock: 9, ClassDruid: 11 }[p.class] || 0;
     const specField = Object.values(SPECS).find(k => k in p) || "";
     const className = CLASSES[classId] || "Unknown class";
-    return { ok: true, json: j, kit, suffix: (p.equipment.items || []).some(x => x && x.randomSuffix), talents: p.talentsString || "", className, specField,
+    const owned = ((j.chasescore || {}).owned || []).map(x => Number(typeof x === "object" ? x.id : x)).filter(Boolean);
+    return { ok: true, json: j, kit, owned, suffix: (p.equipment.items || []).some(x => x && x.randomSuffix), talents: p.talentsString || "", className, specField,
       note: classId === 1 && specField === "dpsWarrior" ? "" : "This export is for a " + className + ". The guide is for Fury Warriors." };
   }
 
@@ -170,6 +174,13 @@
   // The player message without its equipment, as base64, to prove a re-encode left everything else alone.
   function withoutEquipment(player) { return b64encode(serialize(player.filter(f => f.no !== F.equipment))); }
 
-  const api = { SLOTS, decodeLink, parseJsonExport, encodeWithKit, withoutEquipment, _parse: parse };
+  // #imp=<payload>: base64url (no padding) of raw DEFLATE of the UTF-8 JSON, from the ChaseScore desktop watcher. Read in the
+  // browser only: a fragment never reaches a server.
+  async function decodeImp(payload) {
+    const b = atob(String(payload).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(payload).length + 3) % 4)), u = Uint8Array.from(b, c => c.charCodeAt(0));
+    const s = new Blob([u]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return await new Response(s).text();
+  }
+  const api = { SLOTS, decodeImp, decodeLink, parseJsonExport, encodeWithKit, withoutEquipment, _parse: parse };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.WowsimsLink = api;
 })(typeof window !== "undefined" ? window : globalThis);

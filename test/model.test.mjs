@@ -40,9 +40,9 @@ test("estimate: untouched preset shows its simmed DPS; a swap moves it by the me
 test("picker: never offers the ring already on the other hand; filters hide; search matches", () => {
   const kit = pre("phase1").kits.st.kit, o = M.options(g, items, "st", "finger1", kit, NO, "");
   assert.ok(!o.some(x => x.id === M.id(kit, "finger2"))); assert.ok(o.length > 5);
-  const h = M.options(g, items, "st", "mh", kit, { raid: true, pvp: true, exalted: true, unseen: true }, "").filter(x => x.id !== M.id(kit, "mh"));
-  assert.ok(h.length && h.every(x => !Object.values(M.flags(items[String(x.id)])).some(Boolean)));
-  assert.ok(M.options(g, items, "st", "head", kit, NO, "lionheart").every(x => /lionheart/i.test(items[String(x.id)].n)));
+  const h = M.options(g, items, "st", "mh", kit, { raid: true, pvp: true, exalted: true, unseen: true, gone: true, nosrc: true, notsim: true }, "").filter(x => x.id !== M.id(kit, "mh"));
+  assert.ok(h.length && h.every(x => !Object.values(M.flags(items[String(x.id)])).some(Boolean) && !items[String(x.id)].x));
+  const lh = M.options(g, items, "st", "head", kit, NO, "lionheart").filter(x => x.id !== M.id(kit, "head")); assert.ok(lh.length && lh.every(x => /lionheart/i.test(items[String(x.id)].n)));   /* the worn item always stays in the list */
 });
 test("kit string: round trip; junk is refused", () => {
   const k = pre("pre_now").kits.mt.kit; assert.ok(M.same(M.unpack(M.pack(k)), k)); assert.equal(M.unpack(M.pack(k)).head[1], k.head[1]);
@@ -72,7 +72,7 @@ test("stats panel: capped hit stops paying into the crit cap only after the last
 });
 test("every item in the worn presets can be picked: it has a measured gain", () => {
   for (const p of g.presets.filter(x => x.group !== "Tank")) for (const s of ["st", "mt"]) for (const sl of M.SLOTS)
-    if (M.id(p.kits[s].kit, sl)) assert.notEqual(M.gain(g, s, sl, M.id(p.kits[s].kit, sl)), null, p.key + " " + sl);
+    if (M.id(p.kits[s].kit, sl)) assert.notEqual(M.gain(g, s, sl, M.id(p.kits[s].kit, sl), p.key), null, p.key + " " + sl);   /* its own table: the page reads that */
 });
 test("ranking: every set bonus shows what it is worth, and a losing one is red", () => {
   const h = K.render(g, items, "raid", "st", {}); assert.ok(g.set_worth.length >= 3);
@@ -83,7 +83,7 @@ test("item lists: measured on the kit they are shown for, so nothing beats a bes
   for (const p of g.presets) for (const s of Object.keys(p.kits)) {
     const t = ((g.gear.swaps || {})[p.key] || {})[s]; if (p.group === "Tank") { assert.ok(!t || Object.values(t).every(Array.isArray), "a tank list holds threat and effective health, never Fury DPS"); if (!t) assert.equal(M.options(g, items, s, "hands", p.kits[s].kit, NO, "", p.key).length, 0); continue; }
     assert.ok(t, "no swap run for " + p.key + " " + s);
-    const hide = p.group === "Pre-raid" ? { raid: true, pvp: true, exalted: true, unseen: true } : { pvp: true, exalted: true, raid: p.key === "pre_unseen" };
+    const hide = Object.assign(p.group === "Pre-raid" ? { raid: true, nosrc: true, pvp: true, exalted: true, unseen: true } : { pvp: true, exalted: true, raid: p.key === "pre_unseen", nosrc: true }, { gone: true, notsim: true });
     for (const sl of M.SLOTS) for (const o of M.options(g, items, s, sl, p.kits[s].kit, hide, "", p.key)) assert.ok(o.d === null || o.d < 5, p.key + " " + s + " " + sl + " " + items[String(o.id)].n + " +" + o.d);
   }
 });
@@ -108,3 +108,25 @@ test("estimate: changing an enchant moves the number", () => {
   assert.ok(e.dps < p.kits.st.dps - 2, String(e.dps)); assert.equal(e.changed, 1);
 });
 test("kits: the number on every kit says what it is, because threat and DPS cannot be compared", () => { const h = require("../js/view_gear.js").presets(g, "phase1", false, {}); assert.equal((h.match(/threat\/s/g) || []).length, g.presets.filter(p => p.group === "Tank" && !p.same).length); assert.match(h, /DPS/); });
+test("picker: every item a warrior can wear is offered, simmed or with its reason, and the filters say what they hide", () => {
+  const kit = pre("phase1").kits.st.kit, all = M.options(g, items, "st", "chest", kit, {}, "", "phase1"), want = Object.keys(items).filter(n => (items[n].sl || []).includes("chest")).length;
+  assert.equal(all.length, want); assert.ok(all.every(o => o.d !== null || o.why), "a number or a reason");
+  const n = M.hiddenBy(g, items, "chest", kit, { notsim: true, gone: true }, ""); assert.ok(n.notsim > 0);
+  assert.equal(M.options(g, items, "st", "chest", kit, { notsim: true, gone: true }, "", "phase1").length + n.notsim + (n.gone || 0) - Object.keys(items).filter(k => (items[k].sl || []).includes("chest") && items[k].x && items[k].k === "unseen").length, want);
+  assert.ok(all.slice(0, 5).every(o => o.how === "kit"), "this kit's own numbers come first");
+});
+
+test("owned: the best kit from what you own takes only owned items, each one a measured gain", () => {
+  const p = g.presets.find(x => x.key === "pre_now"), kit = M.copy(p.kits.st.kit), hi = g.presets.find(x => x.key === "phase1").kits.st.kit;
+  const owned = M.SLOTS.map(s => hi[s][0]).filter(Boolean);
+  const r = M.ownedBest(g, items, "st", kit, owned, "phase1");
+  assert.ok(r.picks.length > 0); for (const q of r.picks) { assert.ok(owned.includes(q.to)); assert.ok(q.d > 0.5); assert.equal(r.kit[q.slot][0], q.to); }
+  assert.notEqual(r.kit.finger1[0] || -1, r.kit.finger2[0] || -2);
+  assert.equal(M.ownedBest(g, items, "st", kit, [], "phase1").picks.length, 0);
+});
+test("owned: an item marked never is not used, and a swap list names every slot two setups differ in", () => {
+  const kit = M.copy(pre("pre_now").kits.st.kit), hi = pre("phase1").kits.st.kit, owned = M.SLOTS.map(s => hi[s][0]).filter(Boolean);
+  const r = M.ownedBest(g, items, "st", kit, owned, "phase1"), first = r.picks[0].to;
+  const r2 = M.ownedBest(g, items, "st", kit, owned, "phase1", { [first]: "never" }); assert.ok(!r2.picks.some(q => q.to === first));
+  const sw = M.swapList(kit, r.kit); assert.deepEqual(sw.map(x => x.slot).sort(), r.picks.map(x => x.slot).sort()); assert.equal(M.swapList(kit, kit).length, 0);
+});

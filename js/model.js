@@ -60,9 +60,9 @@
   // and 14 crit rating per 1%; off hand 10% easier than main hand (tests compare it with the sim's sheets of other kits).
   const ADD = ["str", "agi", "ap", "hit", "crit", "haste"];
   function gearStats(g, items, kit) {
-    const o = { str: 0, agi: 0, sta: 0, ap: 0, hit: 0, crit: 0, haste: 0, exp: 0, arp: 0, hp: 0, arm: 0, sets: [] }, n = {};
+    const o = { str: 0, agi: 0, sta: 0, ap: 0, hit: 0, crit: 0, haste: 0, exp: 0, arp: 0, hp: 0, arm: 0, res: [0, 0, 0, 0, 0], sets: [] }, n = {};
     const add = s => { o.str += s[0] || 0; o.agi += s[1] || 0; o.sta += s[2] || 0; o.ap += s[14] || 0; o.hit += (s[17] || 0) / 10; o.crit += (s[18] || 0) / 14;
-      o.haste += (s[19] || 0) / 10; o.arp += s[20] || 0; o.exp += (s[21] || 0) / 10; o.hp += s[29] || 0; o.arm += s[27] || 0; };
+      o.haste += (s[19] || 0) / 10; o.arp += s[20] || 0; o.exp += (s[21] || 0) / 10; o.hp += s[29] || 0; o.arm += s[27] || 0; for (let r = 0; r < 5; r++) o.res[r] += s[32 + r] || 0; };
     for (const s of SLOTS) { const [i, e] = kit[s] || [0, 0], it = items[String(i)]; if (!it) continue; add(it.s || {});
       if (e) add(U.own(g.ench_stats, it.t + "|" + e) || {}); if (it.set) n[it.set] = (n[it.set] || 0) + 1; }
     for (const [sid, c] of Object.entries(n)) { const set = g.sets[sid]; if (!set) continue;
@@ -72,10 +72,19 @@
   // physical damage a level-63 boss deals that armour takes away, in %: armour / (armour + 400 + 85 x 63), at most 75% (the sim's own rule)
   // The armour here is the gear's plus 2 per Agility; raid buffs would add the same to every kit.
   const reduce = a => Math.min(75, 100 * a / (a + 5755));
+  // spell damage of a school a level-63 boss's resistance roll takes away on average, in %: R / (R + 8 x 63 + 19), at most 75%
+  // (EV-0091 in the sim's evidence notes: K = 8L + 19 fits Forever's logs at levels 20 to 60). Tauren have 10 Nature resistance.
+  const SCHOOLS = ["Arcane", "Fire", "Frost", "Nature", "Shadow"], resist = r => Math.min(75, 100 * r / (r + 8 * 63 + 19));
   // what wearing item `to` in `slot` does to health and armour, set bonuses included
-  function tough(g, items, kit, slot, to) {
+  // effective health against one boss's mix of damage: health / the share that still lands, each school cut by its own
+  // armour or resistance (mix: shares by school from the logs; holy is never cut)
+  function fightEh(v, mix) { const land = (mix.physical || 0) * (1 - v.dr / 100) + (mix.holy || 0) + SCHOOLS.reduce((t, s, i) => t + (mix[s.toLowerCase()] || 0) * (1 - resist(v.res[i]) / 100), 0); return v.hp / Math.max(land, 0.05); }
+  function tough(g, items, kit, slot, to, mix) {
     const k = copy(kit); k[slot] = [to, (kit[slot] || [0, 0])[1]]; const a = sheet(g, items, kit), b = sheet(g, items, k);
-    return { hp: Math.round(b.hp - a.hp), armor: Math.round(b.armor - a.armor), dr: Math.round((b.dr - a.dr) * 10) / 10, eh: Math.round(ehp(b) - ehp(a)) };
+    const pct = (x, y) => Math.round(1000 * (y / x - 1)) / 10, res = [];
+    a.res.forEach((r, i) => { const s = b.res[i]; if (s !== r) res.push({ school: SCHOOLS[i], from: r, to: s, cut: Math.round((resist(s) - resist(r)) * 10) / 10, eh: pct(a.hp / (1 - resist(r) / 100), b.hp / (1 - resist(s) / 100)) }); });
+    return { hp: Math.round(b.hp - a.hp), armor: Math.round(b.armor - a.armor), dr: Math.round((b.dr - a.dr) * 10) / 10, eh: Math.round(ehp(b) - ehp(a)),
+      ehPct: pct(ehp(a), ehp(b)), res, hpFrom: Math.round(a.hp), armorFrom: Math.round(a.armor), fight: mix ? pct(fightEh(a, mix), fightEh(b, mix)) : undefined };
   }
   // health against physical hits: health / (1 - armour's share), so armour counts as well as Stamina
   const ehp = v => v.hp / (1 - v.dr / 100);
@@ -87,7 +96,7 @@
     const r = g.sheet.v, a = gearStats(g, items, g.sheet.kit), b = gearStats(g, items, kit), d = k => b[k] - a[k];
     const v = { str: r.str + 1.1 * d("str"), agi: r.agi + 1.1 * d("agi"), sta: r.sta + 1.1 * d("sta"), hit: r.hit + d("hit"), exp: r.exp + d("exp"), haste: r.haste + d("haste"), arp: r.arp + d("arp"), sets: b.sets };
     v.ap = r.ap + 2 * (v.str - r.str) + d("ap"); v.crit = r.crit + (v.agi - r.agi) / 20 + d("crit"); v.hp = r.hp + 15.75 * (v.sta - r.sta) + d("hp");
-    v.hitOh = v.hit + r.hitOh - r.hit; v.armor = b.arm + 2 * v.agi; v.dr = reduce(v.armor);
+    v.hitOh = v.hit + r.hitOh - r.hit; v.armor = b.arm + 2 * v.agi; v.dr = reduce(v.armor); v.res = b.res.map((x, i) => x + (i === 3 ? 10 : 0));
     const miss = h => Math.max(0, r.miss - (h - r.hit)), dodge = e => Math.max(0, r.dodge - (e - r.exp));
     v.critCap = r.critCap + (r.miss - miss(v.hit)) + (r.dodge - dodge(v.exp)); v.over = v.crit - v.critCap;
     return v;
@@ -99,26 +108,70 @@
       gold += a.ask || a.mats || 0; if (!a.seen) unseen.push(id(kit, s)); }
     return { gold, unseen };
   }
-  const KIND = [["raid", "Raid"], ["pvp", "PvP rank"], ["exalted", "Exalted"], ["unseen", "Not on AH yet"]];
-  const flags = it => ({ raid: it.k === "raid" || it.k === "token" || /rep: The Watchers/.test(it.src || ""), pvp: it.k === "pvp", honor: it.k === "honor", exalted: it.rep === "Exalted", unseen: !!(it.ah && !it.ah.seen) });
-  function options(g, items, scen, slot, kit, hide, query, key, alive) {
-    const t = table(g, scen, key), from = id(kit, slot), other = TWIN[slot] ? id(kit, TWIN[slot]) : 0, seen = new Set(), out = [];
-    for (const k of Object.keys(t)) {
-      const [s, n] = k.split("|"); if (s !== slot && s !== TWIN[slot]) continue;
-      const i = Number(n), it = items[n]; if (!it || seen.has(i) || (i === other && i !== from)) continue; seen.add(i);
-      const f = flags(it); if (i !== from && Object.keys(f).some(x => f[x] && hide && hide[x])) continue;
-      if (query && !it.n.toLowerCase().includes(query.toLowerCase())) continue;
-      const o = { id: i, d: delta(g, scen, slot, from, i, key) }; if (!tankKey(g, key)) Object.assign(o, tough(g, items, kit, slot, i)); out.push(o);
-    }
-    const v = o => o.d === null ? -1e9 : Array.isArray(o.d) ? o.d[1] : alive && alive.n ? worth(o, alive) : o.d;
-    return out.sort((a, b) => v(b) - v(a)).slice(0, 40);
+  const KIND = [["raid", "Raid"], ["pvp", "PvP rank"], ["exalted", "Exalted"], ["unseen", "Not on AH yet"], ["nosrc", "Source unknown"], ["gone", "Not in game yet"], ["notsim", "Not simmed"]];
+  const flags = it => ({ gone: it.k === "unseen", nosrc: it.k === "unknown", raid: it.k === "raid" || it.k === "token" || /rep: The Watchers/.test(it.src || ""), pvp: it.k === "pvp", honor: it.k === "honor", exalted: it.rep === "Exalted", unseen: !!(it.ah && !it.ah.seen) });
+  // Every item a warrior can wear in the slot (items.json "sl"), not only the simmed ones (17 Dec). Each option: d = DPS
+  // change measured on this kit (how "kit"), or from the general run when the kit has no swap run of its own (an imported
+  // kit: how "general"), else null with why. A ready-made kit never borrows another kit's number. Items the sim pool
+  // leaves out carry their reason (items.json "x") and are hidden unless hide.notsim is false. Best first; the caller pages it.
+  const base = slot => slot.replace(/[12]$/, "");
+  const fits = (it, slot) => !!it && Array.isArray(it.sl) && it.sl.includes(base(slot));
+  function deltaOf(g, scen, slot, from, to, key) {
+    const d = delta(g, scen, slot, from, to, key), own = !!U.own(U.own(g.gear.swaps || {}, key || "") || {}, scen);
+    return { d, how: d === null ? null : own || tankKey(g, key) ? "kit" : "general" };
   }
+  const clash = (items, kit, slot, i) => { const lc = (items[String(i)] || {}).lc; return !!lc && SLOTS.some(s => s !== slot && (items[String(id(kit, s))] || {}).lc === lc); };
+  const matches = (it, query) => !query || it.n.toLowerCase().includes(query.toLowerCase());
+  function candidates(items, slot, kit, query) {
+    const from = id(kit, slot), other = TWIN[slot] ? id(kit, TWIN[slot]) : 0, out = [];
+    for (const n of Object.keys(items)) { const i = Number(n), it = items[n]; if (!fits(it, slot) || (i === other && i !== from) || !matches(it, query)) continue; out.push(i); }
+    if (from && !out.includes(from) && items[String(from)]) out.push(from);
+    return out;
+  }
+  // how many items each filter hides here, so the page can say so: {raid: 12, notsim: 431, ...}
+  function hiddenBy(g, items, slot, kit, hide, query) {
+    const n = {}, from = id(kit, slot);
+    for (const i of candidates(items, slot, kit, query)) { if (i === from) continue; const it = items[String(i)], f = Object.assign(flags(it), { notsim: !!it.x });
+      for (const k of Object.keys(f)) if (f[k] && hide && hide[k]) n[k] = (n[k] || 0) + 1; }
+    return n;
+  }
+  function options(g, items, scen, slot, kit, hide, query, key, alive) {
+    const from = id(kit, slot), out = [];
+    for (const i of candidates(items, slot, kit, query)) {
+      const it = items[String(i)], f = Object.assign(flags(it), { notsim: !!it.x }); if (i !== from && Object.keys(f).some(x => f[x] && hide && hide[x])) continue;
+      const { d, how } = deltaOf(g, scen, slot, from, i, key), o = { id: i, d, how };
+      if (d === null) o.why = it.x || (clash(items, kit, slot, i) ? "only one crafted tier piece can be worn at a time, and this kit already wears one" : tankKey(g, key) ? "not in the tank swap run yet" : "in the sim pool, not simmed on this kit yet");
+      if (!tankKey(g, key)) Object.assign(o, tough(g, items, kit, slot, i, alive && alive.mix)); out.push(o);
+    }
+    const v = o => o.d === null ? -1e9 - (items[String(o.id)].x ? 1e3 : 0) + (items[String(o.id)].l || 0) : Array.isArray(o.d) ? o.d[1] : alive && alive.n ? worth(o, alive) : o.d;
+    return out.sort((a, b) => (b.how === "kit") - (a.how === "kit") || v(b) - v(a));
+  }
+  // Best kit from what you own (ChaseScore's owned list plus what you wear): per slot, the owned item with the best measured
+  // change against what is worn now, one slot at a time, never the same item in both rings or trinkets, never two crafted
+  // tier pieces. Single-item numbers do not add up exactly (hit cap, sets), so the page asks for a Run after.
+  // marks: { itemId: "use" | "keep" | "never" } from the player; "never" items are left out ("keep" = keep it for another fight, still offered)
+  function ownedBest(g, items, scen, kit, owned, key, marks) {
+    const mk = marks || {}, have = new Set((owned || []).map(Number).concat(SLOTS.map(s => id(kit, s))).filter(i => i && mk[i] !== "never")), out = copy(kit), picks = [], none = [];
+    for (const slot of SLOTS) {
+      const from = id(kit, slot); let best = null;
+      for (const i of have) {
+        const it = items[String(i)]; if (i === from || !fits(it, slot)) continue;
+        if (TWIN[slot] && id(out, TWIN[slot]) === i) continue; if (clash(items, out, slot, i)) continue;
+        const d = delta(g, scen, slot, from, i, key); if (d === null) { if (!none.includes(i)) none.push(i); continue; }
+        const v = Array.isArray(d) ? d[1] : d; if (v > 0.5 && (!best || v > best.d)) best = { slot, from, to: i, d: v };
+      }
+      if (best) { out[slot] = [best.to, (kit[slot] || [0, 0])[1] || 0]; picks.push(best); }
+    }
+    return { kit: out, picks, none: none.filter(i => !picks.some(p => p.to === i)) };
+  }
+  // what to change between two setups (per-fight kits): [{slot, from, to}] for every slot that differs
+  const swapList = (a, b) => SLOTS.filter(s => id(a, s) !== id(b, s) || ((a || {})[s] || [0, 0])[1] !== ((b || {})[s] || [0, 0])[1]).map(s => ({ slot: s, from: (a || {})[s] || [0, 0], to: (b || {})[s] || [0, 0] }));
   const pack = kit => SLOTS.map(s => { const [a, b] = (kit || {})[s] || [0, 0]; return (a || 0).toString(36) + (b ? "." + b.toString(36) : ""); }).join("-");
   function unpack(str) {
     const p = String(str || "").split("-"); if (p.length !== SLOTS.length || !p.every(x => /^[0-9a-z]{1,6}(\.[0-9a-z]{1,5})?$/.test(x))) return null;
     const k = {}; p.forEach((x, i) => { const [a, b] = x.split("."); k[SLOTS[i]] = [parseInt(a, 36), b ? parseInt(b, 36) : 0]; }); return k;
   }
   const same = (a, b) => SLOTS.every(s => id(a, s) === id(b, s));
-  const api = { SLOTS, LABEL, TWIN, SCENS, KIND, id, copy, reduce, tough, worth, ehp, twoSet, TWO, preset, kitOf, gain, delta, simmed, enchDelta, estimate, tankKey, table, gearStats, sheet, cost, flags, options, pack, unpack, same };
+  const api = { SLOTS, LABEL, TWIN, SCENS, KIND, SCHOOLS, resist, fightEh, id, ownedBest, swapList, candidates, hiddenBy, deltaOf, copy, reduce, tough, worth, ehp, twoSet, TWO, preset, kitOf, gain, delta, simmed, enchDelta, estimate, tankKey, table, gearStats, sheet, cost, flags, options, pack, unpack, same };
   if (node) module.exports = api; else root.GuideModel = api;
 })(typeof window !== "undefined" ? window : globalThis);

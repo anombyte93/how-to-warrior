@@ -136,7 +136,7 @@
     try { j = JSON.parse(text); } catch (e) { return { ok: false, why: BAD }; }
     // the wowsims addon export (WowSimsExporter, ChaseScore): { class, race, talents, gear: { items: [17 rows] }, chasescore: { owned } }
     if (j && j.gear && Array.isArray(j.gear.items) && !j.player) j = { player: { class: /warrior/i.test(j.class || "warrior") ? "ClassWarrior" : "Class" + (j.class || ""), dpsWarrior: {}, talentsString: j.talents || "",
-      equipment: { items: j.gear.items.map(x => x || {}) } }, chasescore: j.chasescore };
+      equipment: { items: j.gear.items.map(x => x || {}) }, race: j.race || "" }, chasescore: j.chasescore };
     const p = j && (j.player || j.settings && j.settings.player);
     if (!p || !p.equipment) return { ok: false, why: BAD };
     const kit = {}; SLOTS.forEach((s, i) => { const it = (p.equipment.items || [])[i] || {}; kit[s] = [it.id || 0, it.enchant || 0]; });
@@ -144,7 +144,9 @@
     const specField = Object.values(SPECS).find(k => k in p) || "";
     const className = CLASSES[classId] || "Unknown class";
     const owned = ((j.chasescore || {}).owned || []).map(x => Number(typeof x === "object" ? x.id : x)).filter(Boolean);
-    return { ok: true, json: j, kit, owned, suffix: (p.equipment.items || []).some(x => x && x.randomSuffix), talents: p.talentsString || "", className, specField,
+    const rc = String(p.race || "").replace(/^Race/, "").toLowerCase(), race = { tauren: "Tauren", orc: "Orc", troll: "Troll", undead: "Undead", scourge: "Undead" }[rc] || "";
+    const tal = /^[0-5]{1,25}(-[0-5]{0,25}){0,2}$/.test(p.talentsString || "") && /[1-5]/.test(p.talentsString) ? p.talentsString : "";   // a wowsims talents string, three trees
+    return { ok: true, json: j, kit, owned, race, tal, suffix: (p.equipment.items || []).some(x => x && x.randomSuffix), talents: p.talentsString || "", className, specField,
       note: classId === 1 && specField === "dpsWarrior" ? "" : "This export is for a " + className + ". The guide is for Fury Warriors." };
   }
 

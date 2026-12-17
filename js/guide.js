@@ -48,7 +48,7 @@
   }
   function diff(sk, id, from) { const a = got(sk, id), b = got(sk, from || "base"); return a && b ? { d: a.avg - b.avg, e: 2 * Math.hypot(a.se, b.se), n: Math.min(a.n, b.n) } : undefined; }
   const here = skip => stateKey(kit, simOpt.scene, sig(simOpt, skip));
-  const request = (k, o) => { const t = g.talents.find(x => x.key === spec()); return C2.request(simData, k, o, t && t.string); };
+  const request = (k, o) => { const t = g.talents.find(x => x.key === spec()), mine = opt.p === "mine" && imp && imp.tal; return C2.request(simData, k, o, mine || t && t.string); };   // an imported kit sims with its own talents
   const addRuns = (a, b) => { if (!a) return b; const n = a.n + b.n; return { n, avg: (a.avg * a.n + b.avg * b.n) / n, se: Math.sqrt(a.se * a.se * a.n * a.n + b.se * b.se * b.n * b.n) / n }; };
   // run what is still missing; when nothing is missing, run as many again and add them. Answers are filed under the kit they were made with, so a change in the meantime cannot mix them up
   async function work(what, sets, n) {
@@ -289,7 +289,8 @@
   async function readGear(text, remember) {
     const s = (text || "").trim(), r = s.startsWith("{") ? W.parseJsonExport(s) : await W.decodeLink(s);
     $("#why").textContent = r.ok ? "" : r.why; if (!r.ok) return false;
-    imp = r; const left_ = ["race, talents and buffs"].concat(r.suffix ? ["random stats such as \"of the Bear\""] : []); r.said = (r.note ? r.note + " " : "") + (r.owned && r.owned.length ? "ChaseScore: " + r.owned.length + " items you own are read. " : "") + "Your gear and enchants are in. Not taken over: " + left_.join(", and ") + ". Set those yourself under Settings and Talents."; opt.w = !s.startsWith("{") && s.includes("#") ? s.slice(s.indexOf("#") + 1) : "";
+    imp = r; const left_ = [(r.race ? "" : "race, ") + (r.tal ? "" : "talents, ") + "buffs"].map(x => x.replace(/, buffs$/, " and buffs")).concat(r.suffix ? ["random stats such as \"of the Bear\""] : []); r.said = (r.note ? r.note + " " : "") + (r.owned && r.owned.length ? "ChaseScore: " + r.owned.length + " items you own are read. " : "") + "Your gear, enchants" + (r.race ? ", race (" + r.race + ")" : "") + (r.tal ? ", talents" : "") + " are in. Not taken over: " + left_.join(", and ") + ". Set those yourself under Settings and Talents."; opt.w = !s.startsWith("{") && s.includes("#") ? s.slice(s.indexOf("#") + 1) : "";
+    if (r.race) simOpt.race = r.race;
     if (remember) { try { localStorage.setItem(STORE, s); } catch (_) {} opt.p = "mine"; opt.tab = "gear"; kit = M.copy(imp.kit); simSt.stale = !!simSt.res; close(); }
     return true;
   }

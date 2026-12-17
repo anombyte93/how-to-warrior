@@ -72,7 +72,7 @@ test("guide: the Cleave and Bloodthirst line holds in the sim and quotes today's
 test("import: the ChaseScore and WowSimsExporter addon export reads, and a #imp= link decodes", async () => {
   const W = require("../js/wowsims_link.js"), z = require("node:zlib");
   const j = { class: "warrior", race: "tauren", flavor: "forever", talents: "30303213102-050530045022100231", gear: { items: [{ id: 12640, enchant: 1506 }].concat(Array(16).fill(null)) }, chasescore: { owned: [{ id: 19103, where: "bag" }, { id: 871, where: "bank" }] } };
-  const r = W.parseJsonExport(JSON.stringify(j)); assert.ok(r.ok); assert.deepEqual(r.kit.head, [12640, 1506]); assert.deepEqual(r.kit.neck, [0, 0]); assert.deepEqual(r.owned, [19103, 871]); assert.equal(r.talents, j.talents);
+  const r = W.parseJsonExport(JSON.stringify(j)); assert.ok(r.ok); assert.deepEqual(r.kit.head, [12640, 1506]); assert.deepEqual(r.kit.neck, [0, 0]); assert.deepEqual(r.owned, [19103, 871]); assert.equal(r.talents, j.talents); assert.equal(r.race, "Tauren"); assert.equal(r.tal, j.talents); assert.equal(W.parseJsonExport(JSON.stringify(Object.assign({}, j, { talents: "", race: "gnome" }))).tal, "");
   const pay = z.deflateRawSync(Buffer.from(JSON.stringify(j)), { level: 9 }).toString("base64url");
   assert.equal(await W.decodeImp(pay), JSON.stringify(j));
 });

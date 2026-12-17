@@ -9,7 +9,7 @@
   const phone = window.matchMedia("(max-width: 860px)").matches;
   let ready = false, g, items, study, walk, quizData, danger, simData, refs, bake, imp = null, kit = null, slot = null;
   const opt = { tab: "gear", p: "phase1", scen: "st", scene: "", pool: "raid", talents: "spec", rot: "st", raid: "Hyjal Summit", boss: "", rb: "", pull: "intercept", quiz: "", s: "", k: "", w: "" };
-  const ui = { tab: "item", q: "", shut: phone ? { drawer: true, attr: true, phys: true, def: true, sets: true, buy: true } : {}, hide: { raid: false, pvp: true, exalted: true, unseen: false }, why: new Set(), surv: "", danger: null };
+  const ui = { tab: "item", q: "", shut: phone ? { drawer: true, attr: true, phys: true, def: true, sets: true, buy: true } : {}, hide: { raid: false, pvp: true, exalted: true, unseen: false }, why: new Set(), surv: "", alive: null, danger: null };
   const press = { stance: "zerk", rend: true, targets: 1, targetPct: 100, rage: 40, ready: { bloodthirst: true, reckless_swings: false }, proc: {} };
   const walkSt = { mode: "fight", i: 0, level: 4, guess: false, shown: false }, quizSt = { n: 20, kinds: [], qs: null };
   const simOpt = Object.assign({}, C2.DEFAULTS), simSt = { res: null, base: null, busy: false, log: [] };
@@ -92,10 +92,16 @@
     if (tank()) return put("types", ""); const plan = P.types(g, kit, O({ scene: "one" })), sk = stateKey(kit, "one", sig(simOpt, ["mob"])), o = {};
     for (const p of plan) { const v = diff(sk, p.job.id, p.base.id); if (v) o[p.mob + ":" + p.swap.to] = v; } put("types", F.typeChips(g, items, plan, o, simSt.busy));
   }
-  const survLine = () => { const b = ui.surv && !tank() && F.find(g, ui.surv); return b ? "<p class='survb'>" + U.ic("spell_holy_wordfortitude", 28, "") + "<span>Swaps ranked for staying alive on <b>" + U.esc(b.name.replace(/ \(.*/, "")) + "</b>. Press a slot to see them.</span><button type='button' class='lnk' data-survoff>Rank by DPS</button></p>" : ""; };
+  const aliveBar = () => tank() ? "" : G.aliveCtl(g, items, kit, ui, opt.p);
+  // the Staying alive slider moved: change its words and the picker's order, never the slider being dragged
+  function aliveRedraw(keep) {
+    const a = G.alive(g, items, kit, ui); document.querySelectorAll("[data-alive]").forEach(x => { if (x !== keep) x.value = a.n; }); document.querySelectorAll("[data-aliven]").forEach(x => x.textContent = a.n);
+    document.querySelectorAll("[data-alivetext]").forEach(x => x.innerHTML = G.aliveText(a)); document.querySelectorAll("[data-aliverecs]").forEach(x => x.innerHTML = G.aliveRec(g, ui, a));
+    if ($("#picker").open && ui.tab !== "ench") $("#picker .opts").innerHTML = G.pickerList(g, items, opt.scen, slot, kit, ui, opt.p);
+  }
   function drawGear() {
     const ds = diffs(), marks = {}; for (const d of ds) for (const s of d.diff.slots) marks[s] = marks[s] || d.diff.key;
-    put("cols", survLine() + G.columns(g, items, kit, base(), marks)); put("presets", G.presets(g, opt.p, !!imp, kitDps())); put("rank", K.render(g, items, opt.pool, opt.scen, kit, preset())); drawTypes(); drawWhy();
+    put("cols", aliveBar() + G.columns(g, items, kit, base(), marks)); put("presets", G.presets(g, opt.p, !!imp, kitDps())); put("rank", K.render(g, items, opt.pool, opt.scen, kit, preset())); drawTypes(); drawWhy();
   }
   // stat weights on a preset use its boss kit and its pack kit; on your own swaps the kit on screen
   function weightSets() {
@@ -126,7 +132,7 @@
     put("rotation", V.render(g, opt.rot, opt.rb, opt.pull, "<div data-sec='walk'>" + Y.render(g, walk, opt.rot, walkSt, press) + "</div>", D.rendBox(study) + D.learn(g, study, opt.rot) + D.mistakes(study, opt.rot) + D.tips(g, study) + D.versus(study), killT));
   }
   const quizUrl = () => location.origin + location.pathname + "#tab=quiz&quiz=" + opt.quiz;
-  const drawQuiz = () => put("quiz", Z.render(g, quizSt, quizUrl()));
+  const drawQuiz = () => put("quiz", Z.render(g, quizSt, k => { const b = F.find(g, k); return b && Object.assign({}, b, { icon: F.bossIcon(b) }); }, quizUrl()));
   const drawGuide = () => put("guide", D.overview(g, study) + "<h3>Consumables, best first</h3>" + D.worth(g, study) + "<h3>Which race?</h3>" + D.races(study));
   const DRAW = { gear: drawGear, settings: drawSettings, results: drawResults, stats: drawStats, fights: drawBoss };
   function refresh() { keep(() => { drawSide(); if (DRAW[opt.tab]) DRAW[opt.tab](); }); save(); }                   // the side and the open tab; other tabs draw when opened
@@ -151,9 +157,11 @@
     simSt.busy = simSt.many = false; keep(() => { drawSide(); if (opt.tab === "results") drawResults(); }); busyButtons(); if (document.activeElement === document.body) refocus("[data-simrun]");
   }
   // ---- quiz
+  function quizCtx() { const bosses = g.fights.flatMap(r => r.bosses).map(b => ({ key: b.key, name: b.name, kill_s: b.kill_s, trash: b.trash, icon: b.icon, n: b.n, steady: b.steady, spear: b.spear_bonus, type: (b.types || [])[0] })); return { quiz: quizData, bosses, spear: bosses.filter(b => b.spear) }; }
+  function place(k, at) { const n = quizSt.qs[quizSt.i].want.length, p = quizSt.put, was = p.indexOf(k); if (at === undefined || at < 0) { at = 0; while (at < n && p[at]) at++; } if (at >= n) return; const old = p[at]; if (was >= 0) p[was] = old; p[at] = k; drawQuiz(); }
   function quizStart() {
     const s = quizSt.shared, seed = s ? s.seed : Math.floor(Math.random() * 2e9), n = s ? s.n : quizSt.n, kinds = s ? s.kinds : quizSt.kinds; opt.quiz = Q.code(seed, n, kinds);
-    Object.assign(quizSt, { qs: Q.make(quizData, seed, n, kinds), i: 0, ans: null, right: 0, log: [], shared: null }); drawQuiz(); save();
+    Object.assign(quizSt, { qs: Q.make(quizCtx(), seed, n, kinds), i: 0, ans: null, put: [], right: 0, log: [], shared: null }); drawQuiz(); save();
   }
   function answer(a) { if (quizSt.ans !== null) return; quizSt.ans = a; const ok = Q.right(quizSt.qs[quizSt.i], a); quizSt.log.push(ok); if (ok) quizSt.right++; drawQuiz(); refocus("[data-quiznext]"); }
   const copyText = (b, t) => { const was = b.textContent, say = x => { b.textContent = x; setTimeout(() => { if (b.isConnected) b.textContent = was; }, 2500); }; navigator.clipboard.writeText(t).then(() => say("Copied"), () => say("Select the text and copy it")); };
@@ -195,8 +203,8 @@
     if ((b = at("[data-hide]"))) { const k = b.dataset.hide; ui.hide[k] = !ui.hide[k]; drawPicker(); return refocus("[data-hide='" + k + "']"); }
     if ((b = at("[data-preset]"))) { opt.p = b.dataset.preset; const gr = preset().group; if (gr === "Tank") { simOpt.scene = "one"; opt.scen = "st"; } else { opt.pool = POOL[gr] || "raid"; hideFor(gr); } ui.why.clear(); wear(base()); if (phone) { window.scrollTo({ top: 0, behavior: "smooth" }); return refocus("[data-simrun]"); } return refocus("[data-preset='" + q(opt.p) + "']"); }
     if ((b = at("[data-swap]"))) { const [s, i] = b.dataset.swap.split(":"); wear(P.wearAll(kit, [{ slot: s, to: Number(i) }])); return; }
-    if ((b = at("[data-survgo]"))) { ui.surv = b.dataset.survgo; drawGear(); show("gear", true); return; }
-    if (at("[data-survoff]")) { ui.surv = ""; drawGear(); return refocus("[data-slot]"); }
+    if ((b = at("[data-survgo]"))) { ui.surv = b.dataset.survgo; ui.alive = null; drawGear(); show("gear", true); return; }
+    if (at("[data-aliverec]")) { ui.alive = null; aliveRedraw(); return refocus("[data-alive]"); }
     if (at("[data-reset]")) return wear(base());
     if ((b = at("[data-rank]"))) { const r = K.rows(g, opt.pool, opt.scen)[Number(b.dataset.rank)]; if (!r) return;
       opt.p = { pre: "pre_crafted", soon: "pre_unseen" }[opt.pool] || "phase1"; wear(r.kit); if (phone) { window.scrollTo({ top: 0, behavior: "smooth" }); return refocus("[data-simrun]"); } return refocus("[data-rank='" + q(b.dataset.rank) + "']"); }
@@ -236,7 +244,10 @@
     if (at("[data-quizgo]")) { quizStart(); return window.scrollTo({ top: 0 }); }
     if (at("[data-quizback]")) { quizSt.qs = null; opt.quiz = ""; drawQuiz(); return save(); }
     if ((b = at("[data-quizans]"))) return answer(b.dataset.quizans);
-    if (at("[data-quiznext]")) { Object.assign(quizSt, { i: quizSt.i + 1, ans: null }); drawQuiz(); const h = $("[data-sec='quiz']"); if (h.getBoundingClientRect().top < 0) h.scrollIntoView(); return; }
+    if (at("[data-quizorder]")) return answer(quizSt.put.slice());
+    if ((b = at("[data-place]"))) return place(b.dataset.place);
+    if ((b = at("[data-slotat]"))) { if (quizSt.ans === null) { quizSt.put[Number(b.dataset.slotat)] = undefined; drawQuiz(); } return; }
+    if (at("[data-quiznext]")) { Object.assign(quizSt, { i: quizSt.i + 1, ans: null, put: [] }); drawQuiz(); const h = $("[data-sec='quiz']"); if (h.getBoundingClientRect().top < 0) h.scrollIntoView(); return; }
     if ((b = at("[data-quizshare]"))) return copyText(b, Z.share(quizSt, quizUrl()));
     if ((b = at("[data-opt]"))) { const o = b.dataset.opt, v = b.dataset.val; opt[o] = v;
       if (o === "pool") drawGear(); else if (o === "raid") { opt.boss = ""; drawBoss(); } else if (o === "talents") { put("talents", T.render(g, v)); simSt.stale = !!simSt.res; drawSide(); } else if (o === "rot") { killT = 0; walkReset(); drawRotation(); }
@@ -245,14 +256,18 @@
     if (at("[data-about]")) { $("#about").innerHTML = F.about(g); $("#about").showModal(); }
   });
   // drag an ability to its time; tapping does the same
+  document.addEventListener("dragstart", e => { const d = e.target.closest("[data-drag]"); if (d) { e.dataTransfer.setData("text/plain", d.dataset.drag); e.dataTransfer.effectAllowed = "move"; } });
+  document.addEventListener("dragover", e => { if (e.target.closest("[data-slotat]")) e.preventDefault(); });
+  document.addEventListener("drop", e => { const s = e.target.closest("[data-slotat]"), k = e.dataTransfer && e.dataTransfer.getData("text/plain"); if (!s || !quizSt.qs || quizSt.ans !== null || !(quizSt.qs[quizSt.i] || {}).items || !quizSt.qs[quizSt.i].items.includes(k)) return; e.preventDefault(); place(k, Number(s.dataset.slotat)); });
   document.addEventListener("change", e => {
-    if (e.target.matches("[data-surv]")) { ui.surv = e.target.value; drawPicker(); drawGear(); return refocus("#picker [data-surv]"); }
+    if (e.target.matches("[data-surv]")) { const inP = !!e.target.closest("#picker"); ui.surv = e.target.value; ui.alive = null; if ($("#picker").open) drawPicker(); drawGear(); return refocus((inP ? "#picker " : "[data-sec='cols'] ") + "[data-surv]"); }
     if (e.target.matches("[data-rotboss]")) { opt.rb = e.target.value; killT = 0; drawFight(); save(); return refocus("[data-rotboss]"); }
     const so = e.target.closest("[data-simopt]"); if (!so) return; const k = so.dataset.simopt, v = so.type === "checkbox" ? so.checked : so.value, sel = "[data-simopt='" + k + "']", side = !!so.closest(".side");
     if (k === "scene") setScene(v); else if (k === "mob") { simOpt.set = Object.assign({ cons: {}, buffs: {} }, simOpt.set, { mob: v }); if (S.isDefault(simOpt.set)) simOpt.set = null; } else simOpt[k] = /^(cleave|secs|n)$/.test(k) ? Number(v) : v;
     if (k === "n") return; changed(); refocus((side ? ".side " : "main ") + sel);
   });
   document.addEventListener("input", e => {
+    if (e.target.matches("[data-alive]")) { ui.alive = Number(e.target.value); return aliveRedraw(e.target); }
     if (e.target.matches("[data-q]")) { ui.q = e.target.value; $("#picker .opts").innerHTML = G.pickerList(g, items, opt.scen, slot, kit, ui, opt.p); return; }
     if (e.target.matches("[data-simopt='secs']")) { e.target.closest("label").querySelector("output").textContent = U.mmss(e.target.value); return; }
     if (e.target.matches("[data-kill]")) {   // only what is under the slider is redrawn, so the drag goes on

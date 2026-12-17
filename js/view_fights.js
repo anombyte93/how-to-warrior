@@ -67,6 +67,6 @@
   const about = g => "<div class='mh'><b>How the numbers were made</b><button type='button' class='x' data-close aria-label='Close'>&times;</button></div><div class='mb'><ul><li>" + U.esc(g.meta.sim) +
     ", " + U.esc(g.meta.faction) + ".</li><li>Boss: " + U.esc(g.meta.fights.st) + ".</li><li>Adds: " + U.esc(g.meta.fights.mt) + ".</li><li>Kits and rankings are whole-kit sims. &asymp; marks an estimate after you swap something: press Simulate for the real number.</li><li>Gains beside consumables, buffs, enemy types and bosses: 5,000 fights each, made ahead of time for our kits, or in your browser for yours.</li>" +
     "<li>Prices: " + U.esc(g.meta.prices) + "</li><li>Videos belong to their YouTube creators.</li></ul></div>";
-  const api = { strip, guide, timeline, typeChips, about, find };
+  const api = { strip, guide, timeline, typeChips, about, find, bossIcon };
   if (node) module.exports = api; else root.ViewFights = api;
 })(typeof window !== "undefined" ? window : globalThis);

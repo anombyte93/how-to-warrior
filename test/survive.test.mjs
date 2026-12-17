@@ -22,16 +22,26 @@ test("every DPS swap carries health and armour; a tank swap does not", () => {
   for (const s of ["legs", "chest", "trinket1"]) for (const o of M.options(g, items, "st", s, kitOf("phase1"), NO, "", "phase1")) { assert.equal(typeof o.hp, "number"); assert.equal(typeof o.dr, "number"); }
   for (const o of M.options(g, items, "st", "legs", kitOf("tank_main"), NO, "", "tank_main")) assert.equal(o.hp, undefined);
 });
-test("Survive ranks by DPS plus the boss's rate for each 1,000 health", () => {
-  const kit = kitOf("pre_now"), plain = M.options(g, items, "st", "legs", kit, NO, "", "pre_now"), surv = M.options(g, items, "st", "legs", kit, NO, "", "pre_now", 3.5);
-  const w = surv.filter(o => o.d !== null).map(o => M.worth(o, 3.5)); assert.deepEqual(w, w.slice().sort((a, b) => b - a)); assert.notDeepEqual(plain.map(o => o.id), surv.map(o => o.id));
-  assert.equal(M.worth({ d: 2.6, hp: -1000 }, 2.6), 0);
+test("Staying alive ranks by DPS plus what the swap's health and armour are worth to you, counted in 2-set PvP Staminas", () => {
+  const kit = kitOf("pre_now"), a = { n: 3, ref: M.twoSet(g, items, kit) }, plain = M.options(g, items, "st", "legs", kit, NO, "", "pre_now"), surv = M.options(g, items, "st", "legs", kit, NO, "", "pre_now", a);
+  const w = surv.filter(o => o.d !== null).map(o => M.worth(o, a)); assert.deepEqual(w, w.slice().sort((x, y) => y - x)); assert.notDeepEqual(plain.map(o => o.id), surv.map(o => o.id));
+  assert.equal(M.worth({ d: -3, eh: a.ref }, a), 0);                         // giving up 3 DPS for exactly the 2-set's Stamina is even at 3
+  assert.deepEqual(M.options(g, items, "st", "legs", kit, NO, "", "pre_now", { n: 0, ref: a.ref }).map(o => o.id), plain.map(o => o.id));   // 0 is pure DPS
+  const t = M.tough(g, items, kit, "legs", byName("Legplates of Glory")); assert.ok(t.eh > t.hp, "armour adds to health against physical hits");
 });
-test("the picker shows health and armour, warns when the top DPS pick costs health, and offers Survive only on bosses that hit", () => {
-  const kit = kitOf("phase1"), ui = { tab: "item", q: "", hide: NO, danger, surv: "" }, h = G.picker(g, items, "st", "waist", kit, ui, "phase1");
-  assert.match(h, /health/); assert.match(h, /armour/); assert.match(h, /data-surv/); assert.match(h, /class='hpnote'/); assert.match(h, /less health/);
-  for (const [k, d] of Object.entries(danger)) assert.equal(h.includes("value='" + k + "'"), d.rate > 0, k);
-  const on = G.picker(g, items, "st", "waist", kit, Object.assign({}, ui, { surv: "onyxia" }), "phase1"); assert.match(on, /1,000 health counts as 3.5 DPS/); assert.match(on, /worth/); assert.doesNotMatch(on, /undefined|NaN/);
+test("the control says dead is 0 DPS, in the player's own terms, with a recommendation per boss", () => {
+  const kit = kitOf("phase1"), ui = { tab: "item", q: "", hide: NO, danger, surv: "", alive: null }, h = G.aliveCtl(g, items, kit, ui, "phase1");
+  assert.match(h, /Dead is 0 DPS/); assert.match(h, /give up 2 DPS for the 20 Stamina of the 2-set PvP bonus/); assert.match(h, /Recommended when you do not know the boss: 2/); assert.match(h, /data-alive/);
+  const on = G.aliveCtl(g, items, kit, Object.assign({}, ui, { surv: "onyxia" }), "phase1"); assert.match(on, /Recommended for Onyxia: 4\. 17% of Fury warriors died/);
+  const low = Object.keys(danger).find(k => danger[k].tier === "low"), hi = Object.keys(danger).find(k => danger[k].tier === "high" && danger[k].rate < 3.5);
+  assert.match(G.aliveCtl(g, items, kit, Object.assign({}, ui, { surv: low }), "phase1"), /: 1\./); assert.match(G.aliveCtl(g, items, kit, Object.assign({}, ui, { surv: hi }), "phase1"), /: 3\./);
+  const off = G.aliveCtl(g, items, kit, Object.assign({}, ui, { alive: 0 }), "phase1"); assert.match(off, /ranked by DPS alone/); assert.match(off, /data-aliverec/);
+  assert.equal(G.aliveCtl(g, items, kitOf("tank_main"), ui, "tank_main"), "");
+});
+test("the picker shows health and armour, warns when the top DPS pick costs health, and carries the Staying alive control", () => {
+  const kit = kitOf("phase1"), ui = { tab: "item", q: "", hide: NO, danger, surv: "", alive: null }, h = G.picker(g, items, "st", "waist", kit, ui, "phase1");
+  assert.match(h, /health/); assert.match(h, /armour/); assert.match(h, /data-surv/); assert.match(h, /class='hpnote'/); assert.match(h, /less health/); assert.match(h, /worth .* to you/); assert.doesNotMatch(h, /undefined|NaN/);
+  assert.doesNotMatch(G.picker(g, items, "st", "waist", kit, Object.assign({}, ui, { alive: 0 }), "phase1"), /to you/);
   assert.doesNotMatch(G.picker(g, items, "st", "legs", kitOf("tank_main"), ui, "tank_main"), /data-surv/);
 });
 test("danger data: every boss, aggregate numbers only", () => {

@@ -75,10 +75,14 @@
   // what wearing item `to` in `slot` does to health and armour, set bonuses included
   function tough(g, items, kit, slot, to) {
     const k = copy(kit); k[slot] = [to, (kit[slot] || [0, 0])[1]]; const a = sheet(g, items, kit), b = sheet(g, items, k);
-    return { hp: Math.round(b.hp - a.hp), armor: Math.round(b.armor - a.armor), dr: Math.round((b.dr - a.dr) * 10) / 10 };
+    return { hp: Math.round(b.hp - a.hp), armor: Math.round(b.armor - a.armor), dr: Math.round((b.dr - a.dr) * 10) / 10, eh: Math.round(ehp(b) - ehp(a)) };
   }
-  // a swap's worth on a fight where health matters: DPS plus `rate` DPS for each 1,000 health
-  const worth = (o, rate) => o.d === null || Array.isArray(o.d) ? null : Math.round((o.d + (rate || 0) * (o.hp || 0) / 1000) * 10) / 10;
+  // health against physical hits: health / (1 - armour's share), so armour counts as well as Stamina
+  const ehp = v => v.hp / (1 - v.dr / 100);
+  // the yardstick the player picks in: the 2-set PvP bonus, +20 Stamina, as health against physical hits on this kit
+  const TWO = 20 * 1.1 * 15.75, twoSet = (g, items, kit) => TWO / (1 - sheet(g, items, kit).dr / 100);
+  // a swap's worth when you would give up `a.n` DPS for that 2-set's Stamina: DPS plus its share of that
+  const worth = (o, a) => o.d === null || Array.isArray(o.d) ? null : Math.round((o.d + (a && a.n ? a.n * (o.eh || 0) / a.ref : 0)) * 10) / 10;
   function sheet(g, items, kit) {
     const r = g.sheet.v, a = gearStats(g, items, g.sheet.kit), b = gearStats(g, items, kit), d = k => b[k] - a[k];
     const v = { str: r.str + 1.1 * d("str"), agi: r.agi + 1.1 * d("agi"), sta: r.sta + 1.1 * d("sta"), hit: r.hit + d("hit"), exp: r.exp + d("exp"), haste: r.haste + d("haste"), arp: r.arp + d("arp"), sets: b.sets };
@@ -97,7 +101,7 @@
   }
   const KIND = [["raid", "Raid"], ["pvp", "PvP rank"], ["exalted", "Exalted"], ["unseen", "Not on AH yet"]];
   const flags = it => ({ raid: it.k === "raid" || it.k === "token" || /rep: The Watchers/.test(it.src || ""), pvp: it.k === "pvp", honor: it.k === "honor", exalted: it.rep === "Exalted", unseen: !!(it.ah && !it.ah.seen) });
-  function options(g, items, scen, slot, kit, hide, query, key, rate) {
+  function options(g, items, scen, slot, kit, hide, query, key, alive) {
     const t = table(g, scen, key), from = id(kit, slot), other = TWIN[slot] ? id(kit, TWIN[slot]) : 0, seen = new Set(), out = [];
     for (const k of Object.keys(t)) {
       const [s, n] = k.split("|"); if (s !== slot && s !== TWIN[slot]) continue;
@@ -106,7 +110,7 @@
       if (query && !it.n.toLowerCase().includes(query.toLowerCase())) continue;
       const o = { id: i, d: delta(g, scen, slot, from, i, key) }; if (!tankKey(g, key)) Object.assign(o, tough(g, items, kit, slot, i)); out.push(o);
     }
-    const v = o => o.d === null ? -1e9 : Array.isArray(o.d) ? o.d[1] : rate ? worth(o, rate) : o.d;
+    const v = o => o.d === null ? -1e9 : Array.isArray(o.d) ? o.d[1] : alive && alive.n ? worth(o, alive) : o.d;
     return out.sort((a, b) => v(b) - v(a)).slice(0, 40);
   }
   const pack = kit => SLOTS.map(s => { const [a, b] = (kit || {})[s] || [0, 0]; return (a || 0).toString(36) + (b ? "." + b.toString(36) : ""); }).join("-");
@@ -115,6 +119,6 @@
     const k = {}; p.forEach((x, i) => { const [a, b] = x.split("."); k[SLOTS[i]] = [parseInt(a, 36), b ? parseInt(b, 36) : 0]; }); return k;
   }
   const same = (a, b) => SLOTS.every(s => id(a, s) === id(b, s));
-  const api = { SLOTS, LABEL, TWIN, SCENS, KIND, id, copy, reduce, tough, worth, preset, kitOf, gain, delta, simmed, enchDelta, estimate, tankKey, table, gearStats, sheet, cost, flags, options, pack, unpack, same };
+  const api = { SLOTS, LABEL, TWIN, SCENS, KIND, id, copy, reduce, tough, worth, ehp, twoSet, TWO, preset, kitOf, gain, delta, simmed, enchDelta, estimate, tankKey, table, gearStats, sheet, cost, flags, options, pack, unpack, same };
   if (node) module.exports = api; else root.GuideModel = api;
 })(typeof window !== "undefined" ? window : globalThis);

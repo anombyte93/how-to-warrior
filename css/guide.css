@@ -175,3 +175,11 @@ section[data-page] { margin: 0; padding: 0; border: 0; } section + section { mar
 .survb { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--good); background: var(--panel); } .survb .ic { width: 28px; height: 28px; }
 .surv { margin: 0; padding: 0 16px 10px; } .hpnote { margin: 0 0 6px; }
 @media (max-width: 860px) { .opt .d.two { max-width: 118px; } .tgh { white-space: normal; text-align: right; line-height: 1.3; } }
+.alive { display: grid; gap: 4px; margin: 0 0 12px; padding: 10px 14px; border-left: 3px solid var(--good); background: var(--panel); } .alive p { margin: 0; font-size: .9rem; } .alive .ar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; } .alive .ar .ic { width: 26px; height: 26px; } .alive .rng { display: flex; gap: 8px; align-items: center; margin: 0; } .alive input[type=range] { width: 150px; } .alive output { font-weight: 700; color: var(--war); min-width: 1ch; } .alive select { max-width: 100%; }
+#picker .alive { margin: 0 16px 10px; }
+.ic.yn { display: grid; place-items: center; width: 44px; height: 44px; font-size: 1.6rem; font-weight: 700; color: var(--war); background: #000; } .ic.yn.big { width: 64px; height: 64px; font-size: 2.2rem; }
+.bcard { display: flex; gap: 12px; align-items: center; } .bcard small { display: block; } .qz .wans > div > b { font-size: 1.3rem; } .qz.walk > .pick, .qz.walk > .ord { margin: 0; }
+.alive { font-size: .9rem; } .alive .ar b { font-size: 1rem; } .alive select { font-size: .9rem; padding: 4px 8px; width: auto; } .alive .rng { font-size: .85rem; } .alive .rng span { white-space: nowrap; }
+.pick button.ok { border-color: var(--good) !important; background: #1eff0014; opacity: 1; } .pick button.bad { border-color: var(--bad) !important; background: #ff6b6b14; opacity: 1; }
+.alive { min-width: 0; overflow: hidden; } .alive select { flex: 1 1 140px; min-width: 0; max-width: 100%; } .alive .rng { flex-wrap: wrap; } @media (max-width: 420px) { .alive input[type=range] { width: 120px; } }
+.alive { grid-template-columns: minmax(0, 1fr); } .alive .ar, .alive p { min-width: 0; } .alive select { width: 100%; flex-basis: 100%; } @media (min-width: 861px) { .alive select { width: auto; flex: 0 1 260px; } }

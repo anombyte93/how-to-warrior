@@ -183,3 +183,5 @@ section[data-page] { margin: 0; padding: 0; border: 0; } section + section { mar
 .pick button.ok { border-color: var(--good) !important; background: #1eff0014; opacity: 1; } .pick button.bad { border-color: var(--bad) !important; background: #ff6b6b14; opacity: 1; }
 .alive { min-width: 0; overflow: hidden; } .alive select { flex: 1 1 140px; min-width: 0; max-width: 100%; } .alive .rng { flex-wrap: wrap; } @media (max-width: 420px) { .alive input[type=range] { width: 120px; } }
 .alive { grid-template-columns: minmax(0, 1fr); } .alive .ar, .alive p { min-width: 0; } .alive select { width: 100%; flex-basis: 100%; } @media (min-width: 861px) { .alive select { width: auto; flex: 0 1 260px; } }
+
+.debr > .cl { display: block; margin: 14px 0 6px; color: var(--faint); }

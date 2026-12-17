@@ -26,6 +26,10 @@ test("settings: each debuff pair is one pick, never both, and every pick changes
   assert.equal(S.debOf(X.fromLink(JSON.stringify({ d: { major: "" } })).set, "major"), ""); assert.deepEqual(X.fromLink(JSON.stringify({ d: { major: "windfuryTotem" } })), {});
   assert.ok(P.gains(kit, {}).some(r => r.id === "d:major:exposeArmor") && !P.gains(kit, {}).some(r => r.id.startsWith("d:demo")));
 });
+test("settings page: every debuff pick is a button, and the one on is pressed", () => { const h = X.settings(g, { set: S.withDeb(null, "minor", "faerieFire") }, {}, {});
+  for (const x of S.DEBUFFS) for (const o of x.opts) assert.ok(h.includes("data-deb='" + x.key + ":" + o.key + "'"), o.key);
+  assert.ok(h.includes("data-deb='minor:faerieFire' aria-pressed='true'") && h.includes("data-deb='minor:curseOfRecklessness' aria-pressed='false'") && h.includes("data-deb='major:sunderArmor' aria-pressed='true'"));
+});
 test("settings: turning something off and on again is the default again", () => { assert.ok(S.isDefault(S.withCons(S.withCons(null, "flask", 0), "flask", S.CONS[0].opts[0].id))); assert.ok(S.isDefault(S.withBuff(S.withBuff(null, "windfuryTotem", false), "windfuryTotem", true))); });
 test("settings: an empty or two-handed kit still builds a request, with no stone on a hand that holds nothing", () => { const k = M.copy(kit); k.oh = [0, 0]; k.head = [0, 0]; const q = C.request(sim, k, {}); assert.equal(me(q).consumables.ohImbueId, 0); assert.deepEqual(me(q).equipment.items[0], {}); assert.doesNotThrow(() => C.request(sim, {}, {})); });
 test("request: a boss brings its own enemies and length, and a weapon stat is a full-length list", () => { for (const [k, e] of Object.entries(sim.bosses)) { const q = C.request(sim, kit, { scene: "boss:" + k }); assert.equal(q.encounter.targets.length, e.targets.length); assert.equal(q.encounter.duration, e.duration); } assert.equal(me(C.request(sim, kit, { bonus: C.STATS.find(x => x[0] === "mh")[2] })).bonusStats.pseudoStats.length, 40); });

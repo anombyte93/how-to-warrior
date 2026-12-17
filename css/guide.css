@@ -165,3 +165,7 @@ section[data-page] { margin: 0; padding: 0; border: 0; } section + section { mar
 .inl { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 10px; font-size: .9rem; color: var(--dim); vertical-align: middle; } .inl:empty { display: none; } .inl .rb { width: 120px; height: 6px; } .inl b { color: #fff; }
 .kitj { all: unset; cursor: pointer; } .kitj:focus-visible { outline: 2px solid var(--gold, #d4a05a); outline-offset: 2px; } #kits { scroll-margin-top: 70px; }
 @media (max-width: 860px) { .kitj { color: var(--gold, #d4a05a); text-decoration: underline dotted; text-underline-offset: 3px; } #kits { scroll-margin-top: 84px; } }
+.wstrip > span { display: grid; justify-items: center; gap: 3px; padding: 4px; border: 1px solid transparent; } .wstrip > span.cur { border-color: var(--war); } .wstrip > span .ic { width: 38px; height: 38px; } .wstrip > span i { font-style: normal; font-size: .72rem; color: var(--dim); }
+.qwho { display: flex; gap: 10px; align-items: center; } .qwho .ic { width: 26px; height: 26px; } .qz.walk .wgrid { margin: 0; } [data-quizkind] .ic, .qk li .ic { width: 22px; height: 22px; margin-right: 6px; vertical-align: middle; }
+@media (max-width: 860px) { .wstrip > span:nth-child(n+7) { display: none; } }
+.pick button { width: 92px; }

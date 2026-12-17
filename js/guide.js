@@ -302,7 +302,7 @@
   async function readGear(text, remember) {
     const s = (text || "").trim(), r = s.startsWith("{") ? W.parseJsonExport(s) : await W.decodeLink(s);
     $("#why").textContent = r.ok ? "" : r.why; if (!r.ok) return false;
-    imp = r; const left_ = [(r.race ? "" : "race, ") + (r.tal ? "" : "talents, ") + "buffs"].map(x => x.replace(/, buffs$/, " and buffs")).concat(r.suffix ? ["random stats such as \"of the Bear\""] : []); r.said = (r.note ? r.note + " " : "") + (r.owned && r.owned.length ? "ChaseScore: " + r.owned.length + " items you own are read. " : "") + "Your gear, enchants" + (r.race ? ", race (" + r.race + ")" : "") + (r.tal ? ", talents" : "") + " are in. Not taken over: " + left_.join(", and ") + ". Set those yourself under Settings and Talents."; opt.w = !s.startsWith("{") && s.includes("#") ? s.slice(s.indexOf("#") + 1) : "";
+    imp = r; const left_ = [(r.race ? "" : "race, ") + (r.tal ? "" : "talents, ") + "buffs"].map(x => x.replace(/, buffs$/, " and buffs")).concat(r.suffix ? ["random stats such as \"of the Bear\""] : []); r.said = (r.note ? r.note + " " : "") + (r.owned && r.owned.length ? "ChaseScore: " + r.owned.length + " items you own are read. " : "") + "Your gear, enchants" + (r.race ? ", race (" + r.race + ")" : "") + (r.tal ? ", talents" : "") + " are in. Not taken over: " + left_.join(", and ") + ". Set " + (r.race && r.tal ? "buffs under Settings." : "those yourself under Settings and Talents."); opt.w = !s.startsWith("{") && s.includes("#") ? s.slice(s.indexOf("#") + 1) : "";
     if (r.race) simOpt.race = r.race;
     if (remember) { try { localStorage.setItem(STORE, s); } catch (_) {} opt.p = "mine"; opt.tab = "gear"; kit = M.copy(imp.kit); simSt.stale = !!simSt.res; close(); }
     return true;

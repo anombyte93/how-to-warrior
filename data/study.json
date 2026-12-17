@@ -1,186 +1,186 @@
 {
  "fights": 20000,
  "dps": {
-  "two": 1321,
-  "pack": 1622,
-  "one": 1043,
-  "adds": 1203
+  "two": 1370,
+  "pack": 1675,
+  "one": 1059,
+  "adds": 1231
  },
  "learn": {
   "two": [
-   1218,
-   1287,
-   1305,
-   1321
+   1276,
+   1336,
+   1355,
+   1370
   ],
   "pack": [
-   1522,
-   1589,
-   1608,
-   1622
+   1584,
+   1643,
+   1661,
+   1675
   ],
   "one": [
-   963,
-   1014,
-   1035,
-   1043
+   995,
+   1030,
+   1052,
+   1059
   ],
   "adds": [
-   1124,
-   1175,
-   1196,
-   1203
+   1159,
+   1203,
+   1223,
+   1231
   ]
  },
  "rule": {
   "two": {
    "ww_before_exec": 0,
    "no_spear_swap": -15,
-   "no_spear": -40,
+   "no_spear": -37,
    "no_rend": -16,
-   "no_op": -56,
+   "no_op": -50,
    "no_ham": 0,
    "no_exec": -36,
-   "no_dw": -37,
-   "no_cleave": -301,
+   "no_dw": -39,
+   "no_cleave": -309,
    "exec_after_bt": -2,
-   "cleave50": -35,
-   "cleave40": -15,
-   "cleave30": -5,
-   "any_rage": -26
+   "cleave50": -45,
+   "cleave40": -21,
+   "cleave30": -6,
+   "any_rage": -27
   },
   "pack": {
    "ww_before_exec": 0,
    "no_spear_swap": -14,
-   "no_spear": -36,
+   "no_spear": -33,
    "no_rend": -14,
-   "no_op": -55,
+   "no_op": -48,
    "no_ham": 0,
-   "no_exec": -23,
-   "no_dw": -44,
-   "no_cleave": -220,
+   "no_exec": -22,
+   "no_dw": -46,
+   "no_cleave": -262,
    "exec_after_bt": -2,
-   "cleave50": -36,
-   "cleave40": -13,
-   "cleave30": -2,
-   "any_rage": -23
+   "cleave50": -47,
+   "cleave40": -21,
+   "cleave30": -5,
+   "any_rage": -25
   },
   "one": {
-   "ww_before_exec": -1,
-   "no_spear_swap": -8,
-   "no_spear": -18,
-   "no_rend": -20,
-   "no_op": -48,
-   "no_ham": -18,
-   "no_exec": -99,
-   "no_dw": -33,
-   "hs80": -70,
-   "hs60": -27,
-   "hs50": -10,
-   "hs30": -1,
-   "exec_after_bt": -8,
-   "any_rage": -17
+   "ww_before_exec": -2,
+   "no_spear_swap": -7,
+   "no_spear": -9,
+   "no_rend": -22,
+   "no_op": -41,
+   "no_ham": -22,
+   "no_exec": -107,
+   "no_dw": -34,
+   "hs80": -71,
+   "hs60": -36,
+   "hs50": -15,
+   "hs30": 4,
+   "exec_after_bt": -9,
+   "any_rage": -11
   },
   "adds": {
-   "ww_before_exec": -5,
-   "no_spear_swap": -7,
-   "no_spear": -21,
-   "no_rend": -18,
-   "no_op": -46,
-   "no_ham": -16,
-   "no_exec": -74,
-   "no_dw": -35,
-   "no_cleave": -45,
-   "exec_after_bt": -11,
-   "cleave50": -11,
-   "cleave40": -4,
-   "cleave30": -1,
-   "any_rage": -21
+   "ww_before_exec": -6,
+   "no_spear_swap": -8,
+   "no_spear": -19,
+   "no_rend": -19,
+   "no_op": -40,
+   "no_ham": -19,
+   "no_exec": -78,
+   "no_dw": -36,
+   "no_cleave": -54,
+   "exec_after_bt": -13,
+   "cleave50": -14,
+   "cleave40": -6,
+   "cleave30": -2,
+   "any_rage": -19
   }
  },
  "buff": {
   "one": {
-   "solo": -487,
-   "no_windfury": -180
+   "solo": -481,
+   "no_windfury": -175
   },
   "pack": {
-   "solo": -835,
-   "no_windfury": -302
+   "solo": -856,
+   "no_windfury": -304
   }
  },
  "cons": {
   "one": {
    "8410": 18,
-   "6373": 1,
-   "5206": 3,
-   "274274": 22,
-   "260814": 0,
+   "6373": 0,
+   "5206": 2,
+   "274274": 21,
+   "260814": -1,
    "20452": 14,
    "13454": 2,
-   "13452": 36,
+   "13452": 34,
    "13442": 16,
    "12460": 13,
-   "12451": 21,
-   "12217": 6,
-   "10646": 7
+   "12451": 22,
+   "12217": 5,
+   "10646": 6
   },
   "pack": {
-   "8410": 29,
+   "8410": 30,
    "6373": 3,
    "5206": 4,
    "274274": 34,
-   "260814": 21,
+   "260814": 19,
    "20452": 24,
-   "13454": 11,
-   "13452": 55,
-   "13442": 27,
-   "12460": 21,
-   "12451": 35,
+   "13454": 12,
+   "13452": 56,
+   "13442": 26,
+   "12460": 22,
+   "12451": 36,
    "12217": 37,
-   "10646": 11
+   "10646": 12
   }
  },
  "race": {
   "one": {
-   "WindshaperSkyborne": 1.0,
+   "WindshaperSkyborne": 0.9,
    "Undead": 1.0,
    "Troll": 0.8,
    "Tauren": 0.0,
    "Orc": 0.8,
-   "NightElf": 1.0,
+   "NightElf": 0.9,
    "Human": 0.9,
-   "HighOrderSkyborne": 1.1,
+   "HighOrderSkyborne": 1.0,
    "Gnome": 0.6,
    "Dwarf": 0.4
   },
   "pack": {
    "WindshaperSkyborne": 0.9,
-   "Undead": 0.7,
-   "Troll": 0.7,
+   "Undead": 0.6,
+   "Troll": 0.6,
    "Tauren": 0.0,
    "Orc": 1.1,
    "NightElf": 0.9,
-   "Human": 1.0,
+   "Human": 0.9,
    "HighOrderSkyborne": 1.0,
-   "Gnome": 0.8,
-   "Dwarf": 0.5
+   "Gnome": 0.7,
+   "Dwarf": 0.3
   }
  },
  "versus": {
   "two": {
-   "op25": -4,
-   "no_spear": -40,
+   "op25": -5,
+   "no_spear": -38,
    "hs60": 0,
-   "his_rules": -44,
-   "his_all": -62,
-   "dw_end_only": -21
+   "his_rules": -41,
+   "his_all": -59,
+   "dw_end_only": -22
   },
   "one": {
    "op25": -10,
-   "no_spear": -17,
-   "hs60": -28,
+   "no_spear": -9,
+   "hs60": -37,
    "his_rules": -50,
-   "his_all": -62,
+   "his_all": -63,
    "dw_end_only": -16
   }
  },
@@ -192,23 +192,23 @@
    ],
    [
     3,
-    0.4
+    2.0
    ],
    [
     6,
-    1.3
+    3.1
    ],
    [
     9,
-    1.6
+    3.7
    ],
    [
     12,
-    1.7
+    5.4
    ],
    [
     15,
-    2.7
+    7.6
    ]
   ],
   "pack": [
@@ -218,23 +218,23 @@
    ],
    [
     3,
-    0.4
+    1.2
    ],
    [
     6,
-    0.1
+    2.6
    ],
    [
     9,
-    -0.5
+    2.2
    ],
    [
     12,
-    -0.6
+    2.0
    ],
    [
     15,
-    -0.9
+    1.9
    ]
   ]
  },
@@ -245,131 +245,131 @@
   ],
   [
    45,
-   3.9
+   1.2
   ],
   [
    120,
-   2.7
+   6.7
   ]
  ],
  "btex": [
   [
    0,
-   -25.6
+   -32.4
   ],
   [
    250,
-   -10.7
+   -16.6
   ],
   [
    500,
-   4.3
+   -0.8
   ],
   [
    750,
-   19.3
+   15.0
   ],
   [
    1000,
-   34.2
+   30.8
   ]
  ],
  "wwbt": [
   [
    0,
-   0.9
+   0.2
   ],
   [
    500,
-   1.5
+   0.5
   ],
   [
    1000,
-   2.1
+   0.8
   ],
   [
    2000,
-   3.3
+   1.5
   ]
  ],
  "bold": {
   "hit": [
    [
     1,
-    15
+    29
    ],
    [
     2,
-    192
+    166
    ],
    [
     3,
-    274
+    233
    ],
    [
     5,
-    365
+    327
    ]
   ],
   "ret": [
    [
     1,
-    -138
+    -158
    ],
    [
     2,
-    -159
+    -180
    ],
    [
     3,
-    475
+    479
    ],
    [
     5,
-    773
+    768
    ]
   ],
   "mock": [
    [
     1,
-    8
+    -1
    ],
    [
     2,
-    19
+    18
    ],
    [
     3,
-    20
+    29
    ],
    [
     5,
-    14
+    19
    ]
   ]
  },
  "dw": [
   [
    30,
-   228,
+   241,
    "pack"
   ],
   [
    60,
-   46,
+   51,
    "pack"
   ],
   [
    90,
-   8
+   10
   ],
   [
    120,
-   -4
+   -2
   ],
   [
    150,
-   -11
+   -13
   ],
   [
    180,
@@ -377,116 +377,116 @@
   ],
   [
    190,
-   -3
+   -2
   ],
   [
    200,
-   13
+   15
   ],
   [
    210,
-   22
+   23
   ],
   [
    240,
-   21
+   20
   ]
  ],
  "cbt": {
   "pack": {
    "now": 0.0,
-   "bt_spare55": -9.7,
-   "cleave_held_for_bt": -23.8,
-   "no_bt": -35.7,
-   "cleave_spare55": -49.0,
-   "no_cleave": -220.3
+   "bt_spare55": -9.0,
+   "cleave_held_for_bt": -30.4,
+   "no_bt": -49.2,
+   "cleave_spare55": -61.8,
+   "no_cleave": -261.5
   },
   "two": {
    "now": 0.0,
-   "bt_spare55": -12.8,
-   "cleave_held_for_bt": -23.6,
-   "cleave_spare55": -45.4,
-   "no_bt": -50.7,
-   "no_cleave": -300.3
+   "bt_spare55": -13.5,
+   "cleave_held_for_bt": -30.2,
+   "cleave_spare55": -58.5,
+   "no_bt": -80.8,
+   "no_cleave": -308.6
   }
  },
  "made": {
-  "what": "Rotation numbers",
-  "date": "17 Dec 2026",
-  "sim": "wowsims Forever as of 17 Dec 2026, with our log fixes"
+  "what": "Numbers",
+  "date": "18 Dec 2026",
+  "sim": "wowsims Forever as of 17 Dec 2026, with our log fixes and rage from the raid's damage"
  },
  "stats": [
   {
    "name": "Hit, up to 8%",
    "per": "1%",
-   "one": 7.2,
-   "ap_one": 2.22,
-   "pack": 8.3,
-   "ap_pack": 1.55
+   "one": 5.6,
+   "ap_one": 1.72,
+   "pack": 8.2,
+   "ap_pack": 1.48
   },
   {
    "name": "Hit, past 8%",
    "per": "1%",
-   "one": 6.2,
-   "ap_one": 1.92,
-   "pack": 8.9,
-   "ap_pack": 1.66
+   "one": 5.6,
+   "ap_one": 1.72,
+   "pack": 7.1,
+   "ap_pack": 1.29
   },
   {
    "name": "Critical strike",
    "per": "1%",
-   "one": 10.4,
-   "ap_one": 2.31,
-   "pack": 16.4,
-   "ap_pack": 2.18
+   "one": 9.9,
+   "ap_one": 2.17,
+   "pack": 17.4,
+   "ap_pack": 2.25
   },
   {
    "name": "Expertise",
    "per": "1%",
    "one": 8.9,
    "ap_one": 2.73,
-   "pack": 17.8,
-   "ap_pack": 3.31
+   "pack": 19.0,
+   "ap_pack": 3.44
   },
   {
    "name": "Haste",
    "per": "1%",
-   "one": 6.3,
-   "ap_one": 1.95,
-   "pack": 9.3,
-   "ap_pack": 1.73
+   "one": 6.2,
+   "ap_one": 1.92,
+   "pack": 8.6,
+   "ap_pack": 1.57
   },
   {
    "name": "Strength",
    "per": "20",
-   "one": 14.2,
+   "one": 14.4,
    "ap_one": 2.2,
-   "pack": 23.5,
+   "pack": 24.3,
    "ap_pack": 2.2
   },
   {
    "name": "Agility",
    "per": "20",
-   "one": 11.1,
-   "ap_one": 1.71,
-   "pack": 17.5,
+   "one": 10.4,
+   "ap_one": 1.59,
+   "pack": 18.0,
    "ap_pack": 1.63
   },
   {
    "name": "Attack Power",
    "per": "40",
-   "one": 12.9,
+   "one": 13.0,
    "ap_one": 1.0,
-   "pack": 21.5,
+   "pack": 22.1,
    "ap_pack": 1.0
   },
   {
    "name": "Armor Penetration",
    "per": "50",
-   "one": 7.1,
+   "one": 7.2,
    "ap_one": 0.44,
-   "pack": 10.8,
-   "ap_pack": 0.4
+   "pack": 11.2,
+   "ap_pack": 0.41
   }
  ]
 }

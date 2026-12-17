@@ -30,8 +30,8 @@
       mt: [x("whirlwind", "Whirlwind before everything"), x("execute", "Execute a target under 20%"), x("overpower", "Overpower when lit, 40 rage or less"), x("bloodthirst", "Bloodthirst"), x("spearing", "Spearing, 40 rage or less"), x("rend", "Rend if it lives 25 s"), x("reckless_swings", "Reckless Swings in a gap"), x("berserker_rage", "Berserker Rage in a gap")] },
     breaks: [
       { ab: ["whirlwind", "bloodthirst"], t: "2 or more enemies: Whirlwind first. One boss: it does not matter.", d: "On one boss the order changed less than 4 DPS, even with 2,000 more Attack Power." },
-      { ab: ["execute", "bloodthirst"], t: "Under 20%: Execute first, until you have about 400 more Attack Power than pre-raid gear.", d: "Bloodthirst first loses 26 now, ties at about 1,900 Attack Power on the Stats panel, and gains 34 at 2,500." },
-      { ab: ["cleave", "bloodthirst"], t: "2 or more enemies: keep Cleave queued from 25 rage and still press Bloodthirst when it is ready. Never skip one for the other.", d: "On five enemies, skipping Bloodthirst cost 36 DPS, holding Cleave back for it cost 24 and never using Cleave cost 220." },
+      { ab: ["execute", "bloodthirst"], t: "Under 20%: Execute first, until you have about 500 more Attack Power than pre-raid gear.", d: "Bloodthirst first loses 32 now, ties at about 2,000 Attack Power on the Stats panel, and gains 31 at 2,500." },
+      { ab: ["cleave", "bloodthirst"], t: "2 or more enemies: keep Cleave queued from 25 rage and still press Bloodthirst when it is ready. Never skip one for the other.", d: "On five enemies, skipping Bloodthirst cost 49 DPS, holding Cleave back for it cost 30 and never using Cleave cost 261." },
       { ab: ["hamstring", "reckless_swings", "berserker_rage"], t: "Nothing ready on one boss: Hamstring, then Reckless Swings, then Berserker Rage.", d: "Reckless Swings before Hamstring lost 6 to 7 DPS. All three come after Overpower." }],
     macro: "#showtooltip Overpower\n/castsequence reset=4/target Battle Stance, Overpower, Berserker Stance"
   };

@@ -161,3 +161,16 @@ test("ring picker: the ready-made kit's ring stays listed after you swap it out,
   const before = M.hiddenBy(g, items, "finger1", kit, hide, ""), after = M.hiddenBy(g, items, "finger1", kit, hide, "", "phase1");
   if (items[String(dj)].rep === "Exalted") assert.equal((after.exalted || 0), (before.exalted || 0) - 1, "the kit's ring is not counted as hidden");
 });
+test("an item whose proc the sim leaves out says so in the picker", () => {
+  assert.match(items["1728"].pm || "", /140 Fire/);
+  const k = pre("phase1").kits.st.kit, os = M.options(g, items, "st", "mh", k, { pvp: true, gone: true, notsim: true }, "teebu", "phase1");
+  assert.ok(os.some(o => o.id === 1728));
+  const html = G.pickerList(g, items, "st", "mh", k, { tab: "item", q: "teebu", hide: { pvp: true, gone: true, notsim: true }, why: new Set() }, "phase1");
+  assert.match(html, /Its proc is not simmed/);
+});
+test("a conditional item says what it needs in the picker", () => {
+  assert.ok((items["13209"].cond || []).some(c => /Undead/.test(c.c)));
+  const k = pre("phase1").kits.st.kit;
+  const html = G.pickerList(g, items, "st", "trinket1", k, { tab: "item", q: "seal of the dawn", hide: { pvp: true, gone: true, notsim: true }, why: new Set() }, "phase1");
+  assert.match(html, /Works only: .*Undead/);
+});

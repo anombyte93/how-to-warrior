@@ -37,3 +37,9 @@ test("bosses: a time after the usual kill is struck out and explained; an item t
   assert.match(h, /class='late'>~2:15/); assert.match(h, /Struck-out times/); assert.doesNotMatch(h, /class='late'>~1:15/); assert.ok((h.match(/worse on your gear|only with the whole set/g) || []).length === b.swaps.length - 1); assert.ok(h.indexOf("+12.0 DPS") < h.indexOf("&minus;9.0 DPS"));
   for (const x of all) assert.doesNotMatch(F.guide(g, items, x.key, {}), /<ul class='qs'><\/ul>/, x.key);
 });
+test("boss page: the raid kit's best changes here by day and at night, from the fight's own conditions", () => {
+  const b = g.fights.flatMap(r => r.bosses).find(x => x.key === "hyjal_bandalar"); assert.ok(b);
+  const c = (g.cond_kits || {})["boss:hyjal_bandalar"]; assert.ok(c && c.Day && c.Night);
+  const h = F.guide(g, items, b.key, {});
+  assert.match(h, /By day/); assert.match(h, /At night/); assert.match(h, /Eskhandar(&#39;|')s Collar/);
+});

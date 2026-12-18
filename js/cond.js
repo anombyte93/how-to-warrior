@@ -112,11 +112,13 @@
     const time = tod.some(y => { const m = /(\d+)-piece/.exec(String(y.x.c)); return !m || tod.filter(z => z.set === y.set && z.x.c === y.x.c).length >= Number(m[1]); });   // "Night (3-piece set bonus)" needs its three
     return { time, day: time && tod.some(y => !/night/i.test(String(y.x.c)) || /\bday/i.test(String(y.x.c))), area: cs.some(y => y.x.t === "area") };   // day: something other than "at Night"
   }
-  // what the bar adds to the name of a run: "" when none of its kits reads the time of day or the area picked (a boss fight keeps its own area).
+  // The default scenes use Hyjal. The flask also depends on the zone even when no item reads an area.
+  // A named boss keeps its own location. Keep all other zone selections separate.
   // By day a bonus that only works at Night is off, exactly as with no time of day set, so day adds nothing for such a kit.
   function sig(items, c, kits, scene) {
     const r = (kits || []).map(k => reads(items, k)), own = String(scene || "").startsWith("boss:");
-    return (r.some(x => x.time) ? c.night ? "N" : r.some(x => x.day) ? "D" : "" : "") + (!own && c.area && r.some(x => x.area) ? "@" + split(c.area).slice().sort().join(".") : "");
+    const zone = c.area && !sameAreas(c.area, RAID_AREAS[HOME].join("."));
+    return (r.some(x => x.time) ? c.night ? "N" : r.some(x => x.day) ? "D" : "" : "") + (!own && c.area && (zone || r.some(x => x.area)) ? "@" + split(c.area).slice().sort().join(".") : "");
   }
   // every row of the Conditions table: each raid's bosses and trash, then every other key the sims have
   function table(g) {

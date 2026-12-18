@@ -8,7 +8,8 @@ import { open } from "./helpers/page.mjs";
 const require = createRequire(import.meta.url), J = n => JSON.parse(readFileSync(new URL("../data/" + n + ".json", import.meta.url)));
 const C = require("../js/cond.js"), VC = require("../js/view_cond.js"), G = require("../js/view_gear.js"), F = require("../js/view_fights.js"), M = require("../js/model.js"), P = require("../js/plan_runs.js");
 const sim = J("sim"), g = P.enemies(J("guide"), sim), items = J("items"), fx = JSON.parse(readFileSync(new URL("./fixtures/cond_next.json", import.meta.url)));
-const g2 = P.enemies(J("guide"), sim); g2.cond_meta = fx.cond_meta; Object.assign(g2.cond_kits, fx.cond_kits); const items2 = Object.assign({}, items, fx.items);
+const g2 = P.enemies(J("guide"), sim); g2.cond_meta = fx.cond_meta; Object.assign(g2.cond_kits, fx.cond_kits); delete g2.cond_kits.st_undead; // The fixture supplies its own ambiguous st_und row.
+ const items2 = Object.assign({}, items, fx.items);
 const text = h => h.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/&minus;/g, "-").replace(/\s+/g, " "), raid = sc => M.kitOf(M.preset(g, "phase1"), sc).kit;
 const worn = (h, slot) => text(new RegExp("data-slot='" + slot + "'[^>]*aria-label='([^']*)'").exec(h)[1]);
 // the line over the gear, as the page asks for it: the raid kit is on, unchanged
@@ -21,7 +22,7 @@ test("gear: a condition's kit is the raid kit with that sim's changes worn, the 
   assert.match(text(line(g, c, "st")), /Changed for Bandalar \+ Night: Eskhandar's Collar, Breastplate of Glory, Gauntlets of Glory, Eskhandar's Left Claw \+38\.4 DPS/);
   assert.match(text(line(g, C.ofBoss(g, "hyjal_bandalar", false), "st")), /Changed for Bandalar \+ Day: .* \+27\.3 DPS/);
   assert.match(text(line(g, C.fromOpt(g, { mob: "Humanoid" }), "st")), /Changed for Humanoid \+ Night: .* \+33\.1 DPS/); assert.match(text(line(g, C.fromOpt(g, { mob: "Humanoid", night: "0" }), "mt")), /Changed for Humanoid \+ Day: .* \+24\.6 DPS/);
-  assert.match(text(line(g, C.fromOpt(g, { area: "Haunted.Cavernous" }), "mt")), /Changed for Haunted \+ Cavernous: Loop of Lingering Echoes \+7\.3 DPS/, "simmed with no time of day, so none is named"); assert.match(text(line(g, C.fromOpt(g, {}), "st")), /Changed for Night: Eskhandar's Collar, Eskhandar's Left Claw \+5\.6 DPS/);
+  assert.match(text(line(g, C.fromOpt(g, { area: "Haunted.Cavernous" }), "mt")), /Changed for Haunted \+ Cavernous \+ Night: Loop of Lingering Echoes \+7\.3 DPS/, "the completed matrix now includes Night"); assert.match(text(line(g, C.fromOpt(g, {}), "st")), /Changed for Night: Eskhandar's Collar, Eskhandar's Left Claw \+5\.6 DPS/);
   assert.doesNotMatch(line(g, c, "st"), /data-condwear|hyjal_|boss:/);
 });
 test("gear: every kit the sims recommend can be worn: each item in a slot it fits, no ring or trinket twice", () => {
@@ -34,7 +35,7 @@ test("gear: every kit the sims recommend can be worn: each item in a slot it fit
 test("gear: simmed with no change, and not simmed yet, are two different sentences", () => {
   const same = "Simmed for these conditions: the kit stays as it is.", none = "Not simmed for these conditions yet.";
   const g0 = Object.assign({}, g, { cond_kits: Object.fromEntries(Object.entries(g.cond_kits).filter(([k]) => k !== "boss:hyjal_kathris")), cond_meta: Object.assign({}, g.cond_meta, { ran: g.cond_meta.ran.filter(k => k !== "boss:hyjal_kathris") }) });
-  assert.ok(text(line(g, C.ofBoss(g, "hyjal_kathris", true), "st")).includes(same)); assert.ok(text(line(g2, C.ofBoss(g2, "onyxia", false), "st")).includes(same)); assert.ok(text(line(g, C.fromOpt(g, { night: "0" }), "st")).includes(same)); assert.ok(text(line(g, C.fromOpt(g, {}), "mt")).includes(same)); assert.ok(text(line(g, C.fromOpt(g, { mob: "Undead" }), "st")).includes(same));
+  assert.ok(text(line(g, C.ofBoss(g, "hyjal_kathris", true), "st")).includes(same)); assert.ok(text(line(g2, C.ofBoss(g2, "onyxia", false), "st")).includes(same)); assert.ok(text(line(g, C.fromOpt(g, { night: "0" }), "st")).includes(same)); assert.ok(text(line(g, C.fromOpt(g, {}), "mt")).includes(same)); assert.ok(text(line(g, C.fromOpt(g, { mob: "Undead", night:"0" }), "st")).includes(same));
   assert.ok(text(line(g0, C.ofBoss(g0, "hyjal_kathris", true), "st")).includes(none)); assert.ok(text(line(g, C.fromOpt(g, { mob: "Undead", area: "Snowy" }), "st")).includes(none)); assert.ok(text(line(g, C.fromOpt(g, { mob: "Orc" }), "st")).includes(none));
   for (const h of [line(g, C.ofBoss(g, "hyjal_kathris", true), "st"), line(g0, C.ofBoss(g0, "hyjal_kathris", true), "st")]) { assert.doesNotMatch(h, /data-condwear/); assert.ok(!text(h).includes(same) || !text(h).includes(none)); }
   assert.equal(line(g, C.fromOpt(g, {}), "st", { tank: true }), "", "tank kits are not Fury sims");
@@ -54,12 +55,16 @@ const baked = (() => { const b = J("bake"); for (const key of C.keys(g)) for (co
     for (const sc of ["one", "two", "pack", "adds"]) { const n = i + "|" + sc + "|base" + (Object.keys(s).length ? "|" + JSON.stringify(s) : ""); b.runs[n] = b.runs[n] || [x.v.dps, 1]; } } } return b; })();
 const count = p => { p.fire("click", "tab", "settings"); const gains = (p.html("settings").match(/class='gn/g) || []).length; p.fire("click", "tab", "gear"); return [gains, (p.html("types").match(/DPS<\/b>|tie/g) || []).length]; };
 test("gear page: a conditions kit with no numbers made ahead of time is offered, not worn, so the page keeps its numbers", async () => {
-  const day = await open("night=0"), p = await open(""), was = count(day); assert.deepEqual(was, [44, 6], "the numbers made ahead of time for the raid kit"); assert.deepEqual(count(p), was, "Night is on, and nothing is lost");
+  const missing = J("bake"), v = C.at(g, "st", "Night").v;
+  const slot = missing.kits.indexOf(P.key(C.apply(items, raid("st"), v)));
+  for (const k of Object.keys(missing.runs)) if (k.startsWith(slot+"|one|base")) delete missing.runs[k];
+  const data = { bake: missing };
+  const day = await open("night=0", {data}), p = await open("", {data}), was = count(day); assert.deepEqual(was, [44, 6], "the numbers made ahead of time for the raid kit"); assert.deepEqual(count(p), was, "Night is on, and nothing is lost");
   assert.equal(p.opts().night, "1"); assert.equal(worn(p.html("cols"), "neck"), "Neck: " + items[raid("st").neck[0]].n); assert.equal(p.opts().k, undefined); assert.doesNotMatch(p.html("cols"), /class='slot cond'/);
   assert.match(text(p.html("cols")), /Recommended for Night: Eskhandar's Collar, Eskhandar's Left Claw \+5\.6 DPS/); assert.match(p.html("cols"), /data-condwear>Wear recommended kit</); assert.match(text(p.html("cols")), /Numbers for this kit are not made ahead of time: wear it, then work them out\./);
   assert.match(text(p.html("side")), /119\d\.\d DPS, one boss Best in slot/);
   p.fire("click", "condwear"); assert.equal(worn(p.html("cols"), "neck"), "Neck: Eskhandar's Collar"); assert.ok(p.opts().k, "worn because you asked: it is in the address"); assert.match(text(p.html("cols")), /You wear the recommended kit for Night/); assert.match(text(p.html("side")), /1199\.5 DPS, one boss, at night/);
-  const q = await open(p.hash()); assert.equal(worn(q.html("cols"), "neck"), "Neck: Eskhandar's Collar"); p.fire("click", "night", "0"); assert.equal(worn(p.html("cols"), "neck"), "Neck: Eskhandar's Collar", "a kit you chose stays");
+  const q = await open(p.hash(), {data}); assert.equal(worn(q.html("cols"), "neck"), "Neck: Eskhandar's Collar"); p.fire("click", "night", "0"); assert.equal(worn(p.html("cols"), "neck"), "Neck: Eskhandar's Collar", "a kit you chose stays");
   const a = await open("", { data: { bake: baked } }); assert.equal(worn(a.html("cols"), "neck"), "Neck: Eskhandar's Collar", "with its numbers made, the kit is worn by itself"); assert.match(text(a.html("cols")), /Changed for Night/); assert.doesNotMatch(a.html("cols"), /data-condwear|not made ahead of time/); assert.equal(a.opts().k, undefined);
 });
 test("gear page: the raid kit follows the bar, and says what changed", async () => {
@@ -70,9 +75,9 @@ test("gear page: the raid kit follows the bar, and says what changed", async () 
   assert.match(text(p.html("cols")), /Changed for Bandalar \+ Night: .*Gauntlets of Glory.* \+38\.4 DPS/); assert.equal(worn(p.html("cols"), "hands"), "Hands: Gauntlets of Glory"); assert.equal(p.opts().k, undefined);
   p.fire("change", "cond", "mob", { value: "" }); p.fire("change", "cond", "area", { value: "" }); p.fire("change", "simopt", "scene", { value: "adds" }); assert.match(text(p.html("cols")), /Simmed for these conditions: the kit stays as it is\./); assert.equal(worn(p.html("cols"), "neck"), "Neck: " + items[raid("mt").neck[0]].n);
   p.fire("change", "cond", "mob", { value: "Orc" }); assert.match(text(p.html("cols")), /Not simmed for these conditions yet\./); p.fire("change", "cond", "mob", { value: "" });
-  p.fire("change", "cond", "area", { value: "Haunted.Cavernous" }); assert.match(text(p.html("cols")), /Changed for Haunted \+ Cavernous: Loop of Lingering Echoes \+7\.3 DPS/); assert.equal(worn(p.html("cols"), "finger1"), "Ring: Loop of Lingering Echoes");
+  p.fire("change", "cond", "area", { value: "Haunted.Cavernous" }); assert.match(text(p.html("cols")), /Changed for Haunted \+ Cavernous \+ Night: Loop of Lingering Echoes \+7\.3 DPS/); assert.equal(worn(p.html("cols"), "finger1"), "Ring: Loop of Lingering Echoes");
   const q = await open(p.hash(), { data: { bake: baked } }); assert.equal(worn(q.html("cols"), "finger1"), "Ring: Loop of Lingering Echoes"); assert.equal(q.hash(), p.hash());
-  p.fire("click", "preset", "pre_now"); assert.doesNotMatch(text(p.html("cols")), /Changed for/); assert.match(text(p.html("cols")), /For the raid best-in-slot kit, Haunted \+ Cavernous: Loop of Lingering Echoes \+7\.3 DPS/); assert.equal(p.opts().k, undefined);
+  p.fire("click", "preset", "pre_now"); assert.doesNotMatch(text(p.html("cols")), /Changed for/); assert.match(text(p.html("cols")), /For the raid best-in-slot kit, Haunted \+ Cavernous \+ Night: Loop of Lingering Echoes \+7\.3 DPS/); assert.equal(p.opts().k, undefined);
   p.fire("click", "preset", "tank_main"); assert.doesNotMatch(text(p.html("cols")), /Changed for|Recommended|simmed/i);
 });
 test("gear page: your own swaps and an imported kit stay as they are when the conditions change", async () => {

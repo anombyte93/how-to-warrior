@@ -31,7 +31,7 @@ test("Staying alive ranks by DPS plus what the swap's health and armour are wort
 });
 test("the control says dead is 0 DPS, in the player's own terms, with a recommendation per boss", () => {
   const kit = kitOf("phase1"), ui = { tab: "item", q: "", hide: NO, danger, surv: "", alive: null }, h = G.aliveCtl(g, items, kit, ui, "phase1");
-  assert.match(h, /Dead is 0 DPS/); assert.match(h, /give up 2 DPS for the 20 Stamina of the 2-set PvP bonus/); assert.match(h, /Recommended when you do not know the boss: 2/); assert.match(h, /data-alive/);
+  assert.match(h, /Dead is 0 DPS/); assert.match(h, /give up 2 DPS for 20 Stamina/); assert.match(h, /no PvP set is in this kit/); assert.match(h, /Recommended when you do not know the boss: 2/); assert.match(h, /data-alive/);
   const on = G.aliveCtl(g, items, kit, Object.assign({}, ui, { surv: "onyxia" }), "phase1"); assert.match(on, /Recommended for Onyxia: 4\. 17% of Fury warriors died/);
   const low = Object.keys(danger).find(k => danger[k].tier === "low"), hi = Object.keys(danger).find(k => danger[k].tier === "high" && danger[k].rate < 3.5);
   assert.match(G.aliveCtl(g, items, kit, Object.assign({}, ui, { surv: low }), "phase1"), /: 1\./); assert.match(G.aliveCtl(g, items, kit, Object.assign({}, ui, { surv: hi }), "phase1"), /: 3\./);

@@ -30,7 +30,7 @@ test("ranking: ten kits or fewer, best first, every kit really different from th
     const r = K.rows(g, pool, s); assert.ok(r.length >= 3 && r.length <= 10, pool + s + r.length);
     r.forEach((x, i) => { if (!i) return; assert.ok(x.dps <= r[i - 1].dps); assert.ok(K.diff(r[0].kit, x.kit).length >= 2); });
   }
-  assert.equal(K.rows(g, "raid", "st")[0].dps, pre("phase1").kits.st.dps);
+  const p1 = pre("phase1").kits.st; if (p1.tie === undefined) assert.equal(K.rows(g, "raid", "st")[0].dps, p1.dps); else assert.ok(K.rows(g, "raid", "st")[0].dps - p1.dps < 3);   /* tie rule: the pack kit on one boss too when within 3 */
 });
 test("estimate: untouched preset shows its simmed DPS; a swap moves it by the measured gap", () => {
   const p = pre("phase1"), kit = M.copy(p.kits.st.kit); assert.deepEqual(M.estimate(g, p, "st", kit), { dps: p.kits.st.dps, changed: 0, unknown: 0 });
@@ -145,4 +145,9 @@ test("setups: save per fight, junk dropped, compare lists the swaps, marks list 
   assert.match(h, /Your setups/); assert.match(h, /are the same kit/);
   const h2 = VS.render(g, items, VS.add(l, "Raid", "", "st", b), a, "st", "", [0, 2], [], {}); assert.match(h2, /to change/);
   assert.match(h, /Mark your items \(1 /); assert.match(h, /value='never' selected/);
+});
+test("kit notes: each ready-made raid slot says why, and the off hand names the Humanoid exception", () => {
+  const n = g.kit_notes.phase1.st; assert.ok(Object.keys(n).length >= 14); assert.match(n.oh, /Rumination/); assert.match(n.oh, /Humanoid/);
+  const k = pre("phase1").kits; assert.equal(M.id(k.st.kit, "oh"), M.id(k.mt.kit, "oh"));
+  const h = G.columns(g, items, k.st.kit, k.st.kit, {}, n); assert.match(h, /class='kn'/);
 });

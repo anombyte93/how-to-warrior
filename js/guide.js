@@ -101,7 +101,7 @@
   }
   function drawGear() {
     const ds = diffs(), marks = {}; for (const d of ds) for (const s of d.diff.slots) marks[s] = marks[s] || d.diff.key;
-    put("cols", aliveBar() + G.columns(g, items, kit, base(), marks)); put("presets", G.presets(g, opt.p, !!imp, kitDps())); put("rank", K.render(g, items, opt.pool, opt.scen, kit, preset())); drawTypes(); drawWhy(); drawSetups();
+    put("cols", aliveBar() + G.columns(g, items, kit, base(), marks, dirty() || opt.p === "mine" ? null : U.own(U.own(g.kit_notes || {}, opt.p) || {}, opt.scen))); put("presets", G.presets(g, opt.p, !!imp, kitDps())); put("rank", K.render(g, items, opt.pool, opt.scen, kit, preset())); drawTypes(); drawWhy(); drawSetups();
   }
   // your setups and item marks, kept in this browser (view_setups.js)
   const SETS = "htw-setups", MARKS = "htw-marks", load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (_) { return d; } };

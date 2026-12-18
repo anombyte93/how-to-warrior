@@ -25,8 +25,9 @@
       "<span class='tx'><span class='nm q" + (it.q || 0) + "'>" + U.esc(it.n || M.LABEL[s]) + "</span><span class='en'>" + U.esc(enchName(g, it, en)) + "</span><span class='tg'>" + (it.n ? chips(it) : "") + "</span></span></button>";
   }
   // marks = { slot: key } where our pre-raid pick differs from another guide
-  function columns(g, items, kit, base, marks) {
-    const one = s => { const m = U.own(marks || {}, s); return "<div class='slotw'>" + slotBtn(g, items, kit, base, s) + (m ? "<button type='button' class='whyb' data-why='" + U.esc(m) + "' aria-label='Why our " + M.LABEL[s].toLowerCase() + " is different'>Why this is different</button>" : "") + (s === "feet" && (kit.feet || [])[1] === 1887 ? "<small class='bootn'>Run speed instead costs about 4 DPS. Worth it, we think, on fights with a lot of walking.</small>" : "") + "</div>"; };
+  // notes: { slot: one line } why the ready-made kit wears this item (guide.json kit_notes), shown while it is unchanged
+  function columns(g, items, kit, base, marks, notes) {
+    const one = s => { const m = U.own(marks || {}, s), nt = U.own(notes || {}, s); return "<div class='slotw'>" + slotBtn(g, items, kit, base, s) + (nt ? "<small class='kn'>" + U.esc(nt) + "</small>" : "") + (m ? "<button type='button' class='whyb' data-why='" + U.esc(m) + "' aria-label='Why our " + M.LABEL[s].toLowerCase() + " is different'>Why this is different</button>" : "") + (s === "feet" && (kit.feet || [])[1] === 1887 ? "<small class='bootn'>Run speed instead costs about 4 DPS. Worth it, we think, on fights with a lot of walking.</small>" : "") + "</div>"; };
     return "<div class='cols'><div class='gmain'><div class='g2'><div class='gcol'>" + LEFT.map(one).join("") + "</div><div class='gcol right'>" + RIGHT.map(one).join("") + "</div></div><div data-sec='why'></div><div data-sec='types'></div></div><aside class='rank' aria-label='Kits'><h3 id='kits'>Our kits <small class='muted'>on one boss</small></h3><div data-sec='presets' class='presets'></div><div data-sec='rank'></div></aside></div>";
   }
   function presets(g, cur, mine, dps) {   // dps = { preset key: DPS on one boss in our own sim }
@@ -109,7 +110,7 @@
   // a boss's danger in the logs gives the recommendation (a proposal: low 1, medium 2, high 3, the deadliest 4)
   const recOf = d => !d ? 2 : d.rate >= 3.5 ? 4 : { low: 1, medium: 2, high: 3 }[d.tier] || 2;
   function alive(g, items, kit, ui) { const d = (ui.danger || {})[ui.surv], rec = recOf(d); return { n: ui.alive == null ? rec : ui.alive, rec, d, ref: M.twoSet(g, items, kit), mix: U.own(g.school_mix || {}, ui.surv || "") || null }; }
-  const aliveText = a => "<b>Dead is 0 DPS.</b> " + (a.n ? "You would give up " + a.n + " DPS for the 20 Stamina of the 2-set PvP bonus (" + n0(M.TWO) + " health). Armour and resistances count as effective health: health divided by the share of damage that still lands. Each swap shows both; pick a boss to weigh them by what hits you there." : "Off: swaps are ranked by DPS alone.");
+  const aliveText = a => "<b>Dead is 0 DPS.</b> " + (a.n ? "You would give up " + a.n + " DPS for 20 Stamina (" + n0(M.TWO) + " health), what a PvP 2-set bonus gives. That is a yardstick: no PvP set is in this kit. Armour and resistances count as effective health: health divided by the share of damage that still lands. Each swap shows both; pick a boss to weigh them by what hits you there." : "Off: swaps are ranked by DPS alone.");
   function aliveRec(g, ui, a) {
     const b = ui.surv && g.fights.flatMap(r => r.bosses).find(x => x.key === ui.surv), nm = b ? b.name.replace(/ \(.*/, "") : "";
     return "Recommended " + (a.d ? "for " + U.esc(nm) + ": " + a.rec + ". " + a.d.deaths + "% of Fury warriors died there in the logs" + (a.d.low ? " (few logs)" : "") + "." : "when you do not know the boss: " + a.rec + ".") + (a.n !== a.rec ? " <button type='button' class='lnk' data-aliverec>Use " + a.rec + "</button>" : "");

@@ -66,7 +66,7 @@ test("conditions table: every boss and trash of every raid, with its enemy type,
   const b = row(h, "condboss", "hyjal_bandalar"); assert.match(text(b), /Eskhandar's Collar \+ Eskhandar's Pelt \+ Eskhandar's Left Claw \(\+22\.5\), then Shoulders of Glory/); assert.match(text(b), /Day:.*Night:/);
   assert.equal(cellOf(row(h, "condboss", "hyjal_kathris"), "Night"), "simmed, no change"); assert.equal(cellOf(row(h, "condboss", "hyjal_nythus"), "Day"), "simmed, no change");
   for (const k of Object.keys(g.cond_kits).filter(k => !k.startsWith("boss:"))) row(h, "condkey", k);
-  assert.match(text(row(h, "condkey", "st_hum")), /One boss.*Humanoid.*Any/); assert.match(text(row(h, "condkey", "zone:barrow:mt")), /Boss \+ adds.*The Barrow Deeps.*Haunted \+ Cavernous/); assert.equal(cellOf(row(h, "condkey", "zone:barrow:mt"), "Day"), "+7.3");
+  assert.match(text(row(h, "condkey", "st_hum")), /One boss.*Humanoid.*Forest and Grassland \+ Mountainous/); assert.match(text(row(h, "condkey", "zone:barrow:mt")), /Boss \+ adds.*The Barrow Deeps.*Haunted \+ Cavernous/); assert.equal(cellOf(row(h, "condkey", "zone:barrow:mt"), "Day"), "+7.3");
   assert.doesNotMatch(text(h), /boss:|zone:|st_hum|mt_hum|hyjal_|MobType|undefined|NaN/); assert.match(text(h), /3 DPS/);
 });
 test("conditions table: with the coming data, every key the sim ran is a row; no change and not simmed yet are different words", () => {
@@ -89,7 +89,7 @@ test("conditions table: the row and the time of day now in use are marked, and a
   assert.equal((h.match(/aria-current='true'/g) || []).length, 1); assert.match(row(VC.section(g, items, C.fromOpt(g, { mob: "Humanoid" }), "mt"), "condkey", "mt_hum"), /aria-current='true'/);
   assert.equal((VC.section(g, items, C.fromOpt(g, { mob: "Humanoid", area: "Snowy" }), "st").match(/aria-current='true'/g) || []).length, 0);
   const p = await open("tab=settings"); assert.match(p.html("settings"), /data-condboss='onyxia'/); assert.ok(p.html("settings").indexOf("condsec") < p.html("settings").indexOf("Consumables"));
-  p.fire("click", "condkey", "mt_hum", { dataset: { tod: "Day" }, also: ["[data-tod]"] }); assert.match(text(p.bar("settings")), /Humanoid, any area, Day/); assert.equal(p.opts().scene, "adds"); assert.match(row(p.html("settings"), "condkey", "mt_hum"), /aria-current='true'/);
+  p.fire("click", "condkey", "mt_hum", { dataset: { tod: "Day" }, also: ["[data-tod]"] }); assert.match(text(p.bar("settings")), /Humanoid, Forest and Grassland \+ Mountainous, Day/, "the row was simmed in Hyjal Summit, and loads that area"); assert.equal(p.opts().scene, "adds"); assert.match(row(p.html("settings"), "condkey", "mt_hum"), /aria-current='true'/);
   p.fire("click", "condboss", "barrow_amethrax"); assert.match(text(p.bar("settings")), /Giant, Haunted \+ Cavernous, Day.*Amethrax/); assert.match(row(p.html("settings"), "condboss", "barrow_amethrax"), /aria-current='true'/);
   p.fire("click", "tab", "fights"); assert.match(p.html("boss"), /data-wear='barrow_amethrax'/, "the boss guide opens on the same boss");
 });

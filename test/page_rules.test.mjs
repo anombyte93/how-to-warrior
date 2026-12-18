@@ -21,7 +21,8 @@ function everything() {
   for (const s of M.SLOTS) for (const tab of ["item", "ench"]) parts.push(G.picker(g, items, "st", s, kit, { tab, q: "", hide: NOHIDE }));
   for (const x of ["raid", "pre"]) for (const s of ["st", "mt"]) parts.push(K.render(g, items, x, s, kit));
   for (const r of g.fights) { parts.push(F.strip(g, r.raid, "")); for (const b of r.bosses) parts.push(F.guide(g, items, b.key, {}), F.guide(g, items, b.key, { dps: 1000, gains: {}, who: "x" }), V.fight(g, b.key, "intercept"), V.fight(g, b.key, "charge")); }
-  for (const c of [Cn.fromOpt(g, {}), Cn.ofBoss(g, "hyjal_bandalar", false), Cn.fromOpt(g, { mob: "Orc", area: "Snowy", night: "0" })]) parts.push(VC.bar(g, c), VC.section(g, items, c, "st"), VC.section(g, items, c, "mt", { cond: true }));   // the Conditions bar and table
+  for (const c of [Cn.fromOpt(g, {}), Cn.ofBoss(g, "hyjal_bandalar", false), Cn.fromOpt(g, { mob: "Orc", area: "Snowy", night: "0" })]) for (const sc of ["st", "mt"]) { const n = Cn.now(g, c, sc), base = M.kitOf(M.preset(g, "phase1"), sc).kit, rec = n.state === "kit" ? Cn.apply(items, base, n.v) : null, info = { state: n.state, v: n.v, rec, plain: base, worn: base };   // the Conditions bar, table and gear line
+    parts.push(VC.bar(g, c), VC.section(g, items, c, sc, { cond: sc === "mt" }), VC.gearLine(g, items, c, info), VC.gearLine(g, items, c, Object.assign({ shown: true }, info)), VC.gearLine(g, items, c, Object.assign({ other: true }, info)), G.columns(g, items, rec || base, base, {}, {}, { neck: true }), G.picker(g, items, sc, "neck", base, { tab: "item", q: "", hide: NOHIDE, cond: c })); }
   return parts.join("\n");
 }
 test("page: every img src, background and iframe host is allowlisted", () => {

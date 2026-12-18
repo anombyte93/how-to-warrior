@@ -3,8 +3,8 @@
 (function () {
   "use strict";
   const W = window.WowsimsLink, U = window.GuideUI, M = window.GuideModel, G = window.ViewGear, K = window.ViewRank, T = window.ViewTalents, V = window.ViewRotation, F = window.ViewFights, VS = window.ViewSetups,
-    D = window.ViewGuide, X = window.ViewSim, Y = window.ViewWalk, C2 = window.SimCore, S = window.Setup, P = window.PlanRuns, Why = window.Why, N = window.ViewWhy, Q = window.Quiz, Z = window.ViewQuiz, RW = window.RotationWords, C = window.Cond, VC = window.ViewCond;
-  const STORE = "htw-import", PAGES = ["gear", "settings", "talents", "rotation", "results", "stats", "fights", "quiz", "guide"];
+    D = window.ViewGuide, X = window.ViewSim, Y = window.ViewWalk, C2 = window.SimCore, S = window.Setup, P = window.PlanRuns, Why = window.Why, N = window.ViewWhy, Q = window.Quiz, Z = window.ViewQuiz, RW = window.RotationWords, C = window.Cond, VC = window.ViewCond, AR = window.ViewArms;
+  const STORE = "htw-import", PAGES = ["gear", "settings", "talents", "rotation", "results", "stats", "fights", "quiz", "guide", "arms"];
   const OLD = { overview: "guide", sim: "gear", races: "guide", tips: "rotation" };             // tabs that moved, so old links still open
   const phone = window.matchMedia("(max-width: 860px)").matches;
   let ready = false, g, items, study, walk, quizData, danger, simData, refs, bake, strategy = {}, imp = null, kit = null, slot = null;
@@ -173,7 +173,7 @@
   function changed() { simSt.stale = !!simSt.res; refresh(); }                                     // gear or settings moved: the big number is no longer about them
   const wear = k => { kit = M.copy(k); changed(); };
   function setScene(v) { const was = dirty(); simOpt.scene = X.SCENES.some(s => s[0] === v) ? v : "one"; opt.scen = simOpt.scene === "pack" || simOpt.scene === "adds" ? "mt" : "st"; if (tank()) opt.scen = "st"; if (!was) kit = M.copy(base()); }
-  function drawAll() { drawSide(); drawRotation(); put("talents", T.render(g, opt.talents)); drawQuiz(); drawGuide(); put("credits", D.credits + D.made(study)); show(opt.tab); }
+  function drawAll() { drawSide(); drawRotation(); put("talents", T.render(g, opt.talents)); drawQuiz(); drawGuide(); put("arms", AR.render(g, items)); put("credits", D.credits + D.made(study)); show(opt.tab); }
 
   async function runSim() {
     if (simSt.busy || tank()) return; const sk = here(), worn = M.copy(kit), o = O(), name = (dirty() ? "Your swaps" : preset().label) + ", " + X.label(o) + (spec() === "ibr" ? ", old talents" : "");

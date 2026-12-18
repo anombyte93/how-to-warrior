@@ -4,7 +4,7 @@
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
 const ROOT = new URL("../../", import.meta.url), read = p => readFileSync(new URL(p, ROOT), "utf8");
-const PAGES = ["gear", "settings", "talents", "rotation", "results", "stats", "fights", "quiz", "guide"];
+const PAGES = ["gear", "settings", "talents", "rotation", "results", "stats", "fights", "quiz", "guide", "arms"];
 // only what the page looks up by name exists; anything else is "not on the page", as in a browser before it is drawn
 const KNOWN = /^(\[data-sec='[\w-]+'\]|#(picker|import|paste|read|forget|why|about)( \.opts)?|\.tabsbar( \[aria-selected='true'\])?|\[data-page='\w+'\] \[data-sec\])$/;
 function el(extra) {

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { open } from "./helpers/page.mjs";
-const SECS = { gear: ["cols", "presets", "rank", "setups"], settings: ["settings"], talents: ["talents"], rotation: ["rotation"], results: ["results"], stats: ["stats"], fights: ["fights", "boss"], quiz: ["quiz"], guide: ["guide"] };
+const SECS = { gear: ["cols", "presets", "rank", "setups"], settings: ["settings"], talents: ["talents"], rotation: ["rotation"], results: ["results"], stats: ["stats"], fights: ["fights", "boss"], quiz: ["quiz"], guide: ["guide"], arms: ["arms"] };
 const clean = (h, at) => { for (const w of ["undefined", "NaN", "[object"]) assert.ok(!h.includes(w), at + ": " + w + " in ..." + h.slice(Math.max(0, h.indexOf(w) - 100), h.indexOf(w) + 30)); };
 test("page: every tab draws from the real data files, on a wide screen and on a phone", async () => {
   for (const phone of [false, true]) { const p = await open("", { phone });

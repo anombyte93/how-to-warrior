@@ -174,3 +174,10 @@ test("a conditional item says what it needs in the picker", () => {
   const html = G.pickerList(g, items, "st", "trinket1", k, { tab: "item", q: "seal of the dawn", hide: { pvp: true, gone: true, notsim: true }, why: new Set() }, "phase1");
   assert.match(html, /Works only: .*Undead/);
 });
+test("the ranking and its set pairs draw for every Fury kit, and weapon pairs keep their own field", () => {
+  for (const p of g.presets.filter(x => x.group !== "Tank")) for (const s of ["st", "mt"]) {
+    const h = K.render(g, items, "raid", s, p.kits.st.kit, p); assert.match(h, /class='ladder'/);
+  }
+  assert.ok(g.weapon_pairs && g.weapon_pairs.phase1 && Array.isArray(g.weapon_pairs.phase1.st[0]));
+  for (const l of Object.values(g.pairs || {})) for (const v of Object.values(l)) for (const x of v) assert.ok(x.items && !Array.isArray(x), "pairs holds set pairs, not weapon pairs");
+});

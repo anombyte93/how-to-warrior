@@ -3,13 +3,13 @@
 (function () {
   "use strict";
   const W = window.WowsimsLink, U = window.GuideUI, M = window.GuideModel, G = window.ViewGear, K = window.ViewRank, T = window.ViewTalents, V = window.ViewRotation, F = window.ViewFights, VS = window.ViewSetups,
-    D = window.ViewGuide, X = window.ViewSim, Y = window.ViewWalk, C2 = window.SimCore, S = window.Setup, P = window.PlanRuns, Why = window.Why, N = window.ViewWhy, Q = window.Quiz, Z = window.ViewQuiz, RW = window.RotationWords;
+    D = window.ViewGuide, X = window.ViewSim, Y = window.ViewWalk, C2 = window.SimCore, S = window.Setup, P = window.PlanRuns, Why = window.Why, N = window.ViewWhy, Q = window.Quiz, Z = window.ViewQuiz, RW = window.RotationWords, C = window.Cond, VC = window.ViewCond;
   const STORE = "htw-import", PAGES = ["gear", "settings", "talents", "rotation", "results", "stats", "fights", "quiz", "guide"];
   const OLD = { overview: "guide", sim: "gear", races: "guide", tips: "rotation" };             // tabs that moved, so old links still open
   const phone = window.matchMedia("(max-width: 860px)").matches;
   let ready = false, g, items, study, walk, quizData, danger, simData, refs, bake, strategy = {}, imp = null, kit = null, slot = null;
-  const opt = { tab: "gear", p: "phase1", scen: "st", scene: "", pool: "raid", talents: "spec", rot: "st", raid: "Hyjal Summit", boss: "", rb: "", pull: "intercept", quiz: "", s: "", k: "", w: "" };
-  const ui = { tab: "item", q: "", shut: phone ? { drawer: true, attr: true, phys: true, def: true, sets: true, buy: true } : {}, hide: { raid: false, pvp: true, exalted: true, unseen: false, gone: true, notsim: true }, why: new Set(), surv: "", alive: null, danger: null };
+  const opt = { tab: "gear", p: "phase1", scen: "st", scene: "", pool: "raid", talents: "spec", rot: "st", raid: "Hyjal Summit", boss: "", rb: "", pull: "intercept", quiz: "", s: "", k: "", w: "", night: "1", mob: "", area: "", cb: "" };   // night, mob, area: the Conditions bar; cb: the boss they were taken from
+  const ui = { tab: "item", q: "", shut: phone ? { drawer: true, attr: true, phys: true, def: true, sets: true, buy: true, cond: true } : {}, hide: { raid: false, pvp: true, exalted: true, unseen: false, gone: true, notsim: true }, why: new Set(), surv: "", alive: null, danger: null };
   const press = { stance: "zerk", rend: true, targets: 1, targetPct: 100, rage: 40, ready: { bloodthirst: true, reckless_swings: false }, proc: {} };
   const walkSt = { mode: "fight", i: 0, level: 4, guess: false, shown: false }, quizSt = { n: 20, kinds: [], qs: null };
   const simOpt = Object.assign({}, C2.DEFAULTS), simSt = { res: null, base: null, busy: false, log: [] };
@@ -27,8 +27,13 @@
   function mineKit(sc) { const b = M.preset(g, "phase1"), e = M.estimate(g, b, sc, imp.kit, items); return { kit: imp.kit, dps: e.dps }; }
   const base = () => M.kitOf(preset(), opt.scen).kit, tank = () => preset().group === "Tank", dirty = () => M.pack(kit) !== M.pack(base());
   const who = () => (dirty() ? "your swaps on " : "") + preset().label;
+  // ---- conditions: day or night, enemy type, area (cond.js). The enemy type is the sim's own "Enemy" too, so one list sets both.
+  let cond = C.DEFAULT;
+  function setCond(next) { cond = next; ui.cond = cond; simOpt.set = Object.assign({ cons: {}, buffs: {} }, simOpt.set, { mob: C.mobKey(cond.mob) }); if (S.isDefault(simOpt.set)) simOpt.set = null; }
+  function pickBoss(k, night) { const c = C.ofBoss(g, k, night === undefined ? cond.night : night); if (!c) return false; setCond(c); opt.boss = k; opt.raid = C.boss(g, k).r.raid; return true; }
+  const drawBars = () => document.querySelectorAll("[data-condbar]").forEach(x => { x.innerHTML = x.closest("section").dataset.page === opt.tab ? VC.bar(g, cond) : ""; });   // one bar, on the open tab
   function save() {
-    opt.k = dirty() ? M.pack(kit) : ""; opt.scene = simOpt.scene === "one" ? "" : simOpt.scene; opt.s = X.toLink(simOpt);
+    Object.assign(opt, C.toOpt(cond)); opt.k = dirty() ? M.pack(kit) : ""; opt.scene = simOpt.scene === "one" ? "" : simOpt.scene; opt.s = X.toLink(simOpt);
     const h = new URLSearchParams(); for (const [k, v] of Object.entries(opt)) if (v) h.set(k, v);
     history.replaceState(null, "", "#" + h);
   }
@@ -80,7 +85,7 @@
   const kitDps = () => Object.fromEntries(g.presets.filter(p => p.group !== "Tank").map(p => [p.key, (got(stateKey(M.kitOf(p, "st").kit, "one", ""), "base") || {}).avg]));
   const drawSide = () => put("side", X.side(g, simOpt, simSt, G.stats(g, items, preset(), opt.scen, kit, ui.shut), tank(), now(), ui.shut));
   function drawOut() { put("simout", X.out(g, simSt, now())); drawInline(); }
-  const drawSettings = () => put("settings", tank() ? "<p class='lead'>Our sim plays Fury only. Pick a Fury kit on the Gear tab.</p>" : X.settings(g, simOpt, simSt, gains()) + X.about);
+  const drawSettings = () => put("settings", tank() ? "<p class='lead'>Our sim plays Fury only. Pick a Fury kit on the Gear tab.</p>" : VC.section(g, items, cond, opt.scen, ui.shut) + X.settings(g, simOpt, simSt, gains()) + X.about);
   const FURY = "<p class='lead'>Our sim plays Fury only. Pick a Fury kit on the Gear tab.</p>";
   const drawResults = () => put("results", tank() && !simSt.res ? FURY : X.result(g, simSt));
   const diffs = () => preset().group === "Pre-raid" ? P.why(kit, refs, items) : [];
@@ -126,7 +131,7 @@
   function drawBoss() {
     const b = F.find(g, opt.boss) || g.fights.find(r => r.raid === opt.raid).bosses[0]; opt.boss = b.key; opt.raid = g.fights.find(r => r.bosses.includes(b)).raid;
     const s = tank() ? null : bossSet(b), a = s && got(s.sk, "base"), gn = {}; if (a) for (const j of s.jobs.slice(1)) { const v = diff(s.sk, j.id); if (v) gn[j.id.slice(2)] = M.same(j.kit, kit) ? "worn" : v; }
-    const html = F.guide(g, items, opt.boss, { dps: a && a.avg, gains: gn, busy: simSt.busy, who: who(), tank: tank(), danger: danger.bosses[b.key], strat: strategy && strategy[b.key] }), was = $("#g-gear");
+    const html = F.guide(g, items, opt.boss, { dps: a && a.avg, gains: gn, busy: simSt.busy, who: who(), tank: tank(), danger: danger.bosses[b.key], strat: strategy && strategy[b.key], night: cond.night }), was = $("#g-gear");
     if (was && shownBoss === opt.boss) { const t = document.createElement("template"); t.innerHTML = html; was.replaceWith(t.content.querySelector("#g-gear")); return; }      // same boss: only its numbers change, so a video keeps playing
     shownBoss = opt.boss; const was0 = $(".faces"), left = was0 ? was0.scrollLeft : 0; put("fights", F.strip(g, opt.raid, opt.boss)); put("boss", html); faceInView(left);
   }
@@ -140,11 +145,11 @@
   const drawQuiz = () => put("quiz", Z.render(g, quizSt, k => { const b = F.find(g, k); return b && Object.assign({}, b, { icon: F.bossIcon(b) }); }, quizUrl()));
   const drawGuide = () => put("guide", D.overview(g, study) + "<h3>Consumables, best first</h3>" + D.worth(g, study) + "<h3>Which race?</h3>" + D.races(study));
   const DRAW = { gear: drawGear, settings: drawSettings, results: drawResults, stats: drawStats, fights: drawBoss };
-  function refresh() { keep(() => { drawSide(); if (DRAW[opt.tab]) DRAW[opt.tab](); }); save(); }                   // the side and the open tab; other tabs draw when opened
+  function refresh() { keep(() => { drawSide(); drawBars(); if (DRAW[opt.tab]) DRAW[opt.tab](); }); save(); }                   // the side and the open tab; other tabs draw when opened
   function show(tab, top) {
     opt.tab = PAGES.includes(tab) ? tab : OLD[tab] || "gear"; document.querySelectorAll("main > section").forEach(s => { s.hidden = s.dataset.page !== opt.tab; });
     document.querySelectorAll(".tabsbar [data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === opt.tab)));
-    if (DRAW[opt.tab]) DRAW[opt.tab](); save(); const b = $(".tabsbar [aria-selected='true']"); 
+    drawBars(); if (DRAW[opt.tab]) DRAW[opt.tab](); save(); const b = $(".tabsbar [aria-selected='true']"); 
     if (top) { const y = $(".tabsbar").parentElement.getBoundingClientRect().top + window.scrollY; window.scrollTo({ top: y < 40 ? 0 : y }); }
   }
   function changed() { simSt.stale = !!simSt.res; refresh(); }                                     // gear or settings moved: the big number is no longer about them
@@ -175,7 +180,7 @@
   function drawPicker() { $("#picker").innerHTML = G.picker(g, items, opt.scen, slot, kit, ui, opt.p); }
   const close = () => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); };
   const walkReset = x => Object.assign(walkSt, { i: 0, shown: false, pick: "", right: 0, tries: 0 }, x);
-  function goBoss(k) { const b = F.find(g, k); if (!b) return; opt.boss = k; opt.raid = g.fights.find(r => r.bosses.includes(b)).raid; show("fights", true); }
+  function goBoss(k) { if (!pickBoss(k)) return; simSt.stale = !!simSt.res; drawSide(); show("fights", true); }
   function openWhy(k) { ui.why.add(k); drawWhy(); const e = $("[data-whyd='" + q(k) + "']"); if (e) { e.scrollIntoView({ behavior: "smooth", block: "start" }); e.querySelector("summary").focus({ preventScroll: true }); } }
 
   // until the data is in, only the tabs answer: the tab you pick is remembered and opens when the page is ready; nothing else can touch data that is not there yet
@@ -234,7 +239,12 @@
     if ((b = at("[data-copy]"))) { const pre = b.previousElementSibling; return copyText(b, pre ? pre.value || pre.textContent : ""); }
     // bosses
     if ((b = at("[data-goboss]"))) return goBoss(b.dataset.goboss);
-    if ((b = at("[data-boss]"))) { opt.boss = b.dataset.boss; drawBoss(); save(); return refocus("[data-boss='" + q(opt.boss) + "']"); }
+    if ((b = at("[data-boss]"))) { if (pickBoss(b.dataset.boss)) changed(); return refocus("[data-boss='" + q(opt.boss) + "']"); }
+    // conditions: the switch, a row of the Settings table (its boss, or its fight and enemy), and its day or night number
+    if ((b = at("[data-night]"))) { setCond(C.change(g, cond, "night", b.dataset.night === "1")); changed(); return refocus("main section:not([hidden]) [data-night='" + b.dataset.night + "']"); }
+    if ((b = at("[data-condboss]"))) { const t = at("[data-tod]"); if (pickBoss(b.dataset.condboss, t ? t.dataset.tod === "Night" : undefined)) changed(); return refocus("[data-condboss='" + q(b.dataset.condboss) + "'] .cn"); }
+    if ((b = at("[data-condkey]"))) { const d = C.desc(g, b.dataset.condkey), t = at("[data-tod]"); if (d.kind !== "generic") return;
+      if (!tank() && opt.scen !== d.scen) setScene(d.scen === "mt" ? "adds" : "one"); setCond(C.clean(g, { night: t ? t.dataset.tod === "Night" : cond.night, mob: d.mob, area: d.area })); changed(); return refocus("[data-condkey='" + q(d.key) + "'] .cn"); }
     if ((b = at("[data-gsec]"))) { const x = $("#g-" + b.dataset.gsec); if (x) x.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if ((b = at("[data-gorot]"))) { opt.rb = b.dataset.gorot; killT = 0; const x = F.find(g, opt.rb); opt.rot = x && RW.forBoss(x).mode || "st"; walkReset(); drawRotation(); show("rotation", true); $("[data-sec='rfight']").scrollIntoView({ block: "start" }); return; }
     // rotation and the press tool
@@ -279,9 +289,10 @@
   document.addEventListener("change", e => {
     if (e.target.matches("[data-surv]")) { const inP = !!e.target.closest("#picker"); ui.surv = e.target.value; ui.alive = null; if ($("#picker").open) drawPicker(); drawGear(); return refocus((inP ? "#picker " : "[data-sec='cols'] ") + "[data-surv]"); }
     if (e.target.matches("[data-mark]")) { const m = marks(); if (e.target.value === "use") delete m[e.target.dataset.mark]; else m[e.target.dataset.mark] = e.target.value; saveTo(MARKS, m); return; }
+    if (e.target.matches("[data-cond]")) { const k = e.target.dataset.cond; if (k !== "mob" && k !== "area") return; setCond(C.change(g, cond, k, e.target.value)); changed(); return refocus("main section:not([hidden]) [data-cond='" + k + "']"); }
     if (e.target.matches("[data-rotboss]")) { opt.rb = e.target.value; killT = 0; drawFight(); save(); return refocus("[data-rotboss]"); }
     const so = e.target.closest("[data-simopt]"); if (!so) return; const k = so.dataset.simopt, v = so.type === "checkbox" ? so.checked : so.value, sel = "[data-simopt='" + k + "']", side = !!so.closest(".side");
-    if (k === "scene") setScene(v); else if (k === "mob") { simOpt.set = Object.assign({ cons: {}, buffs: {} }, simOpt.set, { mob: v }); if (S.isDefault(simOpt.set)) simOpt.set = null; } else simOpt[k] = /^(cleave|secs|n)$/.test(k) ? Number(v) : v;
+    if (k === "scene") setScene(v); else if (k === "mob") setCond(C.change(g, cond, "mob", C.mobLabel(v))); else simOpt[k] = /^(cleave|secs|n)$/.test(k) ? Number(v) : v;
     if (k === "n") return; changed(); refocus((side ? ".side " : "main ") + sel);
   });
   document.addEventListener("input", e => {
@@ -328,6 +339,7 @@
     if (saved) { $("#paste").value = saved; await readGear(saved, false); }
     if (opt.p === "mine" && !imp || opt.p !== "mine" && !g.presets.some(p => p.key === opt.p)) opt.p = "phase1";
     Object.assign(simOpt, X.fromLink(opt.s));
+    const c0 = C.fromOpt(g, opt), m0 = (simOpt.set || {}).mob; setCond(!opt.mob && m0 ? C.change(g, c0, "mob", C.mobLabel(m0)) : c0);   // an older link kept the enemy type with the sim's settings
     simOpt.scene = X.SCENES.some(s => s[0] === opt.scene) ? opt.scene : opt.scen === "mt" ? "adds" : "one"; if (tank()) simOpt.scene = "one"; opt.scen = simOpt.scene === "pack" || simOpt.scene === "adds" ? "mt" : "st";
     quizSt.shared = Q.parse(opt.quiz); if (!quizSt.shared) opt.quiz = ""; kit = M.unpack(opt.k) || M.copy(base()); hideFor(preset().group); ready = true; document.querySelectorAll("main [data-sec]").forEach(x => { if (x.querySelector(".load, [data-retry]")) x.innerHTML = ""; }); drawAll();
   }

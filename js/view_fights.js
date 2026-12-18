@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
   const node = typeof module !== "undefined" && module.exports;
-  const U = node ? require("./ui.js") : root.GuideUI, R = node ? require("./rotation_words.js") : root.RotationWords;
+  const U = node ? require("./ui.js") : root.GuideUI, R = node ? require("./rotation_words.js") : root.RotationWords, C = node ? require("./cond.js") : root.Cond;
   const TYPE_ICON = { Humanoid: "inv_misc_head_human_01", Undead: "spell_shadow_raisedead", Dragonkin: "inv_misc_head_dragon_black",
     Beast: "ability_hunter_pet_wolf", Elemental: "spell_frost_summonwaterelemental", Giant: "ability_racial_avatar" };
   const SLOT = { head: "Head", neck: "Neck", shoulder: "Shoulders", back: "Back", chest: "Chest", wrist: "Wrists", hands: "Hands", waist: "Waist",
@@ -63,11 +63,12 @@
       (st.cb1 ? "<h4>ChaseBoss plan</h4><p class='muted'>These calls on your screen in the fight: copy, then type /cboss import in game and paste.</p><textarea class='cbplan' readonly rows='3'>" + U.esc(st.cb1) + "</textarea><button type='button' class='ghost' data-copy>Copy for ChaseBoss</button>" : "");
   }
   // the raid kit's best changes on this boss under its own conditions (guide.json cond_kits): by day and at night, only where
-  // the climb gained 3 DPS or more; night matters only for Spirit of Eskhandar's 3-piece crit, which doubles
-  function condKits(g, items, b) {
-    const c = (g.cond_kits || {})["boss:" + b.key]; if (!c) return "";
-    const nm = i => U.esc((items[String(i)] || {}).n || String(i)), row = (lab, v) => v ? "<li><b>" + lab + ":</b> " + v.steps.map(s => s[0].map(nm).join(" + ") + " (+" + U.fmt(s[1]) + ")").join(", then ") + ". " + U.fmt(v.dps) + " DPS, " + U.fmt(v.gain) + " more than the raid kit.</li>" : "<li><b>" + lab + ":</b> the raid kit as it is.</li>";
-    return "<h4>Raid kit changes for this boss</h4><p class='muted'>From the raid best-in-slot kit, simmed on this fight with its enemy type and zone. Night is the server's clock; it doubles Spirit of Eskhandar's 3-piece crit.</p><ul class='qs'>" + row("By day", c.Day) + row("At night", c.Night) + "</ul>";
+  // the climb gained 3 DPS or more; night matters only for Spirit of Eskhandar's 3-piece crit, which doubles.
+  // The row for the time of day picked in the Conditions bar is marked; a boss the sim has not done says so (cond.js)
+  function condKits(g, items, b, night) {
+    const tod = night === false ? "Day" : "Night", row = (t, lab) => { const x = C.at(g, "boss:" + b.key, t), v = x.v; return "<li" + (t === tod ? " class='on' aria-current='true'" : "") + "><b>" + lab + ":</b> " +
+      (x.state === "kit" ? U.esc(C.stepWords(items, v)) + ". " + U.fmt(v.dps) + " DPS, " + U.fmt(v.gain) + " more than the raid kit." : x.state === "same" ? "simmed, the raid kit as it is." : "not simmed yet.") + "</li>"; };
+    return "<h4>Raid kit changes for this boss</h4><p class='muted'>From the raid best-in-slot kit, simmed on this fight with its enemy type and zone. Night is the server's clock; it doubles Spirit of Eskhandar's 3-piece crit.</p><ul class='qs ckr'>" + row("Day", "By day") + row("Night", "At night") + "</ul>";
   }
   function guide(g, items, key, mine) {
     const b = typeof key === "string" ? find(g, key) : null; if (!b) return "<p class='lead'>Pick a boss.</p>";
@@ -78,7 +79,7 @@
     const times = (b.timings || []).filter(x => !/log|top kills/i.test(x));
     const mech = b.mechanics.length || times.length ? "<ul class='qs'>" + b.mechanics.map(x => "<li>" + rich(x, b.abilities) + "</li>").join("") + "</ul>" + (times.length ? "<h4>When things happen</h4><ul class='qs'>" + times.map(x => "<li>" + late(x, b) + "</li>").join("") + "</ul>" + (times.some(x => late(x, b).includes("class='late'")) ? "<p class='muted'>Struck-out times come after the usual kill at " + U.mmss(b.kill_s) + ". You only see them if the kill is slower.</p>" : "") : "") : "";
     const gear = "<p>Every number here is your own gear on this boss, in our sim.</p><div class='mine' aria-live='polite'>" + (m.tank ? "<p class='muted'>Our sim plays Fury only. Pick a Fury kit on the Gear tab.</p>" : (m.dps ? "<div class='big'><b>" + U.fmt(m.dps) + "</b><small>DPS on " + U.esc(m.who || "your gear") + "</small></div>" : "") + "<button type='button' class='prime' data-simboss" + (m.busy ? " disabled" : "") + ">" + (m.busy ? "Working..." : m.dps ? "Run it again" : "Sim my gear on this boss") + "</button>") + "</div>" +
-      condKits(g, items, b) + (b.swaps.length ? "<h4>Items to try on this boss</h4><div class='swl'>" + b.swaps.map(s => ({ s, v: (m.gains || {})[s.slot + ":" + s.to] })).sort((x, y) => val(y.v) - val(x.v)).map(({ s, v }) => { const it = items[String(s.to)] || {}, low = v && v.d < -Math.max(1, v.e || 0), note = low ? it.set ? "only with the whole set" : "worse on your gear" : "";
+      condKits(g, items, b, m.night) + (b.swaps.length ? "<h4>Items to try on this boss</h4><div class='swl'>" + b.swaps.map(s => ({ s, v: (m.gains || {})[s.slot + ":" + s.to] })).sort((x, y) => val(y.v) - val(x.v)).map(({ s, v }) => { const it = items[String(s.to)] || {}, low = v && v.d < -Math.max(1, v.e || 0), note = low ? it.set ? "only with the whole set" : "worse on your gear" : "";
         return "<div class='swr" + (low ? " low" : "") + "'>" + U.itemLink(s.to, items, 40) + "<small>" + U.esc(SLOT[s.slot] || s.slot) + (note ? "<i>" + note + "</i>" : "") + "</small>" + (v === undefined ? "<small class='muted'>not worked out yet</small>" : v === "worn" ? "<small class='up'>you wear it</small>" : sg(v)) + "<button type='button' class='ghost' data-swap='" + s.slot + ":" + s.to + "'>" + (low ? "Try it" : "Wear") + "</button></div>"; }).join("") + "</div>" + (m.gains && m.gains.all ? "<p>All of them together: " + sg(m.gains.all) + (b.swaps.some(s => (items[String(s.to)] || {}).set && ((m.gains || {})[s.slot + ":" + s.to] || {}).d < -2) ? ". Set pieces can lose alone and still win together." : ".") + "</p>" : "") : "<p class='muted'>No swap beats the normal raid kit here.</p>") + (m.danger && m.danger.rate > 0 && !m.tank ? "<button type='button' class='ghost' data-survgo='" + U.esc(b.key) + "'>Gear that keeps you alive here</button>" : "") + "<button type='button' class='ghost' data-wear='" + U.esc(b.key) + "'>Wear our best kit for this boss</button>" +
       "<textarea class='csset' readonly hidden>" + U.esc(csSet(b.name.replace(/ \(.*/, ""), b.kit)) + "</textarea><button type='button' class='ghost' data-copy>Copy for ChaseScore</button>" + (b.n > 1 && !b.steady && !b.trash ? "<p class='muted'>Adds in the sim come at even times and live about 10 seconds. A real pull is messier.</p>" : "");
     // ChaseScore set: paste into /cs sets, then /cs wear <name> out of combat. 17 rows in wowsims slot order.

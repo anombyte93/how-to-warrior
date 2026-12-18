@@ -1,0 +1,23 @@
+{
+  "about": "The shapes the data owner said are coming, laid over the real guide.json in tests: cond_meta, {same: true}, more keys, and items with cond[].gain. Numbers here are made up for tests only.",
+  "cond_meta": { "sim": "wowsims/forever as of 18 Dec 2026", "fights": 5000, "rule": "3 DPS",
+    "ran": ["boss:hyjal_bandalar", "boss:hyjal_kathris", "boss:onyxia", "st", "st_hum", "st_und", "mt_hum", "mt_und", "zone:barrow:mt", "zone:barrow:st", "zone:onyxia:st_dra"] },
+  "cond_kits": {
+    "boss:hyjal_kathris": { "Day": { "same": true }, "Night": { "same": true } },
+    "boss:onyxia": { "Day": { "same": true }, "Night": { "base": 1300, "dps": 1306.1, "gain": 6.1, "set": { "neck": [18205, 856], "back": [18204, 7667], "oh": [18202, 1900] }, "steps": [[[18205, 18204, 18202], 6.1]] } },
+    "st_und": { "Day": { "base": 1190, "dps": 1199.2, "gain": 9.2, "steps": [[[13209], 9.2]] },
+      "Night": { "base": 1190, "dps": 1204.6, "gain": 14.6, "set": { "trinket1": [13209, 0], "neck": [18205, 856], "back": [18204, 7667], "oh": [18202, 1900] }, "steps": [[[13209], 9.2], [[18205, 18204, 18202], 5.4]] } },
+    "zone:barrow:st": { "any": { "same": true } }
+  },
+  "items": {
+    "990001": { "n": "Test Undead Blade", "i": "inv_sword_04", "t": 13, "q": 3, "l": 60, "s": {}, "sl": ["mh"], "src": "test", "k": "world", "cond": [{ "t": "mob_type", "c": "against Undead", "m": true, "gain": { "on": 14.2, "off": 1.1 } }] },
+    "990002": { "n": "Test Orc Blade", "i": "inv_sword_04", "t": 13, "q": 3, "l": 60, "s": {}, "sl": ["mh"], "src": "test", "k": "world", "cond": [{ "t": "creature_family", "c": "against Orcs", "m": true }] },
+    "990003": { "n": "Test Haunted Blade", "i": "inv_sword_04", "t": 13, "q": 3, "l": 60, "s": {}, "sl": ["mh"], "src": "test", "k": "world", "cond": [{ "t": "area", "c": "in Wasteland and Haunted areas", "m": true }] },
+    "990004": { "n": "Test Night Blade", "i": "inv_sword_04", "t": 13, "q": 3, "l": 60, "s": {}, "sl": ["mh"], "src": "test", "k": "world", "cond": [{ "t": "time_of_day", "c": "Night (3-piece set bonus)", "m": true }] },
+    "990005": { "n": "Test Execute Blade", "i": "inv_sword_04", "t": 13, "q": 3, "l": 60, "s": {}, "sl": ["mh"], "src": "test", "k": "world", "cond": [{ "t": "health_threshold", "c": "targets below 25% health", "m": true }] },
+    "990006": { "n": "Test Struck Blade", "i": "inv_sword_04", "t": 13, "q": 3, "l": 60, "s": {}, "sl": ["mh"], "src": "test", "k": "world", "cond": [{ "t": "when_struck", "c": "When struck", "m": false }] },
+    "990007": { "n": "Test Form Blade", "i": "inv_sword_04", "t": 13, "q": 3, "l": 60, "s": {}, "sl": ["mh"], "src": "test", "k": "world", "cond": [{ "t": "stance_form", "c": "form", "m": true }] },
+    "990008": { "n": "Test While Blade", "i": "inv_sword_04", "t": 13, "q": 3, "l": 60, "s": {}, "sl": ["mh"], "src": "test", "k": "world", "cond": [{ "t": "other_while", "c": "while affected", "m": false }] },
+    "990009": { "n": "Test Proc Blade", "i": "inv_sword_04", "t": 13, "q": 3, "l": 60, "s": {}, "sl": ["mh"], "src": "test", "k": "world", "pm": "Blasts a target for 140 Fire damage." }
+  }
+}

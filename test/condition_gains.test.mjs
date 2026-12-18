@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { open } from "./helpers/page.mjs";
+const gains = p => (p.html("settings").match(/class='gn/g) || []).length;
+for (const phone of [false, true]) test("Settings follows a boss, a gear reset and a return to the raid preset, phone=" + phone, async () => {
+  const p = await open("", { phone });
+  p.fire("click", "tab", "fights");
+  p.fire("click", "boss", "hyjal_sylvestris");
+  p.fire("click", "survgo", "hyjal_sylvestris");
+  p.fire("click", "reset");
+  p.fire("click", "preset", "phase1");
+  p.fire("click", "tab", "settings");
+  assert.equal(p.opts().mob, "Humanoid");
+  assert.equal(gains(p), 44, "missing gains after boss selection");
+  p.fire("click", "buff", "windfuryTotem");
+  assert.equal(gains(p), 0, "custom buffs must hide unrelated gains");
+  p.fire("click", "setreset");
+  assert.equal(p.opts().mob || "", "");
+  assert.equal(p.opts().area || "", "");
+  assert.equal(p.opts().cb || "", "");
+  assert.equal(gains(p), 44);
+});
+test("Default settings clear the enemy, the conditions and the URL consistently", async () => {
+  const p = await open("night=0&area=Haunted.Cavernous&mob=Undead");
+  p.fire("click","tab","settings");
+  p.fire("click","setreset");
+  assert.equal(p.opts().mob || "", "");
+  assert.equal(p.opts().area || "", "");
+  assert.equal(p.opts().night, "1");
+  assert.equal(p.opts().s || "", "");
+  assert.equal(gains(p), 44);
+});

@@ -21,6 +21,12 @@
     if (S) S.apply(q, o.set, sim.stones, kit);
     p.race = "Race" + o.race; if (talents) p.talentsString = talents;
     if (boss) q.encounter = copy(boss); else q.encounter.duration = Math.min(600, Math.max(20, Number(o.secs) || 180));
+    // the Conditions bar, in the sim's own names (they are in the binary): the time of day, and the area unless the fight is a boss's own.
+    // Nothing from the bar leaves the fight as data/sim.json has it, which is how the numbers made ahead of time were made.
+    if (o.night === true || o.night === false) q.encounter.timeOfDay = o.night ? "AreaTypeNight" : "AreaTypeDay";
+    const ar = typeof o.area === "string" && /^[A-Za-z]+(\.[A-Za-z]+)*$/.test(o.area) ? o.area.split(".").map(a => "AreaType" + a) : null;
+    if (ar && !boss) { const z = Object.values(sim.bosses || {}).find(b => Array.isArray(b.areaTypes) && b.areaTypes.length === ar.length && ar.every(a => b.areaTypes.includes(a)));
+      q.encounter.areaTypes = ar; if (z && z.zoneId) q.encounter.zoneId = z.zoneId; else delete q.encounter.zoneId; }   // a raid's own areas bring its zone; any other mix has no zone we know, so none is sent
     if (o.buffs !== "raid") delete q.raid.buffs.windfuryTotem;
     if (o.buffs === "solo") { q.raid.buffs = {}; q.raid.debuffs = {}; p.buffs = {}; }
     if (!o.op) drop(rot, "Overpower Weaving");

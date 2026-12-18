@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url), J = n => JSON.parse(readFileSync(new URL("../data/" + n + ".json", import.meta.url)));
 const G = require("../js/view_gear.js"), M = require("../js/model.js"), K = require("../js/view_rank.js"), T = require("../js/view_talents.js"), V = require("../js/view_rotation.js"), F = require("../js/view_fights.js"), X = require("../js/view_sim.js"),
-  D = require("../js/view_guide.js"), Y = require("../js/view_walk.js"), P = require("../js/plan_runs.js"), N = require("../js/view_why.js"), C = require("../js/sim_core.js");
+  D = require("../js/view_guide.js"), Y = require("../js/view_walk.js"), P = require("../js/plan_runs.js"), N = require("../js/view_why.js"), C = require("../js/sim_core.js"), Cn = require("../js/cond.js"), VC = require("../js/view_cond.js");
 const g = J("guide"), items = J("items"), study = J("study"), walk = J("walk"), refs = J("refs"); P.enemies(g, J("sim"));
 const ROOT = new URL("..", import.meta.url).pathname, NOHIDE = { raid: false, pvp: false, exalted: false, unseen: false };
 const run = { avg: 1000, sd: 50, se: 1, n: 1000, secs: 180, scene: "one", label: "x", by: { "spell:1680": { dmg: 10, casts: 1 } } };
@@ -21,6 +21,8 @@ function everything() {
   for (const s of M.SLOTS) for (const tab of ["item", "ench"]) parts.push(G.picker(g, items, "st", s, kit, { tab, q: "", hide: NOHIDE }));
   for (const x of ["raid", "pre"]) for (const s of ["st", "mt"]) parts.push(K.render(g, items, x, s, kit));
   for (const r of g.fights) { parts.push(F.strip(g, r.raid, "")); for (const b of r.bosses) parts.push(F.guide(g, items, b.key, {}), F.guide(g, items, b.key, { dps: 1000, gains: {}, who: "x" }), V.fight(g, b.key, "intercept"), V.fight(g, b.key, "charge")); }
+  for (const c of [Cn.fromOpt(g, {}), Cn.ofBoss(g, "hyjal_bandalar", false), Cn.fromOpt(g, { mob: "Orc", area: "Snowy", night: "0" })]) for (const sc of ["st", "mt"]) { const n = Cn.now(g, c, sc), base = M.kitOf(M.preset(g, "phase1"), sc).kit, rec = n.state === "kit" ? Cn.apply(items, base, n.v) : null, info = { state: n.state, v: n.v, rec, plain: base, worn: base };   // the Conditions bar, table and gear line
+    parts.push(VC.bar(g, c), VC.section(g, items, c, sc, { cond: sc === "mt" }), VC.gearLine(g, items, c, info), VC.gearLine(g, items, c, Object.assign({ shown: true }, info)), VC.gearLine(g, items, c, Object.assign({ other: true }, info)), G.columns(g, items, rec || base, base, {}, {}, { neck: true }), G.picker(g, items, sc, "neck", base, { tab: "item", q: "", hide: NOHIDE, cond: c })); }
   return parts.join("\n");
 }
 test("page: every img src, background and iframe host is allowlisted", () => {

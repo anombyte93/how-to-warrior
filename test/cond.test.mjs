@@ -60,11 +60,11 @@ test("conditions: a boss's areas come from the sim's own fights; the small table
 });
 test("conditions table: every boss and trash of every raid, with its enemy type, area, and a day and a night answer", () => {
   const h = VC.section(g, items, C.fromOpt(g, {}), "st"); assert.doesNotMatch(h, /<table/);
-  for (const r of g.fights) { assert.ok(text(h).includes(r.raid), r.raid); for (const b of r.bosses) { const x = row(h, "condboss", b.key), want = t => { const e = (g.cond_kits["boss:" + b.key] || {})[t]; return e ? "+" + e.gain.toFixed(1) : g.cond_kits["boss:" + b.key] ? "simmed, no change" : "not simmed yet"; };
+  for (const r of g.fights) { assert.ok(text(h).includes(r.raid), r.raid); for (const b of r.bosses) { const x = row(h, "condboss", b.key), want = t => { const e = (g.cond_kits["boss:" + b.key] || {})[t]; return e && !e.same ? "+" + e.gain.toFixed(1) : g.cond_kits["boss:" + b.key] ? "simmed, no change" : "not simmed yet"; };
     assert.equal(cellOf(x, "Day"), want("Day"), b.key + " day"); assert.equal(cellOf(x, "Night"), want("Night"), b.key + " night"); if ((b.types || [])[0]) assert.ok(text(x).includes(b.types[0]), b.key); } }
   assert.ok(g.fights.indexOf(g.fights.find(r => r.raid === "The Barrow Deeps")) >= 0 && h.indexOf("Hyjal Summit") < h.indexOf("data-condboss='hyjal_bandalar'") && h.indexOf("data-condboss='trash_hyjal'") < h.indexOf("The Barrow Deeps"));
   const b = row(h, "condboss", "hyjal_bandalar"); assert.match(text(b), /Eskhandar's Collar \+ Eskhandar's Pelt \+ Eskhandar's Left Claw \(\+22\.5\), then Shoulders of Glory/); assert.match(text(b), /Day:.*Night:/);
-  assert.equal(cellOf(row(h, "condboss", "hyjal_kathris"), "Night"), "not simmed yet"); assert.equal(cellOf(row(h, "condboss", "hyjal_nythus"), "Day"), "simmed, no change");
+  assert.equal(cellOf(row(h, "condboss", "hyjal_kathris"), "Night"), "simmed, no change"); assert.equal(cellOf(row(h, "condboss", "hyjal_nythus"), "Day"), "simmed, no change");
   for (const k of Object.keys(g.cond_kits).filter(k => !k.startsWith("boss:"))) row(h, "condkey", k);
   assert.match(text(row(h, "condkey", "st_hum")), /One boss.*Humanoid.*Any/); assert.match(text(row(h, "condkey", "zone:barrow:mt")), /Boss \+ adds.*The Barrow Deeps.*Haunted \+ Cavernous/); assert.equal(cellOf(row(h, "condkey", "zone:barrow:mt"), "Day"), "+7.3");
   assert.doesNotMatch(text(h), /boss:|zone:|st_hum|mt_hum|hyjal_|MobType|undefined|NaN/); assert.match(text(h), /3 DPS/);
@@ -96,7 +96,8 @@ test("conditions table: the row and the time of day now in use are marked, and a
 test("boss page: the day and night rows follow the switch, and a boss with no sim says so", async () => {
   const on = (h, lab) => new RegExp("<li class='on' aria-current='true'><b>" + lab).test(h), b = "hyjal_bandalar";
   assert.ok(on(F.guide(g, items, b, { night: true }), "At night")); assert.ok(!on(F.guide(g, items, b, { night: true }), "By day")); assert.ok(on(F.guide(g, items, b, { night: false }), "By day")); assert.ok(on(F.guide(g, items, b, {}), "At night"), "Night unless told");
-  assert.match(text(F.guide(g, items, "hyjal_nythus", {})), /By day: simmed, the raid kit as it is\./); assert.match(text(F.guide(g, items, "hyjal_kathris", {})), /By day: not simmed yet\. At night: not simmed yet\./);
+  assert.match(text(F.guide(g, items, "hyjal_nythus", {})), /By day: simmed, the raid kit as it is\./); const g0 = Object.assign({}, g, { cond_kits: Object.fromEntries(Object.entries(g.cond_kits).filter(([k]) => k !== "boss:hyjal_kathris")), cond_meta: Object.assign({}, g.cond_meta, { ran: g.cond_meta.ran.filter(k => k !== "boss:hyjal_kathris") }) });
+  assert.match(text(F.guide(g0, items, "hyjal_kathris", {})), /By day: not simmed yet\. At night: not simmed yet\./);
   assert.match(text(F.guide(g2, items, "hyjal_kathris", {})), /By day: simmed, the raid kit as it is\. At night: simmed, the raid kit as it is\./);
   const p = await open("tab=fights"); p.fire("click", "boss", b); assert.ok(on(p.html("boss"), "At night")); p.fire("click", "night", "0"); assert.ok(on(p.html("boss"), "By day")); assert.ok(!on(p.html("boss"), "At night"));
 });

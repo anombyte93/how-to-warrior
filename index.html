@@ -1,67 +1,16 @@
 <!doctype html>
 <html lang="en">
-<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How to Warrior: Fury simulator and guide for WoW Forever, Phase 1</title>
-<meta name="description" content="Fury Warrior simulator for WoW Forever Phase 1, in your browser: gear, consumables and buffs with the DPS each one gives, rotation practice, a quiz, stat weights for Pawn and boss guides.">
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/guide.css">
-</head>
-<body>
-<aside class="side" aria-label="Simulator">
-  <div class="brand"><img width="44" height="44" alt="" src="https://wow.zamimg.com/images/wow/icons/large/ability_warrior_innerrage.jpg"><div><small>WoW Forever</small><h1>How to Warrior</h1><small class="ph">Fury, Phase 1</small></div><button type="button" class="ghost impm" data-import>Import my gear</button></div>
-  <div class="sidein" data-sec="side"></div>
-</aside>
-<div class="app">
-  <nav class="tabsbar" role="tablist" aria-label="Sections">
-    <button type="button" role="tab" data-tab="gear">Gear</button><button type="button" role="tab" data-tab="settings">Settings</button><button type="button" role="tab" data-tab="talents">Talents</button><button type="button" role="tab" data-tab="rotation">Rotation</button><button type="button" role="tab" data-tab="results">Results</button><button type="button" role="tab" data-tab="stats">Stats</button><button type="button" role="tab" data-tab="fights" class="gap">Boss guides</button><button type="button" role="tab" data-tab="quiz">Quiz</button><button type="button" role="tab" data-tab="guide">New to Fury?</button>
-    <button type="button" class="imp" data-import>Import my gear</button>
-  </nav>
-  <main>
-    <section data-page="gear" aria-label="Gear"><div data-sec="cols"></div><div data-sec="setups"></div></section>
-    <section data-page="settings" aria-label="Settings" hidden><div data-sec="settings"></div></section>
-    <section data-page="talents" aria-label="Talents" hidden><div data-sec="talents"></div></section>
-    <section data-page="rotation" aria-label="Rotation" hidden><div data-sec="rotation"></div></section>
-    <section data-page="results" aria-label="Results" hidden><div data-sec="results"></div></section>
-    <section data-page="stats" aria-label="Stats" hidden><h2>Stat weights</h2><div data-sec="stats"></div></section>
-    <section data-page="fights" aria-label="Boss guides" hidden><div data-sec="fights"></div><div data-sec="boss"></div></section>
-    <section data-page="quiz" aria-label="Quiz" hidden><h2>Fury quiz</h2><div data-sec="quiz"></div></section>
-    <section data-page="guide" aria-label="New to Fury" hidden><h2>Fury Warrior</h2><div data-sec="guide"></div></section>
-  </main>
-  <footer>Unofficial fan tool, not affiliated with Blizzard, Wowhead or wowsims. <button type="button" class="lnk" data-about>How the numbers were made</button><div data-sec="credits"></div></footer>
-</div>
-<dialog id="picker" aria-label="Choose an item"></dialog>
-<dialog id="about" aria-label="About"></dialog>
-<dialog id="import" aria-label="Import my gear">
-  <div class="mh"><b>Import my gear</b><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
-  <div class="mb"><input id="paste" type="text" autocomplete="off" spellcheck="false" placeholder="Paste a wowsims Copy Link" aria-label="wowsims link">
-  <p id="why" class="down" role="alert"></p><button type="button" class="prime" id="read">Read my gear</button> <button type="button" class="ghost" id="forget">Forget</button></div>
-</dialog>
-<script src="js/ui.js"></script>
-<script src="js/wowsims_link.js"></script>
-<script src="js/custom.js"></script>
-<script src="js/press.js"></script>
-<script src="js/model.js"></script>
-<script src="js/setup.js"></script>
-<script src="js/sim_core.js"></script>
-<script src="js/why.js"></script>
-<script src="js/plan_runs.js"></script>
-<script src="js/rotation_words.js"></script>
-<script src="js/view_gear.js"></script>
-<script src="js/view_rank.js"></script>
-<script src="js/view_talents.js"></script>
-<script src="js/view_rotation.js"></script>
-<script src="js/view_walk.js"></script>
-<script src="js/view_fights.js"></script>
-<script src="js/view_setups.js"></script>
-<script src="js/view_guide.js"></script>
-<script src="js/view_sim.js"></script>
-<script src="js/view_why.js"></script>
-<script src="js/quiz.js"></script>
-<script src="js/view_quiz.js"></script>
-<script src="js/sim_run.js"></script>
-<script src="js/tip.js"></script>
-<script src="js/guide.js"></script>
-</body>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Warrior simulator and guides | ForeverDiff</title>
+<style>body{background:#0d1729;color:#eff6ff;font:1rem/1.6 system-ui;max-width:36rem;margin:12vh auto;padding:1rem}a{color:#ffd079}</style>
+<h1>The Warrior simulator has moved</h1>
+<p><a id="destination" href="https://foreverdiff.gg/simulator">Continue to ForeverDiff</a></p>
+<p>Only the link goes with you. Saved setups and item marks stay in this browser on the old site.</p>
+<script>
+  const destination = document.getElementById('destination');
+  destination.href = 'https://foreverdiff.gg/simulator' + location.hash;
+  location.replace(destination.href);
+</script>
 </html>

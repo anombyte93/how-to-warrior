@@ -9,7 +9,7 @@
   const phone = window.matchMedia("(max-width: 860px)").matches;
   let ready = false, g, items, study, walk, quizData, danger, simData, refs, bake, strategy = {}, imp = null, kit = null, slot = null;
   const opt = { tab: "gear", p: "phase1", scen: "st", scene: "", pool: "raid", talents: "spec", rot: "st", raid: "Hyjal Summit", boss: "", rb: "", pull: "intercept", quiz: "", s: "", k: "", w: "", night: "1", mob: "", area: "", cb: "" };   // night, mob, area: the Conditions bar; cb: the boss they were taken from
-  const ui = { tab: "item", q: "", shut: phone ? { drawer: true, attr: true, phys: true, def: true, sets: true, buy: true, cond: true } : {}, hide: { raid: false, pvp: true, exalted: true, unseen: false, gone: true, notsim: true }, why: new Set(), surv: "", alive: null, danger: null };
+  const ui = { tab: "item", q: "", shut: phone ? { drawer: true, attr: true, phys: true, def: true, sets: true, buy: true, cond: true } : {}, hide: { raid: false, pvp: true, exalted: true, unseen: false, gone: true, notsim: true }, why: new Set(), surv: "", alive: null, danger: null, wq: "", wmore: false };
   const press = { stance: "zerk", rend: true, targets: 1, targetPct: 100, rage: 40, ready: { bloodthirst: true, reckless_swings: false }, proc: {} };
   const walkSt = { mode: "fight", i: 0, level: 4, guess: false, shown: false }, quizSt = { n: 20, kinds: [], qs: null };
   const simOpt = Object.assign({}, C2.DEFAULTS), simSt = { res: null, base: null, busy: false, log: [] };
@@ -119,7 +119,7 @@
     const ds = diffs(), marks = {}; for (const d of ds) for (const s of d.diff.slots) marks[s] = marks[s] || d.diff.key;
     const r = tank() ? null : rec(), on = !!r && r.auto && opt.p === "phase1" && !dirty(), cs = {}; if (on) for (const x of C.changes(items, plain(), kit)) cs[x.slot] = true;
     const line = r ? VC.gearLine(g, items, cond, { state: r.state, v: r.v, rec: r.rec, plain: raidKit(), worn: kit, shown: on, any: r.any, other: opt.p !== "phase1" && opt.p !== "mine", unbaked: !r.auto }) : "";
-    put("cols", line + aliveBar() + G.columns(g, items, kit, base(), marks, dirty() || opt.p === "mine" ? null : U.own(U.own(g.kit_notes || {}, opt.p) || {}, opt.scen), cs)); put("presets", G.presets(g, opt.p, !!imp, kitDps())); put("rank", K.render(g, items, opt.pool, opt.scen, kit, preset())); drawTypes(); drawWhy(); drawSetups();
+    put("cols", line + aliveBar() + G.columns(g, items, kit, base(), marks, dirty() || opt.p === "mine" ? null : U.own(U.own(g.kit_notes || {}, opt.p) || {}, opt.scen), cs)); put("presets", G.presets(g, opt.p, !!imp, kitDps())); put("rank", K.render(g, items, opt.pool, opt.scen, kit, preset(), { q: ui.wq, more: ui.wmore })); drawTypes(); drawWhy(); drawSetups();
   }
   // your setups and item marks, kept in this browser (view_setups.js)
   const SETS = "htw-setups", MARKS = "htw-marks", load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (_) { return d; } };
@@ -232,6 +232,9 @@
     if ((b = at("[data-hide]"))) { const k = b.dataset.hide; ui.hide[k] = !ui.hide[k]; drawPicker(); return refocus("[data-hide='" + k + "']"); }
     if ((b = at("[data-preset]"))) { opt.p = b.dataset.preset; const gr = preset().group; if (gr === "Tank") { simOpt.scene = "one"; opt.scen = "st"; } else { opt.pool = POOL[gr] || "raid"; hideFor(gr); } ui.why.clear(); wear(base()); if (phone) { window.scrollTo({ top: 0, behavior: "smooth" }); return refocus("[data-simrun]"); } return refocus("[data-preset='" + q(opt.p) + "']"); }
     if ((b = at("[data-swap]"))) { const [s, i] = b.dataset.swap.split(":"); wear(P.wearAll(kit, [{ slot: s, to: Number(i) }])); return; }
+    if ((b = at("[data-pair]"))) { const [a, o] = String(b.dataset.pair).split(":").map(Number); if (!K.wlist(g, preset(), opt.scen).some(x => x[0] === a && x[1] === o)) return;   // both hands at once, each keeping its enchant
+      const k = M.copy(kit); k.mh = [a, (kit.mh || [0, 0])[1]]; k.oh = [o, (kit.oh || [0, 0])[1]]; wear(k); return refocus("[data-pair='" + q(b.dataset.pair) + "']"); }
+    if (at("[data-wmore]")) { ui.wmore = true; put("wpairs", K.weaponList(g, items, preset(), opt.scen, kit, { q: ui.wq, more: true })); return refocus("[data-pair]"); }
     if ((b = at("[data-survgo]"))) { ui.surv = b.dataset.survgo; ui.alive = null; drawGear(); show("gear", true); return; }
     if (at("[data-aliverec]")) { ui.alive = null; aliveRedraw(); return refocus("[data-alive]"); }
     if (at("[data-reset]")) return wear(base());
@@ -324,6 +327,7 @@
   });
   document.addEventListener("input", e => {
     if (e.target.matches("[data-alive]")) { ui.alive = Number(e.target.value); return aliveRedraw(e.target); }
+    if (e.target.matches("[data-wq]")) { ui.wq = e.target.value; ui.wmore = false; put("wpairs", K.weaponList(g, items, preset(), opt.scen, kit, { q: ui.wq })); return; }   // the list only, so the typing goes on
     if (e.target.matches("[data-q]")) { ui.q = e.target.value; $("#picker .opts").innerHTML = G.pickerList(g, items, opt.scen, slot, kit, ui, opt.p); return; }
     if (e.target.matches("[data-simopt='secs']")) { e.target.closest("label").querySelector("output").textContent = U.mmss(e.target.value); return; }
     if (e.target.matches("[data-kill]")) {   // only what is under the slider is redrawn, so the drag goes on

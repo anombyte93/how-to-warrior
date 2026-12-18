@@ -151,3 +151,13 @@ test("kit notes: each ready-made raid slot says why, and the off hand names the 
   const k = pre("phase1").kits; assert.equal(M.id(k.st.kit, "oh"), M.id(k.mt.kit, "oh"));
   const h = G.columns(g, items, k.st.kit, k.st.kit, {}, n); assert.match(h, /class='kn'/);
 });
+test("ring picker: the ready-made kit's ring stays listed after you swap it out, whatever the filters hide", () => {
+  const k = pre("phase1").kits.st.kit, dj = M.id(k, "finger1"), kit = Object.assign({}, k, { finger1: [278452 in items ? 278452 : M.id(k, "finger2"), 0] });
+  const nosrc = Object.keys(items).map(Number).find(i => items[String(i)].k === "unknown" && (items[String(i)].sl || []).includes("finger") && i !== M.id(k, "finger2"));
+  kit.finger1 = [nosrc, 0];
+  const hide = { raid: false, pvp: true, exalted: true, unseen: false, gone: true, notsim: true };
+  const os = M.options(g, items, "st", "finger1", kit, hide, "", "phase1"), o = os.find(x => x.id === dj);
+  assert.ok(o, "the swapped-out ready-made ring is still in the list"); assert.equal(o.pre, true);
+  const before = M.hiddenBy(g, items, "finger1", kit, hide, ""), after = M.hiddenBy(g, items, "finger1", kit, hide, "", "phase1");
+  if (items[String(dj)].rep === "Exalted") assert.equal((after.exalted || 0), (before.exalted || 0) - 1, "the kit's ring is not counted as hidden");
+});

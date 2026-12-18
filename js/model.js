@@ -129,17 +129,19 @@
     return out;
   }
   // how many items each filter hides here, so the page can say so: {raid: 12, notsim: 431, ...}
-  function hiddenBy(g, items, slot, kit, hide, query) {
-    const n = {}, from = id(kit, slot);
-    for (const i of candidates(items, slot, kit, query)) { if (i === from) continue; const it = items[String(i)], f = Object.assign(flags(it), { notsim: !!it.x });
+  // the item the ready-made kit (preset key) wears in the slot, which no filter hides: swap it out and it stays to swap back
+  const presetPick = (g, key, scen, slot) => { const p = key && g.presets.find(x => x.key === key), k = p && U.own(p.kits || {}, scen); return k && k.kit ? id(k.kit, slot) : 0; };
+  function hiddenBy(g, items, slot, kit, hide, query, key, scen) {
+    const n = {}, from = id(kit, slot), pk = presetPick(g, key, scen || "st", slot);
+    for (const i of candidates(items, slot, kit, query)) { if (i === from || i === pk) continue; const it = items[String(i)], f = Object.assign(flags(it), { notsim: !!it.x });
       for (const k of Object.keys(f)) if (f[k] && hide && hide[k]) n[k] = (n[k] || 0) + 1; }
     return n;
   }
   function options(g, items, scen, slot, kit, hide, query, key, alive) {
-    const from = id(kit, slot), out = [];
+    const from = id(kit, slot), pk = presetPick(g, key, scen, slot), out = [];
     for (const i of candidates(items, slot, kit, query)) {
-      const it = items[String(i)], f = Object.assign(flags(it), { notsim: !!it.x }); if (i !== from && Object.keys(f).some(x => f[x] && hide && hide[x])) continue;
-      const { d, how } = deltaOf(g, scen, slot, from, i, key), o = { id: i, d, how };
+      const it = items[String(i)], f = Object.assign(flags(it), { notsim: !!it.x }); if (i !== from && i !== pk && Object.keys(f).some(x => f[x] && hide && hide[x])) continue;
+      const { d, how } = deltaOf(g, scen, slot, from, i, key), o = { id: i, d, how }; if (i === pk && i !== from) o.pre = true;
       if (d === null) o.why = it.x || (clash(items, kit, slot, i) ? "only one crafted tier piece can be worn at a time, and this kit already wears one" : tankKey(g, key) ? "not in the tank swap run yet" : "in the sim pool, not simmed on this kit yet");
       if (!tankKey(g, key)) Object.assign(o, tough(g, items, kit, slot, i, alive && alive.mix)); out.push(o);
     }

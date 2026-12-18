@@ -80,7 +80,7 @@
       "</span><span class='src'>" + U.esc([o.text && o.text !== o.name ? o.name : "", o.source || ""].filter(Boolean).join(", ")) + "</span></span>" + (o.id === cur ? "<span class='d'>worn</span>" : o.d === null ? "<span class='d'></span>" : sg(o.d)) + "</button></li>";
     const it = items[String(o.id)];
     return "<li><button type='button' class='opt' data-item='" + o.id + "'" + U.tip("item:" + o.id) + " aria-pressed='" + (o.id === cur) + "'><span class='iw q" + (it.q || 0) + "'>" + U.ic(it.i, 40, "") + (it.l ? "<i>" + it.l + "</i>" : "") +
-      "</span><span class='tx'><span class='nm q" + (it.q || 0) + "'>" + U.esc(it.n) + "</span><span class='src'>" + U.esc(it.src || (o.why ? "" : "source not known")) + "</span>" + (o.why ? "<span class='why'>Not simmed: " + U.esc(o.why) + "</span>" : o.how === "general" ? "<span class='why'>From the general sim, not this kit's own</span>" : "") + "<span class='tg'>" + chips(it) + "</span></span>" +
+      "</span><span class='tx'><span class='nm q" + (it.q || 0) + "'>" + U.esc(it.n) + "</span><span class='src'>" + U.esc(it.src || (o.why ? "" : "source not known")) + "</span>" + (o.pre ? "<span class='why pre'>The ready-made kit's pick</span>" : "") + (o.why ? "<span class='why'>Not simmed: " + U.esc(o.why) + "</span>" : o.how === "general" ? "<span class='why'>From the general sim, not this kit's own</span>" : "") + "<span class='tg'>" + chips(it) + "</span></span>" +
       (o.id === cur ? "<span class='d'>worn</span>" : o.d === null ? "<span class='d ns'>not simmed</span>" : Array.isArray(o.d) ? "<span class='d two'>" + sg(o.d[1], "eff. health") + sg(o.d[0], "threat") + "</span>" : dps(o, alive)) + "</button></li>";
   }
   // the most DPS against the pick within 3 DPS of it that gives the most health, when that is 150 health or more
@@ -91,8 +91,8 @@
   }
   // "Showing 40 of 212. Hidden by the filters above: PvP rank 14, Not simmed 431" (17 Dec: never hide an option without saying so)
   const PAGE = 40;
-  function count(g, items, slot, kit, ui, all, os) {
-    const h = M.hiddenBy(g, items, slot, kit, ui.hide, ui.q), lab = Object.fromEntries(M.KIND), hs = Object.keys(h).map(k => lab[k] + " " + h[k]);
+  function count(g, items, slot, kit, ui, all, os, scen, key) {
+    const h = M.hiddenBy(g, items, slot, kit, ui.hide, ui.q, key, scen), lab = Object.fromEntries(M.KIND), hs = Object.keys(h).map(k => lab[k] + " " + h[k]);
     return "<li class='cnt muted'>Showing " + os.length + " of " + all.length + (hs.length ? ". Hidden by the filters above: " + U.esc(hs.join(", ")) + "." : ". Nothing hidden.") + "</li>";
   }
   function pickerList(g, items, scen, slot, kit, ui, key) {
@@ -104,7 +104,7 @@
       return es.length ? es.map(e => row(g, items, e, (kit[slot] || [0, 0])[1], "ench")).join("") : "<li class='muted'>No damage enchant for this slot.</li>";
     }
     const a = M.tankKey(g, key) || !ui.danger ? null : alive(g, items, kit, ui), all = M.options(g, items, scen, slot, kit, ui.hide, ui.q, key, a), os = ui.more ? all : all.slice(0, PAGE);
-    return all.length ? count(g, items, slot, kit, ui, all, os) + costly(items, os) + os.map(o => row(g, items, o, M.id(kit, slot), "", a)).join("") + (os.length < all.length ? "<li class='more'><button type='button' class='ghost' data-more>Show all " + all.length + "</button></li>" : "") : M.tankKey(g, key) && !Object.keys(M.table(g, scen, key)).length ? "<li class='muted'>Tank swaps are still being simmed.</li>" : "<li class='muted'>Nothing matches.</li>";
+    return all.length ? count(g, items, slot, kit, ui, all, os, scen, key) + costly(items, os) + os.map(o => row(g, items, o, M.id(kit, slot), "", a)).join("") + (os.length < all.length ? "<li class='more'><button type='button' class='ghost' data-more>Show all " + all.length + "</button></li>" : "") : M.tankKey(g, key) && !Object.keys(M.table(g, scen, key)).length ? "<li class='muted'>Tank swaps are still being simmed.</li>" : "<li class='muted'>Nothing matches.</li>";
   }
   // Staying alive: dead is 0 DPS. The player says how much DPS they would give up for the 2-set PvP bonus's Stamina;
   // a boss's danger in the logs gives the recommendation (a proposal: low 1, medium 2, high 3, the deadliest 4)

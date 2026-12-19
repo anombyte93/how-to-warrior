@@ -98,11 +98,27 @@
   const SLOTSIM = "Simming this slot on your gear", drawOpts = () => { if ($("#picker").open && ui.tab !== "ench") $("#picker .opts").innerHTML = G.pickerList(g, items, opt.scen, slot, kit, ui, pkey()); };
   ui.exact = (s, i) => ready && !tank() ? diff(here(), "i:" + s + ":" + i) : undefined;
   Object.defineProperty(ui, "slotsim", { get: () => !ready || tank() || !Sp.sims(opt.spec) ? null : { busy: !!simSt.busy, mine: simSt.what === SLOTSIM, pct: Math.round(100 * (simSt.done || 0)) } });
+  // Best kit from here: the search is instant (fit.js); its finalists and the kit worn are then simmed, each filed under its own kit
+  const FINDW = "Simming the best kits", skOf = k => stateKey(k, simOpt.scene, sig(simOpt, null, [k])); ui.never = new Set();
+  function findState() {
+    const f = ui.fit; if (!f || !Sp.sims(opt.spec)) return null; const r = ui.find && ui.find.from === M.pack(kit) ? ui.find : null, b = got(skOf(kit), "base"), own0 = f.total(kit);
+    const rows = r && r.kits.map((k, n) => { const a = got(skOf(k.kit), "base"); return { n, moves: M.SLOTS.filter(s => M.id(k.kit, s) !== M.id(kit, s)).map(s => [s, M.id(k.kit, s)]), est: Math.round((k.est - own0) * 10) / 10, sim: a && b ? { d: a.avg - b.avg, e: 2 * Math.hypot(a.se, b.se) } : null }; });
+    if (rows) { const all = rows.every(x => x.sim); rows.sort((x, y) => all ? y.sim.d - x.sim.d : y.est - x.est); }
+    return { rows, never: [...ui.never], canOwn: !!(imp && imp.owned && imp.owned.length), own: !!ui.findOwn, busy: !!simSt.busy, mine: simSt.what === FINDW, pct: Math.round(100 * (simSt.done || 0)) };
+  }
+  const drawFind = () => put("find", G.finder(items, findState()));
+  function find() {
+    const f = ui.fit; if (!f || simSt.busy) return; const hide = Object.assign({}, ui.hide, { notsim: true, gone: true, nosrc: true, unseen: preset().group !== "Not on AH yet" });   // a kit never counts on a piece nobody has seen or sourced
+    const owned = ui.findOwn && imp && imp.owned ? new Set(imp.owned.map(Number).concat(M.SLOTS.map(s => M.id(kit, s)))) : null;
+    const kits = Fit.best(f, items, kit, Fit.pool(g, items, f, hide, ui.never, owned), 6, ui.never), seen = new Set(); ui.find = { from: M.pack(kit), kits }; drawFind();
+    const sets = [kit].concat(kits.map(k => k.kit)).filter(k => { const sk = skOf(k); return !seen.has(sk) && seen.add(sk); }).map(k => ({ sk: skOf(k), jobs: [{ id: "base", kit: k, opt: O() }] }));
+    return work(FINDW, sets, 3000).then(drawFind);
+  }
   // the numbers for the kit worn now (fit.js): read by the item lists and the side estimate each time they draw
   Object.defineProperty(ui, "fit", { get: () => ready && bake && !tank() ? Fit.from(g, items, bake, pkey(), opt.scen) : null });
   const kitDps = () => Object.fromEntries(Sp.presets(g, opt.spec).filter(p => p.group !== "Tank").map(p => [p.key, (got(stateKey(M.kitOf(p, "st").kit, "one", arms() ? JSON.stringify({ t: "arms" }) : ""), "base") || {}).avg]));
   const drawSide = () => put("side", X.side(g, simOpt, simSt, G.stats(g, items, preset(), opt.scen, kit, ui.shut, !fury()), tank(), now(), ui.shut));
-  function drawOut() { put("simout", X.out(g, simSt, now())); drawInline(); if (simSt.busy && simSt.what === SLOTSIM) drawOpts(); }
+  function drawOut() { put("simout", X.out(g, simSt, now())); drawInline(); if (simSt.busy && simSt.what === SLOTSIM) drawOpts(); if (simSt.busy && simSt.what === FINDW) drawFind(); }
   const FURY = "<p class='lead'>Our sim plays Arms and Fury. Pick one at the top.</p>";
   const drawSettings = () => put("settings", tank() ? FURY : (fury() ? VC.section(g, items, cond, opt.scen, ui.shut) : "") + X.settings(g, O(), simSt, gains()) + X.about);
   const drawResults = () => put("results", tank() && !simSt.res ? FURY : X.result(g, simSt));
@@ -127,7 +143,7 @@
     const ds = diffs(), marks = {}; for (const d of ds) for (const s of d.diff.slots) marks[s] = marks[s] || d.diff.key;
     const r = tank() || !fury() ? null : rec(), on = !!r && r.auto && opt.p === "phase1" && !dirty(), cs = {}; if (on) for (const x of C.changes(items, plain(), kit)) cs[x.slot] = true;
     const line = r ? VC.gearLine(g, items, cond, { state: r.state, v: r.v, rec: r.rec, plain: raidKit(), worn: kit, shown: on, any: r.any, other: opt.p !== "phase1" && opt.p !== "mine", unbaked: !r.auto }) : "";
-    put("cols", line + aliveBar() + G.columns(g, items, kit, base(), marks, dirty() || opt.p === "mine" ? null : U.own(U.own(g.kit_notes || {}, opt.p) || {}, opt.scen), cs)); put("presets", G.presets(g, opt.p, !!imp && Sp.sims(opt.spec), kitDps(), Sp.presets(g, opt.spec))); put("rank", arms() ? AR.rank(g, items, opt.scen, kit) : K.render(g, items, opt.pool, opt.scen, kit, preset(), { q: ui.wq, more: ui.wmore })); drawTypes(); drawWhy(); drawSetups();
+    put("cols", line + aliveBar() + G.columns(g, items, kit, base(), marks, dirty() || opt.p === "mine" ? null : U.own(U.own(g.kit_notes || {}, opt.p) || {}, opt.scen), cs)); put("presets", G.presets(g, opt.p, !!imp && Sp.sims(opt.spec), kitDps(), Sp.presets(g, opt.spec))); put("rank", arms() ? AR.rank(g, items, opt.scen, kit) : K.render(g, items, opt.pool, opt.scen, kit, preset(), { q: ui.wq, more: ui.wmore })); drawTypes(); drawWhy(); drawSetups(); drawFind();
   }
   // your setups and item marks, kept in this browser (view_setups.js)
   const SETS = "htw-setups", MARKS = "htw-marks", load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (_) { return d; } };
@@ -289,6 +305,10 @@
       if (!custom) kit = M.copy(base());
       return changed();
     }
+    if (at("[data-find]")) return find();
+    if ((b = at("[data-findwear]"))) { const k = ui.find && ui.find.from === M.pack(kit) && ui.find.kits[Number(b.dataset.findwear)]; if (k) wear(k.kit); return; }
+    if ((b = at("[data-findban]"))) { ui.never.add(Number(b.dataset.findban)); return find(); }
+    if ((b = at("[data-findallow]"))) { ui.never.delete(Number(b.dataset.findallow)); ui.find = null; return drawFind(); }
     if (at("[data-slotsim]")) { const ids = (ui.shown || []).filter(i => i !== M.id(kit, slot)); if (!ids.length || !slot) return; return work(SLOTSIM, [{ sk: here(), jobs: withBase(kit, O(), P.slot(kit, slot, ids, O(), items)) }], 1500).then(drawOpts); }
     if (at("[data-gains]")) return work("Testing each change", [{ sk: here(), jobs: withBase(kit, O(), P.gains(kit, O())) }], 2000);
     if (at("[data-weights]")) return work("Testing each stat", weightSets(), 4000);
@@ -345,6 +365,7 @@
   document.addEventListener("drop", e => { const s = e.target.closest("[data-slotat]"), k = e.dataTransfer && e.dataTransfer.getData("text/plain"); if (!s || !quizSt.qs || quizSt.ans !== null || !(quizSt.qs[quizSt.i] || {}).items || !quizSt.qs[quizSt.i].items.includes(k)) return; e.preventDefault(); place(k, Number(s.dataset.slotat)); });
   document.addEventListener("change", e => {
     if (e.target.matches("[data-surv]")) { const inP = !!e.target.closest("#picker"); ui.surv = e.target.value; ui.alive = null; if ($("#picker").open) drawPicker(); drawGear(); return refocus((inP ? "#picker " : "[data-sec='cols'] ") + "[data-surv]"); }
+    if (e.target.matches("[data-findown]")) { ui.findOwn = !!e.target.checked; ui.find = null; return drawFind(); }
     if (e.target.matches("[data-mark]")) { const m = marks(); if (e.target.value === "use") delete m[e.target.dataset.mark]; else m[e.target.dataset.mark] = e.target.value; saveTo(MARKS, m); return; }
     if (e.target.matches("[data-cond]")) { const k = e.target.dataset.cond; if (k !== "mob" && k !== "area") return; setCond(C.change(g, cond, k, e.target.value)); changed(); return refocus("main section:not([hidden]) [data-cond='" + k + "']"); }
     if (e.target.matches("[data-rotboss]")) { opt.rb = e.target.value; killT = 0; drawFight(); save(); return refocus("[data-rotboss]"); }

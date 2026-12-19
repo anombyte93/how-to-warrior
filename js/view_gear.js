@@ -30,7 +30,7 @@
   // cond: { slot: true } where the kit was changed for the conditions in the bar; such a slot says so in place of the kit's own note
   function columns(g, items, kit, base, marks, notes, cond) {
     const one = s => { const m = U.own(marks || {}, s), cs = !!U.own(cond || {}, s), nt = cs ? "Worn for these conditions." : U.own(notes || {}, s); return "<div class='slotw'>" + slotBtn(g, items, kit, base, s, cs) + (nt ? "<small class='kn'>" + U.esc(nt) + "</small>" : "") + (m ? "<button type='button' class='whyb' data-why='" + U.esc(m) + "' aria-label='Why our " + M.LABEL[s].toLowerCase() + " is different'>Why this is different</button>" : "") + (s === "feet" && (kit.feet || [])[1] === 1887 ? "<small class='bootn'>Run speed instead costs about 4 DPS. Worth it, we think, on fights with a lot of walking.</small>" : "") + "</div>"; };
-    return "<div class='cols'><div class='gmain'><div class='g2'><div class='gcol'>" + LEFT.map(one).join("") + "</div><div class='gcol right'>" + RIGHT.map(one).join("") + "</div></div><div data-sec='why'></div><div data-sec='types'></div></div><aside class='rank' aria-label='Kits'><h3 id='kits'>Our kits <small class='muted'>on one boss</small></h3><div data-sec='presets' class='presets'></div><div data-sec='rank'></div></aside></div>";
+    return "<div class='cols'><div class='gmain'><div class='g2'><div class='gcol'>" + LEFT.map(one).join("") + "</div><div class='gcol right'>" + RIGHT.map(one).join("") + "</div></div><div data-sec='why'></div><div data-sec='types'></div></div><aside class='rank' aria-label='Kits'><h3 id='kits'>Our kits <small class='muted'>on one boss</small></h3><div data-sec='presets' class='presets'></div><div data-sec='find'></div><div data-sec='rank'></div></aside></div>";
   }
   function presets(g, cur, mine, dps, list) {   // dps = { preset key: DPS on one boss in our own sim }; list = the picked spec's kits (all of them when not given)
     const groups = []; for (const p of list || g.presets) { let x = groups.find(y => y[0] === p.group); if (!x) groups.push(x = [p.group, []]); x[1].push(p); }
@@ -97,6 +97,21 @@
     const h = M.hiddenBy(g, items, slot, kit, ui.hide, ui.q, key, scen), lab = Object.fromEntries(M.KIND), hs = Object.keys(h).map(k => lab[k] + " " + h[k]);
     return "<li class='cnt muted'>Showing " + os.length + " of " + all.length + (hs.length ? ". Hidden by the filters above: " + U.esc(hs.join(", ")) + "." : ". Nothing hidden.") + "</li>";
   }
+  // Best kit from here (19 Dec): whole kits searched with the fitted numbers (fit.js "best"), the best few simmed on the settings on
+  // screen. st: null = no finder for this kit; rows: [{ n, moves: [[slot, id]], est, sim: { d, e } | null }] against the kit worn.
+  function finder(items, st) {
+    if (!st) return ""; const nm = i => (items[String(i)] || {}).n || "nothing", sgn = d => (d >= 0 ? "+" : "&minus;") + Math.abs(d).toFixed(1);
+    const never = st.never.length ? "<p class='fnever muted'>Left out: " + st.never.map(i => "<button type='button' class='lnk' data-findallow='" + Number(i) + "' title='Allow it again'>" + U.esc(nm(i)) + " &times;</button>").join(" ") + "</p>" : "";
+    const own = st.canOwn ? "<label class='fown'><input type='checkbox' data-findown" + (st.own ? " checked" : "") + "> Only what I own</label>" : "";
+    const head = "<h3>Best kit from here</h3><p class='muted wnote'>Searches whole kits, not one slot at a time, so a hit piece you lack can be made up elsewhere. The best few are then simmed on your settings.</p>" +
+      "<button type='button' class='prime' data-find" + (st.busy ? " disabled" : "") + ">" + (st.busy && st.mine ? "Simming the best kits: " + st.pct + "%" : "Find the best kit") + "</button>" + own + never;
+    if (!st.rows) return "<section class='find'>" + head + "</section>";
+    const row = r => { const v = r.sim ? r.sim.d : r.est, tie = r.sim && Math.abs(r.sim.d) <= r.sim.e, same = !r.moves.length;
+      return "<li><div class='fd'><b class='" + (same || tie ? "" : v > 0 ? "up" : "down") + "'>" + sgn(v) + " DPS</b> <small class='muted'>" + (r.sim ? "simmed" + (same ? "" : tie ? ", a tie with your kit" : "") : "estimate") + "</small></div>" +
+        (same ? "<small class='muted'>The kit you are wearing.</small>" : "<ul>" + r.moves.map(([s, i]) => "<li><span class='fs'>" + U.esc(M.LABEL[s] || s) + "</span> <span class='q" + ((items[String(i)] || {}).q || 0) + "'" + (i ? U.tip("item:" + i) : "") + ">" + U.esc(nm(i)) + "</span>" +
+          (i ? " <button type='button' class='lnk' data-findban='" + Number(i) + "' title='Leave it out and search again'>can&#39;t get</button>" : "") + "</li>").join("") + "</ul><button type='button' class='ghost' data-findwear='" + r.n + "'" + (st.busy ? " disabled" : "") + ">Wear this kit</button>") + "</li>"; };
+    return "<section class='find'>" + head + "<ol class='fkits'>" + st.rows.map(row).join("") + "</ol></section>";
+  }
   // Exact numbers on demand (19 Dec): the items of the list simmed one at a time on the kit worn now. ui.exact(slot, id) gives an
   // answer when this exact kit, fight and settings have one; it then stands in for the estimate, best answer first.
   const SLOTN = 20, simList = (all, worn) => all.filter(o => typeof o.d === "number" && o.id !== worn).slice(0, SLOTN).map(o => o.id);
@@ -149,6 +164,6 @@
         M.KIND.map(([k, l]) => "<button type='button' class='fchip' data-hide='" + k + "' aria-pressed='" + !ui.hide[k] + "'>" + l + "</button>").join("") + "</div>" + aliveCtl(g, items, kit, ui, key)) +
       "<ol class='opts'>" + pickerList(g, items, scen, slot, kit, ui, key) + "</ol>";
   }
-  const api = { columns, presets, now, stats, picker, pickerList, simList, costly, aliveCtl, aliveText, aliveRec, alive, chips, gold, LEFT, RIGHT };
+  const api = { columns, presets, now, stats, picker, pickerList, simList, finder, costly, aliveCtl, aliveText, aliveRec, alive, chips, gold, LEFT, RIGHT };
   if (node) module.exports = api; else root.ViewGear = api;
 })(typeof window !== "undefined" ? window : globalThis);

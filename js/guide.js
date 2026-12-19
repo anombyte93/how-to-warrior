@@ -122,8 +122,8 @@
     const f = ui.fit; if (!f || !Sp.sims(opt.spec)) return null; const r = ui.find && ui.find.from === findKey() ? ui.find : null, b = got(skOf(kit), "base"), own0 = f.total(kit);
     const rows = r && r.kits.map((k, n) => { const a = got(skOf(k.kit), "base"); return { n, moves: Fit.moves(kit, k.kit), est: Math.round((k.est - own0) * 10) / 10, sim: a && b ? { d: a.avg - b.avg, e: 2 * Math.hypot(a.se, b.se) } : null }; });
     if (rows) { const all = rows.every(x => x.sim); rows.sort((x, y) => all ? y.sim.d - x.sim.d : y.est - x.est); }
-    const hd = findHide(), hidden = M.KIND.filter(([k]) => hd[k] && ["raid", "pvp", "exalted", "unseen"].includes(k)).map(x => x[1]);
-    return { rows, hidden, never: [...ui.never], canOwn: !!(imp && imp.owned && imp.owned.length), own: !!ui.findOwn, busy: !!simSt.busy, mine: simSt.what === FINDW, pct: Math.round(100 * (simSt.done || 0)) };
+    const hd = findHide(), hidden = M.KIND.filter(([k]) => hd[k] && ui.hide[k]).map(x => x[1]), forced = M.KIND.filter(([k]) => hd[k] && !ui.hide[k]).map(x => x[1]);   // kept out by the list filters, and kept out whatever they say
+    return { rows, hidden, forced, never: [...ui.never], canOwn: !!(imp && imp.owned && imp.owned.length), own: !!ui.findOwn, busy: !!simSt.busy, mine: simSt.what === FINDW, pct: Math.round(100 * (simSt.done || 0)) };
   }
   const drawFind = () => put("find", G.finder(items, findState()));
   function find() {
@@ -288,7 +288,7 @@
     if ((b = at("[data-ench]"))) { const s = slot; kit[s] = [M.id(kit, s), Number(b.dataset.ench)]; close(); wear(kit); return refocus("[data-slot='" + s + "']"); }
     if ((b = at("[data-ptab]"))) { ui.tab = b.dataset.ptab; drawPicker(); return refocus("[data-ptab='" + ui.tab + "']"); }
     if ((b = at("[data-more]"))) { ui.more = true; drawPicker(); return refocus(".opts .opt"); }
-    if ((b = at("[data-hide]"))) { const k = b.dataset.hide; ui.hide[k] = !ui.hide[k]; drawPicker(); return refocus("[data-hide='" + k + "']"); }
+    if ((b = at("[data-hide]"))) { const k = b.dataset.hide; ui.hide[k] = !ui.hide[k]; drawPicker(); drawFind(); return refocus("[data-hide='" + k + "']"); }
     if ((b = at("[data-preset]"))) { opt.p = b.dataset.preset; const gr = preset().group, ps = opt.p === "mine" ? opt.spec : Sp.ofPreset(preset()); if (gr === "Tank") { simOpt.scene = "one"; opt.scen = "st"; } else { opt.pool = POOL[gr] || "raid"; hideFor(gr); } ui.why.clear();
       if (ps !== opt.spec) { opt.spec = ps; opt.tab = tabOf(opt.tab); kit = M.copy(base()); simSt.stale = !!simSt.res; return drawAll(); }   // a kit brings its spec with it
       wear(base()); if (phone) { window.scrollTo({ top: 0, behavior: "smooth" }); return refocus("[data-simrun]"); } return refocus("[data-preset='" + q(opt.p) + "']"); }
@@ -365,7 +365,7 @@
     if ((b = at("[data-quizshare]"))) return copyText(b, Z.share(quizSt, quizUrl()));
     if ((b = at("[data-opt]"))) { const o = b.dataset.opt, v = b.dataset.val; opt[o] = v;
       if (o === "pool") drawGear(); else if (o === "raid") { opt.boss = ""; drawBoss(); } else if (o === "talents") { put("talents", T.render(g, v, opt.spec)); simSt.stale = !!simSt.res; drawSide(); } else if (o === "rot") { killT = 0; walkReset(); drawRotation(); if (arms()) drawGuide(); }
-      save(); return refocus("[data-opt='" + q(o) + "'][data-val='" + q(v) + "']"); }
+      save(); const sel = "[data-opt='" + q(o) + "'][data-val='" + q(v) + "']"; return refocus($("main section:not([hidden]) " + sel) ? "main section:not([hidden]) " + sel : sel); }   // two tabs can draw the same switch: the one in view gets the keyboard
     if ((b = at("[data-setsave]"))) { const nm = ($("[data-setname]") || {}).value, bs = ($("[data-setboss]") || {}).value || ""; saveTo(SETS, VS.add(setups(), nm || (bs ? (F.find(g, bs) || {}).name : ""), bs, opt.scen, kit)); ui.cmp = []; drawSetups(); return; }
     if ((b = at("[data-setwear]"))) { const s = setups()[Number(b.dataset.setwear)]; if (s) { kit = M.unpack(s.k); if (s.boss) opt.boss = s.boss; simSt.stale = !!simSt.res; refresh(); } return; }
     if ((b = at("[data-setdel]"))) { const l = setups(); l.splice(Number(b.dataset.setdel), 1); saveTo(SETS, l); ui.cmp = []; drawSetups(); return; }

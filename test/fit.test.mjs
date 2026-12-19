@@ -251,3 +251,19 @@ test("finder polish page: a list found for one fight is not shown for another, a
   p.fire("change", "simopt", "scene", { value: "adds" }); assert.equal(M.pack(M.unpack(p.opts().k)), M.pack(wear(ARMSKIT, "back", cloak)), "control: the changed kit is still worn on the other fight");
   assert.ok(!/data-findwear=/.test(p.html("find")), "the one-boss list is not shown for boss + adds");
 });
+
+// ---- from the review of 19 Dec
+test("review: the finder says which kinds your filters keep out and which are never searched, each only where true", () => {
+  const VG = need("../js/view_gear.js"), base = { rows: null, never: [], canOwn: false, own: false, busy: false, mine: false, pct: 0 };
+  const a = text(VG.finder(I, Object.assign({}, base, { hidden: ["PvP rank", "Exalted"], forced: ["Not on AH yet", "Source unknown", "Not in game yet", "Not simmed"] })));
+  assert.match(a, /Not searched: PvP rank, Exalted pieces, kept out by the item list filters\. Change the filters in any slot's list to let them in\./); assert.match(a, /Never searched: Not on AH yet, Source unknown, Not in game yet, Not simmed pieces\./);
+  const b = text(VG.finder(I, Object.assign({}, base, { hidden: [], forced: ["Source unknown"] }))); assert.ok(!/Not searched:/.test(b) && /Never searched: Source unknown pieces\./.test(b));
+});
+test("review page: on a raid kit 'Not on AH yet' is named as never searched, not as a filter; a list found on one kit is not shown on its twin; a filter change redraws the line", async () => {
+  const p = await open("spec=arms"), t = () => text(p.html("find")); assert.match(t(), /Never searched: [^.]*Not on AH yet/); assert.ok(!/Not searched: [^.]*Not on AH yet/.test(t()), "the raid kit's lists show unseen crafts, so it is not a filter there");
+  const was = t(); p.fire("click", "slot", "neck"); p.fire("click", "hide", "pvp"); assert.notEqual(t(), was, "the line follows the filter at once"); p.fire("click", "hide", "pvp"); p.fire("click", "close"); assert.equal(t(), was);
+  const u = await open("spec=arms&p=arms_pre_unseen"); assert.ok(!/Never searched: [^.]*Not on AH yet/.test(text(u.html("find"))), "the 'Not on AH yet' kit does search unseen crafts");
+  const f = await open("p=pre_now"), twin = G.presets.find(x => x.key === "pre_crafted"), now = G.presets.find(x => x.key === "pre_now"); assert.equal(M.pack(M.kitOf(twin, "st").kit), M.pack(M.kitOf(now, "st").kit), "control: two ready-made kits that are the same kit");
+  f.ctx.SimRun = { stop() {}, run: async () => ({}), many: async (qs, n) => qs.map((q, i) => ({ avg: 1050 + 3 * i, se: 0.5, sd: 50, n })) }; f.fire("click", "find", ""); await tick(); assert.match(f.html("find"), /data-findwear=/, "control: a list on Ready now");
+  f.fire("click", "preset", "pre_crafted"); assert.equal(f.opts().p, "pre_crafted"); assert.ok(!/data-findwear=/.test(f.html("find")), "the list belongs to the kit it was found from");
+});

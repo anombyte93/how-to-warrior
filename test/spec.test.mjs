@@ -217,3 +217,11 @@ test("arms pre-raid page: the Arms kit list shows the three kits, a press wears 
   const f = await open("p=pre_now"); assert.match(f.html("cols"), /Why this is different/, "control: the Fury pre-raid kit keeps its comparison");
   p.fire("click", "slot", "head"); const m = p.html("#picker"); assert.ok((m.match(/class='d ns'>not simmed/g) || []).length === 0, "no 'not simmed' in the pre-raid head list"); assert.match(text(m), new RegExp(I[String(pre.kits.st.kit.head[0])].n.replace(/'/g, ".")));
 });
+
+test("fury pre-raid, checked again: the two swaps the re-search confirmed are said on their slots, and the kits are as published", () => {
+  const raw = J("data/guide.json"), kn = raw.kit_notes.pre_now, pre = raw.presets.find(p => p.key === "pre_now");
+  assert.match(kn.st.feet, /Checked again on 19 Dec: Furbolg Berserker's Boots here would be 2\.2 DPS better on one boss \(20,000 fights, twice\)/); assert.match(kn.mt.finger2, /Checked again on 19 Dec: Engraved Band here would be 3\.2 DPS better with adds/);
+  assert.equal((kn.st.feet.match(/Checked again/g) || []).length, 1, "said once"); assert.ok(/Glove enchant:/.test(kn.st.hands), "the other notes are still there");
+  assert.equal(I[String(pre.kits.st.kit.feet[0])].n, "Battleboots of Heroism", "the kit itself is unchanged"); assert.equal(pre.kits.st.dps, 1056); assert.equal(I[String(pre.kits.mt.kit.finger2[0])].n, "Cutthroat's Signet");
+  for (const [sc, slot, nm] of [["st", "feet", "Furbolg Berserker's Boots"], ["mt", "finger2", "Engraved Band"]]) { const it = Object.values(I).find(x => x.n === nm); assert.equal(it.tier, "pre_raid", nm + " is a pre-raid piece"); assert.ok(!(it.ah && it.ah.seen === false), nm + " is not an unseen craft"); }
+});

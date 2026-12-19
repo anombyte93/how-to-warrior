@@ -60,7 +60,7 @@
     const why = r => { const x = it(r.id); return x.k === "pvp" ? "A PvP rank reward: left out of the ready-made kits" : x.k === "raid" || x.k === "token" ? "A raid drop, so not in a pre-raid kit. " + (x.src || "") : x.src || ""; };
     return "<h3>Two-handers <small class='muted'>" + FIGHT[sc].toLowerCase() + "</small></h3><p class='muted wnote'>Against this kit's own two-hander, nothing else changed, 3,000 fights each. Press one to wear it.</p><ol class='ladder wpl twoh'>" +
       top.map((r, i) => { const me = r === zero, d = r.d;
-        return "<li><button type='button' class='rk" + (i ? "" : " first") + "' data-wpn='" + Number(r.id) + "' aria-pressed='" + (r.id === worn) + "'><span class='no'>" + (i + 1) + "</span><span class='rd'><b>" +
+        return "<li><button type='button' class='rk" + (i ? "" : " first") + "' data-wpn='" + Number(r.id) + "' aria-pressed='" + (r.id === worn) + "'><span class='no'>" + (rows.indexOf(r) + 1) + "</span><span class='rd'><b>" +
           (me ? "0.0" : "<span class='" + (d > 0.5 ? "up" : d < -0.5 ? "down" : "") + "'>" + (d > 0 ? "+" : d < 0 ? "&minus;" : "") + U.fmt(Math.abs(d)) + "</span>") + "</b><small>" + (me ? "this kit" : "DPS") + "</small></span><span class='ri'>" +
           "<span class='ics'><span class='iw q" + (it(r.id).q || 0) + "'" + U.tip("item:" + r.id) + ">" + U.ic(it(r.id).i, 28, it(r.id).n || "") + "</span>" + (it(r.id).k === "pvp" ? "<span class='tag bad'>PvP rank</span>" : it(r.id).k === "raid" ? "<span class='tag'>Raid</span>" : "") + "</span><span class='wn'>" + U.esc(it(r.id).n || r.id) + "</span>" +
           "<small class='wpn'>" + U.esc(why(r)) + "</small></span></button></li>"; }).join("") + "</ol>";
@@ -125,7 +125,7 @@
     no_hs: "Never using Heroic Strike", hs40: "Heroic Strike from 40 rage, not 80", ms_first: "Mortal Strike ahead of Slam", no_sweep: "Never using Sweeping Strikes", no_ww: "Never using Whirlwind", no_cleave: "Never using Cleave" };
   function mistakes(g, mode) {
     const u = study(g); if (!u) return ""; const r = u.rule[fight(mode)], L = Object.keys(COSTS).filter(k => typeof r[k] === "number" && r[k] < -0.5).map(k => [COSTS[k], r[k]]).sort((a, b) => a[1] - b[1]), top = Math.max(1, ...L.map(x => -x[1]));
-    const tie = typeof r.hs60 === "number" && Math.abs(r.hs60) < 4 ? "<p class='muted'>Heroic Strike from 60 rage instead of 80 made no difference (" + sgn(r.hs60) + ").</p>" : "";
+    const tie = typeof r.hs60 === "number" && Math.abs(r.hs60) < 4 ? "<p class='muted'>Heroic Strike from 60 rage instead of 80: " + sgn(r.hs60) + " DPS, too little to matter.</p>" : "";
     return "<h3>What each mistake costs</h3><ul class='costs'>" + L.map(([t, v]) => "<li><span>" + t + "</span><span class='rb'><i style='width:" + Math.round(100 * -v / top) + "%'></i></span><b class='down'>" + sgn(Math.round(v)) + "</b></li>").join("") + "</ul>" + tie +
       "<p class='muted'>DPS lost against the full rotation on the Arms pre-raid kit, 20,000 fights each; differences under " + n0(Math.ceil(2 * (u.se || {})[fight(mode)] || 2)) + " DPS are luck.</p>";
   }
@@ -141,7 +141,7 @@
   }
   function worth(g) {
     const u = study(g), c = (g.consumables || []).map(x => Object.assign({ one: u.cons.one[String(x.id)], adds: u.cons.adds[String(x.id)] }, x)).filter(x => typeof x.one === "number").sort((a, b) => b.one + b.adds - a.one - a.adds), top = Math.max(1, ...c.map(x => x.adds));
-    return "<p class='lead'>Buy from the top down. Each line is the DPS you lose without it.</p><ul class='costs ci'>" + c.map(x => "<li>" + U.ic(x.icon, 34, "", "item:" + Number(x.id)) + "<span><a href='" + U.wh(x.id) + "' target='_blank' rel='noopener' data-tip='item:" + Number(x.id) + "'>" + U.esc(x.name) + "</a></span><span class='rb'><i style='width:" + Math.round(100 * Math.max(0, x.adds) / top) + "%'></i></span><b>" + n0(x.one) + " <small>boss</small></b><b>" + n0(x.adds) + " <small>adds</small></b></li>").join("") + "</ul>";
+    return "<p class='lead'>Buy from the top down. Each line is the DPS you lose without it.</p><ul class='costs ci'>" + c.map(x => "<li>" + U.ic(x.icon, 34, "", "item:" + Number(x.id)) + "<span><a href='" + U.wh(x.id) + "' target='_blank' rel='noopener' data-tip='item:" + Number(x.id) + "'>" + U.esc(x.name) + "</a></span><span class='rb'><i style='width:" + Math.round(100 * Math.max(0, x.adds) / top) + "%'></i></span><b>" + n0(Math.max(0, x.one)) + " <small>boss</small></b><b>" + n0(Math.max(0, x.adds)) + " <small>adds</small></b></li>").join("") + "</ul>";
   }
   const RACE = [["Horde", [["WindshaperSkyborne", "Skyborne"], ["Undead", "Undead"], ["Orc", "Orc"], ["Troll", "Troll"], ["Tauren", "Tauren"]]], ["Alliance", [["HighOrderSkyborne", "Skyborne"], ["NightElf", "Night Elf"], ["Human", "Human"], ["Gnome", "Gnome"], ["Dwarf", "Dwarf"]]]];
   function races(g) {

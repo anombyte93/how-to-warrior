@@ -133,9 +133,55 @@ test("arms guide: Arms next to Fury in pre-raid gear, both from the same night's
 test("arms boss guides: each Hyjal boss says what the top Arms warriors press there; Fury's block is as it was", () => {
   const F = need("../js/view_fights.js"), ST = J("data/strategy.json"), hy = G.fights.find(r => r.raid === "Hyjal Summit").bosses.filter(b => !b.trash); assert.equal(hy.length, 13);
   for (const b of hy) { const a = ST[b.key].arms; assert.ok(a && a.logs.arms_kills >= 5 && a.max_dps.length >= 5, b.key + " has its Arms block"); assert.ok(a.max_dps.some(x => /^Open with /.test(x.text)) && a.max_dps.some(x => /Mortal Strike/.test(x.text)), b.key);
-    const t = text(F.topLogs(ST[b.key], "arms")), f = text(F.topLogs(ST[b.key], "fury")); assert.match(t, /Presses: the \d+ top Arms warriors' kills of this boss, about \d+:\d\d, read 19 Dec 2026/); assert.match(t, /For the most damage as Arms/);
+    const t = text(F.topLogs(ST[b.key], "arms")), f = text(F.topLogs(ST[b.key], "fury")); assert.match(t, /Presses: from the top Arms warriors' \d+ kills of this boss \(kills of about \d+:\d\d\), read 19 Dec 2026/); assert.match(t, /For the most damage as Arms/);
     assert.ok(t.includes(a.max_dps[0].text.replace(/'/g, "'")), b.key + ": the Arms opener is shown"); assert.ok(!/Death Wish/.test(t.split("What hits you")[1] ? t.split("For the most damage as Arms")[1].split("What hits you")[0] : t), b.key + ": no Death Wish line in the Arms presses");
     assert.ok(!/ChaseBoss plan/.test(t), "the ChaseBoss plan is a Fury plan"); assert.equal(F.topLogs(ST[b.key]), F.topLogs(ST[b.key], "fury"), "no spec = Fury"); assert.match(f, /logged Fury warriors on this boss/); assert.ok(!/as Arms/.test(f)); }
   const none = Object.keys(ST).find(k => !ST[k].arms && ST[k].logs); if (none) assert.match(text(F.topLogs(ST[none], "arms")), /No top Arms logs read for this boss yet/);
   assert.ok(!JSON.stringify(Object.values(ST).map(v => v.arms || {})).match(/[A-Za-z0-9]{16}/), "nothing that looks like a report code");
+});
+
+test("arms boss two-handers: each boss shows the Arms raid kit's two-handers on its own fight, and names the one to hold", () => {
+  const F = need("../js/view_fights.js"), W = G.arms.boss_weapons; assert.ok(W && W.fights === 20000 && W.made === "19 Dec 2026", "the data is there");
+  const worn = [G.arms.kits.st.kit.mh[0], G.arms.kits.mt.kit.mh[0]]; let clear = 0;
+  for (const r of G.fights) for (const b of r.bosses.filter(b => !b.trash)) { const w = W.by[b.key]; assert.ok(w, b.key + " has its two-handers"); assert.ok(w.base > 900 && w.base < 2400 && w.rows.length === 2 && w.noise > 0 && w.noise < 9, b.key + " " + JSON.stringify(w));
+    assert.ok(worn.includes(w.kit) && !w.rows.some(x => x[0] === w.kit), b.key + ": measured against the two-hander the Arms raid kit wears"); assert.ok(w.rows[0][1] >= w.rows[1][1], "best first");
+    const t = text(F.guide(G, I, b.key, { spec: "arms" })), best = w.rows[0]; assert.match(t, /Two-handers on this boss/); assert.ok(t.includes(I[String(w.kit)].n) && w.rows.every(x => t.includes(I[String(x[0])].n)), b.key + ": all three are named");
+    for (const i of [w.kit, ...w.rows.map(x => x[0])]) assert.ok(t.includes(W.why[String(i)]), b.key + ": why each one moves from boss to boss");
+    const bar = Math.max(w.noise, 3); if (best[1] >= bar) { clear++; assert.ok(t.includes("Hold " + I[String(best[0])].n + " here"), b.key + ": a clear winner is named"); } else assert.ok(!/Hold [^.]* here/.test(t) && (best[1] > -bar ? /too close to call/ : /is the one to hold here/).test(t), b.key + ": no winner named without a gap of 3 DPS and over the noise");
+    assert.ok(!/Two-handers on this boss/.test(text(F.guide(G, I, b.key, {}))), "Fury's boss guide has no Arms two-handers"); assert.ok(!/Two-handers on this boss/.test(text(F.guide(G, I, b.key, { spec: "prot", tank: true }))), "nor the tank's"); }
+  const g0 = Object.assign({}, G, { arms: Object.assign({}, G.arms, { boss_weapons: undefined }) }), t0 = text(F.guide(g0, I, "hyjal_bandalar", { spec: "arms" }));
+  assert.ok(!/Two-handers on this boss/.test(t0) && /Gear swaps boss by boss are worked out for Fury so far/.test(t0), "no data: the line as it was");
+  assert.ok(clear >= 4 && clear < 19, "control: some bosses name a swap and some do not: " + clear); assert.match(text(F.guide(G, I, "hyjal_gharalis", { spec: "arms" })), /Hold Wyr'raendor, the Rotcleaver here: \+29\.0 DPS over Temerabor/);
+  assert.match(text(F.guide(G, I, "hyjal_council_of_thorns", { spec: "arms" })), /too close to call here \(\+1\.9 DPS\)/, "a gap over the noise but under 3 DPS names no swap");
+});
+
+// ---- from the review of 19 Dec
+test("review: a two-hander far down a pre-raid kit's list keeps its real place number when worn", () => {
+  const AR2 = need("../js/view_arms.js"), Sp2 = need("../js/spec.js"), M2 = need("../js/model.js"), g = Sp2.attach(copy(G)), t = g.gear.swaps.arms_pre_now.st;
+  const rows = g.arms.pool2h.filter(i => typeof t["mh|" + i] === "number").map(i => ({ id: i, d: t["mh|" + i] })).sort((x, y) => y.d - x.d); assert.ok(rows.length > 30, "control: a long list");
+  const far = rows[29], kit = copy(g.arms.more[0].kits.st.kit); kit.mh = [far.id, kit.mh[1]];
+  const h = AR2.rank(g, I, "st", kit, "arms_pre_now"), row = h.split("<li>").find(x => x.includes("data-wpn='" + far.id + "'")); assert.ok(row && /aria-pressed='true'/.test(row), "the worn two-hander is listed");
+  assert.equal((/<span class='no'>(\d+)<\/span>/.exec(row) || [])[1], "30", "numbered by its place in the whole list"); assert.match(h, /<span class='no'>1<\/span>/);
+});
+test("review: an Arms boss guide page draws the Arms presses and no ChaseBoss plan; Fury's keeps both of its own", () => {
+  const F = need("../js/view_fights.js"), ST = J("data/strategy.json"), k = "hyjal_bandalar", arms = text(F.guide(G, I, k, { spec: "arms", strat: ST[k] })), fury = text(F.guide(G, I, k, { spec: "fury", strat: ST[k] })), prot = text(F.guide(G, I, k, { spec: "prot", tank: true, strat: ST[k] }));
+  assert.match(arms, /For the most damage as Arms/); assert.ok(arms.includes(ST[k].arms.max_dps[0].text)); assert.ok(!/ChaseBoss plan/.test(arms)); assert.match(arms, /from the top Arms warriors' \d+ kills of this boss \(kills of about \d+:\d\d\)/);
+  assert.match(fury, /ChaseBoss plan/); assert.ok(!/as Arms/.test(fury) && fury.includes(ST[k].max_dps[0].text)); assert.match(prot, /ChaseBoss plan/); assert.ok(!/as Arms/.test(prot), "Protection reads Fury's block");
+});
+test("review: the Arms data holds nothing shaped like a report code, and no opener names a press that is not a warrior's", () => {
+  const coded = s => /(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[a-z])(?=[A-Za-z0-9]*[A-Z])[A-Za-z0-9]{16}/.test(s); assert.ok(coded("aBcD1234EfGh5678"), "control: the check sees a code");
+  for (const v of JSON.stringify([G.arms.guide, G.arms.boss_weapons || {}, G.arms.versus_pre_note, G.arms.more.map(m => [m.label, m.group, m.note || ""])]).match(/"[^"]{8,}"/g) || []) assert.ok(!coded(v), "looks like a code: " + v);
+  const OK = new Set(["Rend", "Sunder Armor", "Mortal Strike", "Charge", "Spearing Strike", "Overpower", "Slam", "Heroic Strike", "Hamstring", "Whirlwind", "Cleave", "Execute", "Sweeping Strikes", "Recklessness", "Berserker Stance", "Intercept", "Battle Shout", "Death Wish", "Pummel", "Mighty Rage", "Goblin Sapper Charge", "Thunder Clap", "Demoralizing Shout"]);
+  const ST = J("data/strategy.json"); let seen = 0; for (const [k, v] of Object.entries(ST)) if (v.arms) for (const x of v.arms.max_dps.filter(x => /^Open with /.test(x.text))) for (const n of x.text.replace(/^Open with /, "").replace(/ into the first six presses$/, "").split(/, |; some also fit /)) { seen++; assert.ok(OK.has(n), k + ": '" + n + "' is not a warrior's press"); }
+  assert.ok(seen > 40); for (const v of Object.values(ST)) if (v.arms) for (const x of v.arms.max_dps) assert.ok(!(/few use it here/.test(x.text) && /^0 of/.test(x.from)), "nobody is not 'few': " + x.text);
+});
+test("review: the Arms tab no longer says Fury drinks a potion before the pull; a consumable never shows a negative loss", () => {
+  assert.ok(!/still drinks a potion/.test(G.arms.versus_note) && /Neither drinks a potion before the pull/.test(G.arms.versus_note), G.arms.versus_note); assert.match(G.arms.meta.potion, /no pre-potion/);
+  const AR2 = need("../js/view_arms.js"), Sp2 = need("../js/spec.js"), g = Sp2.attach(copy(G)), h = AR2.guide(g, I, "st"); assert.ok(Object.values(g.arms.guide.cons.one).concat(Object.values(g.arms.guide.cons.adds)).some(v => v < 0), "control: a consumable measured under zero");
+  const costs = h.slice(h.indexOf("Consumables"), h.indexOf("Which race")); assert.ok(costs.length > 500); assert.ok(!/>\s*[-\u2212]\d/.test(costs.replace(/&minus;/g, "\u2212")), "no negative number in the consumables list");
+});
+test("review page: on the Arms guide tab the fight switch redraws the guide and puts the keyboard back on the switch in view", async () => {
+  const p = await open("spec=arms&tab=guide"), asked = [], real = p.ctx.document.querySelector; p.ctx.document.querySelector = s => { asked.push(s); return real(s); };
+  assert.match(text(p.html("guide")), /Learn it in four steps One boss/); p.fire("click", "opt", "rot", { dataset: { val: "mt" } });
+  assert.match(text(p.html("guide")), /Sweeping Strikes/, "the guide is now the one for adds"); const f = asked.filter(s => /data-opt='rot'/.test(s))[0]; assert.ok(f && /^main section:not\(\[hidden\]\) /.test(f), "refocus looks in the section on screen first, asked: " + f);
 });

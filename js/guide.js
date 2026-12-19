@@ -94,11 +94,15 @@
   // the conditions' own sim for the raid kit, when it is the fight and settings on screen (one boss or boss + adds, our defaults); a boss's number is on its own fight, so it stays on its page
   function condDps() { if (tank() || opt.p !== "phase1" || cond.boss || simOpt.scene !== (opt.scen === "mt" ? "adds" : "one") || sig(simOpt, ["mob", "cond"])) return 0; const r = rec(); return r.rec && M.pack(kit) === M.pack(r.rec) ? r.v.dps : 0; }
   function now() { const a = v => v ? v.avg : 0, own = a(got(here(), "base")), cd = own ? 0 : condDps(); return G.now(g, items, preset(), opt.scen, kit, dirty(), { fit: ui.fit, known: own || cd, base: a(got(stateKey(base(), simOpt.scene, sig(simOpt, null, [base()])), "base")), fight: FIGHT[simOpt.scene] + (cd ? cond.night ? ", at night" : ", by day" : "") }) + (opt.p === "mine" && imp ? "<p class='muted'>" + U.esc(imp.said) + "</p>" + (imp.owned && imp.owned.length ? "<button type='button' class='ghost' data-ownbest>Best kit from what I own</button>" + (ui.ownNote ? "<p class='muted'>" + U.esc(ui.ownNote) + "</p>" : "") : "") : ""); }
+  // exact numbers for a slot's list: the shown items simmed on the kit worn now, filed under this kit, fight and settings like every run
+  const SLOTSIM = "Simming this slot on your gear", drawOpts = () => { if ($("#picker").open && ui.tab !== "ench") $("#picker .opts").innerHTML = G.pickerList(g, items, opt.scen, slot, kit, ui, pkey()); };
+  ui.exact = (s, i) => ready && !tank() ? diff(here(), "i:" + s + ":" + i) : undefined;
+  Object.defineProperty(ui, "slotsim", { get: () => !ready || tank() || !Sp.sims(opt.spec) ? null : { busy: !!simSt.busy, mine: simSt.what === SLOTSIM, pct: Math.round(100 * (simSt.done || 0)) } });
   // the numbers for the kit worn now (fit.js): read by the item lists and the side estimate each time they draw
   Object.defineProperty(ui, "fit", { get: () => ready && bake && !tank() ? Fit.from(g, items, bake, pkey(), opt.scen) : null });
   const kitDps = () => Object.fromEntries(Sp.presets(g, opt.spec).filter(p => p.group !== "Tank").map(p => [p.key, (got(stateKey(M.kitOf(p, "st").kit, "one", arms() ? JSON.stringify({ t: "arms" }) : ""), "base") || {}).avg]));
   const drawSide = () => put("side", X.side(g, simOpt, simSt, G.stats(g, items, preset(), opt.scen, kit, ui.shut, !fury()), tank(), now(), ui.shut));
-  function drawOut() { put("simout", X.out(g, simSt, now())); drawInline(); }
+  function drawOut() { put("simout", X.out(g, simSt, now())); drawInline(); if (simSt.busy && simSt.what === SLOTSIM) drawOpts(); }
   const FURY = "<p class='lead'>Our sim plays Arms and Fury. Pick one at the top.</p>";
   const drawSettings = () => put("settings", tank() ? FURY : (fury() ? VC.section(g, items, cond, opt.scen, ui.shut) : "") + X.settings(g, O(), simSt, gains()) + X.about);
   const drawResults = () => put("results", tank() && !simSt.res ? FURY : X.result(g, simSt));
@@ -285,6 +289,7 @@
       if (!custom) kit = M.copy(base());
       return changed();
     }
+    if (at("[data-slotsim]")) { const ids = (ui.shown || []).filter(i => i !== M.id(kit, slot)); if (!ids.length || !slot) return; return work(SLOTSIM, [{ sk: here(), jobs: withBase(kit, O(), P.slot(kit, slot, ids, O(), items)) }], 1500).then(drawOpts); }
     if (at("[data-gains]")) return work("Testing each change", [{ sk: here(), jobs: withBase(kit, O(), P.gains(kit, O())) }], 2000);
     if (at("[data-weights]")) return work("Testing each stat", weightSets(), 4000);
     if (at("[data-simboss]")) { const x = F.find(g, opt.boss); if (x) work("Fighting " + x.name, bossSets(x).sets, 2000); return; }

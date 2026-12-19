@@ -35,6 +35,8 @@
   function enemies(g, sim) { for (const r of g.fights) for (const b of r.bosses) { const f = (sim.bosses || {})[b.key] || {}, t = f.targets || []; b.n = t.length || 1; b.steady = !t.length || t[0].id !== 99999; if (Array.isArray(f.areaTypes)) b.areas = f.areaTypes.map(a => String(a).replace(/^AreaType/, "")); } return g; }
   // one name for a kit, whichever finger a ring is on
   function key(kit) { const k = M.copy(kit); for (const [a, b] of [["finger1", "finger2"], ["trinket1", "trinket2"]]) if (M.id(k, a) > M.id(k, b)) [k[a], k[b]] = [k[b], k[a]]; return M.pack(k); }
-  const api = { key, enemies, gains, weights, stats, why, types, boss, wearAll, HIT, hit };
+  // one item at a time in a slot of the kit worn now: the exact answer for a list. A two-hander takes both hands.
+  const slot = (kit, s, ids, opt, items) => ids.map(i => { const k = M.copy(kit); k[s] = [i, (kit[s] || [0, 0])[1]]; if (s === "mh" && M.twoH((items || {})[String(i)])) k.oh = [0, 0]; return { id: "i:" + s + ":" + i, kit: k, opt }; });
+  const api = { key, enemies, gains, weights, stats, why, types, boss, wearAll, HIT, hit, slot };
   if (node) module.exports = api; else root.PlanRuns = api;
 })(typeof window !== "undefined" ? window : globalThis);

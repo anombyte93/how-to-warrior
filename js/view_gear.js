@@ -117,12 +117,12 @@
   const SLOTN = 20, simList = (all, worn) => all.filter(o => (typeof o.d === "number" || o.day !== undefined) && o.id !== worn).slice(0, SLOTN).map(o => o.id);
   // A slot whose worn piece the conditions put there (ui.held: { slots, note }): every number of its list was measured without those
   // conditions, on the plain kit, so it is not shown as if it held here. The rows keep their order and can be simmed on the kit worn.
-  function held(all, slot, ui) {
+  function held(all, slot, ui, worn) {
     const c = ui.held; if (!c || !c.slots[slot]) return all;
-    for (const o of all) if (typeof o.d === "number") { o.day = o.d; o.d = null; }
+    for (const o of all) if (typeof o.d === "number" && o.id !== worn) { o.day = o.d; o.d = null; }
     return all;
   }
-  const heldNote = (ui, slot) => ui.held && ui.held.slots[slot] ? "<li class='muted fitn'>These numbers were measured without these conditions, so they do not hold here: " + U.esc(ui.held.note) + ". Sim this list on your gear to see what each is worth now.</li>" : "";
+  const heldNote = (ui, slot, all) => ui.held && ui.held.slots[slot] && !all.some(o => o.how === "exact") ? "<li class='muted fitn'>No numbers here: this slot is part of what these conditions recommend (" + U.esc(ui.held.note) + "), and this list was measured without them. Sim this list on your gear to see what each piece is worth now.</li>" : "";
   function exact(all, slot, ui, alive) {
     const ex = ui.exactFor && ui.exactFor(slot); if (!ex) return all; let any = false;
     for (const o of all) { const x = typeof o.d === "number" || o.d === null && !o.why ? ex(o.id) : null; if (x) { o.d = Math.round(x.d * 10) / 10; o.e = x.e; o.how = "exact"; any = true; } }
@@ -146,9 +146,9 @@
         .map(e => Object.assign({ icon: U.own(g.enchant_icon, it.t + "|" + e.id), on, d: d(e) }, e)).sort((a, b) => b.d - a.d);
       return es.length ? es.map(e => row(g, items, e, (kit[slot] || [0, 0])[1], "ench")).join("") : "<li class='muted'>No damage enchant for this slot.</li>";
     }
-    const a = M.tankKey(g, key) || !ui.danger ? null : alive(g, items, kit, ui), all = exact(held(M.options(g, items, scen, slot, kit, ui.hide, ui.q, key, a, ui.fit), slot, ui), slot, ui, a), os = ui.more ? all : all.slice(0, PAGE);
+    const a = M.tankKey(g, key) || !ui.danger ? null : alive(g, items, kit, ui), all = exact(held(M.options(g, items, scen, slot, kit, ui.hide, ui.q, key, a, ui.fit), slot, ui, M.id(kit, slot)), slot, ui, a), os = ui.more ? all : all.slice(0, PAGE);
     ui.shown = simList(all, M.id(kit, slot));   // what a press on "Sim ... on my gear" runs: the list as it is on screen
-    return all.length ? simBtn(ui, all, M.id(kit, slot)) + (heldNote(ui, slot) || priced(g, items, kit, ui.fit)) + count(g, items, slot, kit, ui, all, os, scen, key) + costly(items, os) + os.map(o => row(g, items, o, M.id(kit, slot), "", a, ui.cond)).join("") + (os.length < all.length ? "<li class='more'><button type='button' class='ghost' data-more>Show all " + all.length + "</button></li>" : "") : M.tankKey(g, key) && !Object.keys(M.table(g, scen, key)).length ? "<li class='muted'>Tank swaps are still being simmed.</li>" : "<li class='muted'>Nothing matches.</li>";
+    return all.length ? simBtn(ui, all, M.id(kit, slot)) + (heldNote(ui, slot, all) || (ui.held && ui.held.slots[slot] ? "" : priced(g, items, kit, ui.fit))) + count(g, items, slot, kit, ui, all, os, scen, key) + costly(items, os) + os.map(o => row(g, items, o, M.id(kit, slot), "", a, ui.cond)).join("") + (os.length < all.length ? "<li class='more'><button type='button' class='ghost' data-more>Show all " + all.length + "</button></li>" : "") : M.tankKey(g, key) && !Object.keys(M.table(g, scen, key)).length ? "<li class='muted'>Tank swaps are still being simmed.</li>" : "<li class='muted'>Nothing matches.</li>";
   }
   // Staying alive: dead is 0 DPS. The player says how much DPS they would give up for the 2-set PvP bonus's Stamina;
   // a boss's danger in the logs gives the recommendation (a proposal: low 1, medium 2, high 3, the deadliest 4)

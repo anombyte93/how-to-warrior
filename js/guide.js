@@ -99,10 +99,14 @@
   // The kit the side number counts swaps from: base(), which by the Conditions bar may be the conditions' kit and not the preset's
   // plain one (19 Dec: counted from the plain kit, the night pieces themselves were charged as swaps: -20.2 for a -6.7 wrist).
   const worn = () => { const p = preset(), b = base(); if (tank() || M.pack(b) === M.pack(plain())) return p; return Object.assign({}, p, { kits: Object.assign({}, p.kits, { [opt.scen]: Object.assign({}, M.kitOf(p, opt.scen), { kit: b }) }) }); };
-  // slots where the conditions' kit differs from the plain one: all = a swap there cannot be estimated; slots = the worn piece is the conditions' own, so the list's numbers do not hold
-  Object.defineProperty(ui, "held", { get: () => { if (!ready || tank() || opt.p !== "phase1") return null; const r = rec(); if (!r.auto) return null; const pl = plain(), all = {}, slots = {}; let any = false;
-    for (const s of M.SLOTS) if (M.id(r.rec, s) !== M.id(pl, s)) { all[s] = any = true; if (M.id(kit, s) === M.id(r.rec, s)) slots[s] = true; }
-    return any ? { all, slots, note: M.SLOTS.filter(s => all[s]).map(s => (items[String(M.id(r.rec, s))] || {}).n).join(" and ") + " are worn together for them" + (r.v && r.v.gain ? " (" + (r.v.gain > 0 ? "+" : "") + r.v.gain + " DPS)" : "") } : null; } });
+  // The conditions' set-up: every slot of the kit they recommend that holds one of their pieces (cond_kits "steps": the items worn
+  // together, also one the plain kit wears already, like the night set's cloak) or differs from the plain kit. A swap there cannot
+  // be estimated, and the slot's list was measured without the set-up, whatever is worn in it now. A kit that only has the two
+  // trinkets or rings in each other's slots is the plain kit: nothing is held.
+  Object.defineProperty(ui, "held", { get: () => { if (!ready || tank() || opt.p !== "phase1") return null; const r = rec(), pl = plain(); if (!r.auto || P.key(r.rec) === P.key(pl)) return null;
+    const ids = new Set(((r.v && r.v.steps) || []).flatMap(st => st[0])), all = {}, names = [];
+    for (const s of M.SLOTS) { const i = M.id(r.rec, s), tw = M.TWIN[s]; if (i && (ids.has(i) || i !== M.id(pl, s) && !(tw && i === M.id(pl, tw)))) { all[s] = true; names.push((items[String(i)] || {}).n || "a piece"); } }
+    return names.length ? { all, slots: all, note: names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0] } : null; } });
   // exact numbers for a slot's list: the shown items simmed on the kit worn now, filed under this kit, fight and settings like every run
   const SLOTSIM = "Simming this slot on your gear", drawOpts = () => { if ($("#picker").open && ui.tab !== "ench") $("#picker .opts").innerHTML = G.pickerList(g, items, opt.scen, slot, kit, ui, pkey()); };
   // Filed under the kit worn, the fight, the settings and the conditions as every kit of the run reads them (a set piece or a night

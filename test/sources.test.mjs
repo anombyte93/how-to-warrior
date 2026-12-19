@@ -27,9 +27,26 @@ test("sources: an item on a loot list that nobody has seen drop stays out of the
   for (const i of ["278613", "278985"]) { assert.equal(items[i].k, "unseen"); assert.match(items[i].src, /no drop has been seen/); }
   for (const it of all.filter(x => x.k === "unseen")) assert.ok(M.flags(it).gone);
 });
-test("sources: the raid kit's ring slot says a better ring is known, and the picker offers it", () => {
-  for (const s of ["st", "mt"]) assert.match(g.kit_notes.phase1[s].finger1, /Band of Fallen Ambition \(The Wild King, Hyjal Summit\).*not rebuilt/);
-  const kit = g.presets.find(p => p.key === "phase1").kits.st.kit, hide = { raid: false, pvp: true, exalted: true, unseen: false, gone: true, nosrc: true, notsim: true };
-  const o = M.options(g, items, "st", "finger1", kit, hide, "", "phase1").find(x => x.id === 280212); assert.ok(o && o.d > 0, "Band of Fallen Ambition is listed with a gain");
-  const h = G.pickerList(g, items, "st", "finger1", kit, { tab: "item", q: "fallen ambition", hide, why: new Set() }, "phase1"); assert.match(h, /The Wild King, Hyjal Summit/);
+test("sources: the rebuilt raid kit wears Band of Fallen Ambition and names its source", () => {
+  for (const s of ["st", "mt"]) {
+    const kit = g.presets.find(p => p.key === "phase1").kits[s].kit;
+    const slot = ["finger1", "finger2"].find(sl => M.id(kit, sl) === 280212);
+    assert.ok(slot, "the raid kit wears Band of Fallen Ambition");
+    assert.match(g.kit_notes.phase1[s][slot], /The Wild King, Hyjal Summit/);
+    assert.doesNotMatch(JSON.stringify(g.kit_notes.phase1[s]), /not rebuilt|Better, found/);
+    const hide = { raid: false, pvp: true, exalted: true, unseen: false, gone: true, nosrc: true, notsim: true };
+    const o = M.options(g, items, s, slot, kit, hide, "", "phase1").find(x => x.id === 280212);
+    assert.ok(o); assert.equal(o.d, 0, "the worn ring is the zero reference");
+    const h = G.pickerList(g, items, s, slot, kit, { tab: "item", q: "fallen ambition", hide, why: new Set() }, "phase1");
+    assert.match(h, /The Wild King, Hyjal Summit/);
+  }
+});
+test("sources: no ready-made or ranked kit wears an unconfirmed-source item", () => {
+  const kits = g.presets.flatMap(p => Object.values(p.kits).map(k => k.kit));
+  for (const scenes of Object.values(g.ladder)) for (const rows of Object.values(scenes)) for (const row of rows) kits.push(row.kit);
+  for (const k of kits) for (const [id] of Object.values(k)) {
+    if (!id) continue;
+    assert.notEqual(id, 278452, "Warplate of Burden is not confirmed");
+    assert.notEqual(items[id]?.k, "unknown", items[id]?.n);
+  }
 });

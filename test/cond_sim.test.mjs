@@ -24,13 +24,20 @@ test("conditions keys: the bar finds the sim made for exactly its fight, enemy t
   assert.equal(key({}, "st"), "st", "no area picked: the sims made in the sim's own zone"); assert.equal(key({ area: HYJAL }, "st"), "zone:hyjal:st", "explicit Hyjal now has both times");
   assert.equal(key({ mob: "Undead" }, "st"), "st_undead"); assert.equal(key({ mob: "Humanoid", area: HYJAL }, "mt"), "mt_hum"); assert.equal(key({ area: "Haunted.Cavernous" }, "st"), "zone:barrow:st"); assert.equal(key({ area: "Cavernous.Haunted", mob: "Beast" }, "mt"), "zone:barrow:beast:mt");
   assert.equal(key({ mob: "Undead" }, "mt"), ""); assert.equal(key({ mob: "Beast", area: "Snowy" }, "st"), ""); assert.equal(key({ area: "Haunted" }, "st"), "", "one area of a raid's two is not that raid");
-  assert.deepEqual(C.now(g, C.fromOpt(g, { mob: "Undead", night: "0" }), "st"), { key: "st_undead", state: "same" });
-  assert.equal(C.now(g, C.fromOpt(g, { mob: "Undead" }), "st").v.gain, 5.6);
+  for (const t of ["Day", "Night"]) {
+    const actual = C.now(g, C.fromOpt(g, { mob: "Undead", night: t === "Day" ? "0" : "1" }), "st");
+    assert.equal(actual.key, "st_undead");
+    assert.equal(actual.state, "kit");
+    assert.deepEqual(actual.v, g.cond_kits.st_undead[t]);
+  }
   const timed = C.now(g, C.fromOpt(g, { area: "Haunted.Cavernous" }), "mt");
-  assert.equal(timed.v.gain, 7.3); assert.equal(timed.any, undefined);
+  assert.deepEqual(timed.v, g.cond_kits["zone:barrow:mt"].Night); assert.equal(timed.any, undefined);
   const old = structuredClone(g);
   for (const t of ["Day","Night"]) delete old.cond_kits["zone:barrow:mt"][t];
-  const any = C.now(old, C.fromOpt(old, { area: "Haunted.Cavernous" }), "mt"); assert.equal(any.any, true, "simmed with no time of day"); assert.match(text(VC.section(old, items, C.fromOpt(old, {}), "st")), /Time of day not set: Loop of Lingering Echoes \(\+7\.3\)/);
+  const any = C.now(old, C.fromOpt(old, { area: "Haunted.Cavernous" }), "mt"); assert.equal(any.any, true, "simmed with no time of day");
+  assert.deepEqual(any.v, old.cond_kits["zone:barrow:mt"].any);
+  const expected = any.v.steps.map(([ids, gain]) => ids.map(id => items[id].n).join(" + ") + " (+" + gain.toFixed(1) + ")").join(", then ");
+  assert.ok(text(VC.section(old, items, C.fromOpt(old, {}), "st")).includes("Time of day not set: " + expected));
 });
 test("sim request: with nothing from the bar it is as it was, so the numbers made ahead of time still match it", () => {
   for (const scene of ["one", "adds", "boss:hyjal_bandalar"]) { const q = SC.request(sim, raid, { scene }), e = scene.startsWith("boss:") ? sim.bosses.hyjal_bandalar : sim.scenes[scene].encounter; assert.ok(!("timeOfDay" in q.encounter), scene); assert.deepEqual(q.encounter.areaTypes, e.areaTypes); assert.equal(q.encounter.zoneId, e.zoneId); }

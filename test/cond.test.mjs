@@ -63,10 +63,15 @@ test("conditions table: every boss and trash of every raid, with its enemy type,
   for (const r of g.fights) { assert.ok(text(h).includes(r.raid), r.raid); for (const b of r.bosses) { const x = row(h, "condboss", b.key), want = t => { const e = (g.cond_kits["boss:" + b.key] || {})[t]; return e && !e.same ? "+" + e.gain.toFixed(1) : g.cond_kits["boss:" + b.key] ? "simmed, no change" : "not simmed yet"; };
     assert.equal(cellOf(x, "Day"), want("Day"), b.key + " day"); assert.equal(cellOf(x, "Night"), want("Night"), b.key + " night"); if ((b.types || [])[0]) assert.ok(text(x).includes(b.types[0]), b.key); } }
   assert.ok(g.fights.indexOf(g.fights.find(r => r.raid === "The Barrow Deeps")) >= 0 && h.indexOf("Hyjal Summit") < h.indexOf("data-condboss='hyjal_bandalar'") && h.indexOf("data-condboss='trash_hyjal'") < h.indexOf("The Barrow Deeps"));
-  const b = row(h, "condboss", "hyjal_bandalar"); assert.match(text(b), /Eskhandar's Collar \+ Eskhandar's Pelt \+ Eskhandar's Left Claw \(\+22\.5\), then Shoulders of Glory/); assert.match(text(b), /Day:.*Night:/);
-  assert.equal(cellOf(row(h, "condboss", "hyjal_kathris"), "Night"), "simmed, no change"); assert.equal(cellOf(row(h, "condboss", "hyjal_nythus"), "Day"), "simmed, no change");
+  const b = row(h, "condboss", "hyjal_bandalar");
+  for (const t of ["Day", "Night"]) {
+    const steps = g.cond_kits["boss:hyjal_bandalar"][t].steps.map(([ids, gain]) => ids.map(id => items[id].n).join(" + ") + " (+" + gain.toFixed(1) + ")").join(", then ");
+    assert.ok(text(b).includes(t + ": " + steps));
+  }
+  assert.match(text(b), /Day:.*Night:/);
+  assert.equal(cellOf(row(h, "condboss", "hyjal_kathris"), "Night"), "+" + g.cond_kits["boss:hyjal_kathris"].Night.gain.toFixed(1)); assert.equal(cellOf(row(h, "condboss", "hyjal_nythus"), "Day"), "simmed, no change");
   for (const k of Object.keys(g.cond_kits).filter(k => !k.startsWith("boss:"))) row(h, "condkey", k);
-  assert.match(text(row(h, "condkey", "st_hum")), /One boss.*Humanoid.*Forest and Grassland \+ Mountainous/); assert.match(text(row(h, "condkey", "zone:barrow:mt")), /Boss \+ adds.*The Barrow Deeps.*Haunted \+ Cavernous/); assert.equal(cellOf(row(h, "condkey", "zone:barrow:mt"), "Day"), "+7.3");
+  assert.match(text(row(h, "condkey", "st_hum")), /One boss.*Humanoid.*Forest and Grassland \+ Mountainous/); assert.match(text(row(h, "condkey", "zone:barrow:mt")), /Boss \+ adds.*The Barrow Deeps.*Haunted \+ Cavernous/); assert.equal(cellOf(row(h, "condkey", "zone:barrow:mt"), "Day"), "+" + g.cond_kits["zone:barrow:mt"].Day.gain.toFixed(1));
   assert.doesNotMatch(text(h), /boss:|zone:|st_hum|mt_hum|hyjal_|MobType|undefined|NaN/); assert.match(text(h), /3 DPS/);
 });
 test("conditions table: with the coming data, every key the sim ran is a row; no change and not simmed yet are different words", () => {
@@ -75,7 +80,7 @@ test("conditions table: with the coming data, every key the sim ran is a row; no
   for (const b of all) row(h, "condboss", b.key);
   const kath = row(h, "condboss", "hyjal_kathris"); assert.equal(cellOf(kath, "Day"), "simmed, no change"); assert.equal(cellOf(kath, "Night"), "simmed, no change"); assert.match(text(kath), /the raid kit as it is/);
   const ony = row(h, "condboss", "onyxia"); assert.equal(cellOf(ony, "Day"), "simmed, no change"); assert.equal(cellOf(ony, "Night"), "+6.1");
-  assert.equal(cellOf(row(h, "condboss", "trash_onyxia"), "Day"), "+52.6"); assert.equal(cellOf(row(h, "condboss", "barrow_chillhowl"), "Day"), "simmed, no change");
+  assert.equal(cellOf(row(h, "condboss", "trash_onyxia"), "Day"), "+" + g2.cond_kits["boss:trash_onyxia"].Day.gain.toFixed(1)); assert.equal(cellOf(row(h, "condboss", "barrow_chillhowl"), "Day"), "+" + g2.cond_kits["boss:barrow_chillhowl"].Day.gain.toFixed(1));
   assert.match(text(row(h, "condkey", "st_und")), /One boss.*Undead/); assert.equal(cellOf(row(h, "condkey", "st_und"), "Night"), "+14.6");
   assert.equal(cellOf(row(h, "condkey", "zone:barrow:st"), "Night"), "simmed, no change"); assert.equal(cellOf(row(h, "condkey", "mt_und"), "Day"), "simmed, no change", "the sim ran it and kept no kit");
   assert.match(text(row(h, "condkey", "zone:onyxia:st_dra")), /One boss.*Onyxia's Lair.*Dragonkin.*Cavernous \+ Volcanic/);

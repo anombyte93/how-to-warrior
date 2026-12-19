@@ -23,7 +23,7 @@ test("gear: a condition's kit is the raid kit with that sim's changes worn, the 
   for (const s of M.SLOTS) assert.deepEqual(k[s], n.v.set[s] || raid("st")[s], s);
   assert.deepEqual(C.changes(items, raid("st"), k).map(x => x.name), ["Eskhandar's Collar", "Breastplate of Glory", "Gauntlets of Glory", "Eskhandar's Left Claw"], "the Pelt and the shoulders are in the raid kit already, so they are not changes");
   assert.match(text(line(g, c, "st")), /Changed for Bandalar \+ Night: Eskhandar's Collar, Breastplate of Glory, Gauntlets of Glory, Eskhandar's Left Claw/);
-  for (const [condition, sc, key, t] of [[c, "st", "boss:hyjal_bandalar", "Night"], [C.ofBoss(g, "hyjal_bandalar", false), "st", "boss:hyjal_bandalar", "Day"], [C.fromOpt(g, { mob: "Humanoid" }), "st", "st_hum", "Night"], [C.fromOpt(g, { mob: "Humanoid", night: "0" }), "mt", "mt_hum", "Day"], [C.fromOpt(g, { area: "Haunted.Cavernous" }), "mt", "zone:barrow:mt", "Night"], [C.fromOpt(g, {}), "st", "st", "Night"]]) {
+  for (const [condition, sc, key, t] of [[c, "st", "boss:hyjal_bandalar", "Night"], [C.ofBoss(g, "hyjal_bandalar", false), "st", "boss:hyjal_bandalar", "Day"], [C.fromOpt(g, { mob: "Humanoid" }), "st", "st_hum", "Night"], [C.fromOpt(g, { mob: "Humanoid", night: "0" }), "mt", "mt_hum", "Day"], [C.fromOpt(g, { area: "Haunted.Cavernous" }), "st", "zone:barrow:st", "Night"], [C.fromOpt(g, {}), "st", "st", "Night"]]) {
     assert.match(text(line(g, condition, sc)), /Changed for/);
     hasGain(line(g, condition, sc), key, t);
   }
@@ -44,7 +44,8 @@ test("gear: simmed with no change, and not simmed yet, are two different sentenc
   const g0 = Object.assign({}, g, { cond_kits: Object.fromEntries(Object.entries(g.cond_kits).filter(([k]) => k !== "boss:hyjal_kathris")), cond_meta: Object.assign({}, g.cond_meta, { ran: g.cond_meta.ran.filter(k => k !== "boss:hyjal_kathris") }) });
   assert.ok(text(line(g2, C.ofBoss(g2, "hyjal_kathris", true), "st")).includes(same)); assert.ok(text(line(g2, C.ofBoss(g2, "onyxia", false), "st")).includes(same)); assert.ok(text(line(g, C.ofBoss(g, "hyjal_nythus", false), "st")).includes(same));
   // These conditions now have a measured change; the fixture still exercises no-change.
-  for (const [c, sc] of [[C.ofBoss(g, "hyjal_kathris", true), "st"], [C.fromOpt(g, { night: "0" }), "st"], [C.fromOpt(g, {}), "mt"], [C.fromOpt(g, { mob: "Undead", night: "0" }), "st"]]) assert.match(text(line(g, c, sc)), /Changed for/);
+  for (const [c, sc] of [[C.ofBoss(g, "hyjal_kathris", true), "st"], [C.fromOpt(g, {}), "st"], [C.fromOpt(g, { mob: "Undead" }), "st"]]) assert.match(text(line(g, c, sc)), /Changed for/);
+  for (const [c, sc] of [[C.fromOpt(g, { night: "0" }), "st"], [C.fromOpt(g, {}), "mt"], [C.fromOpt(g, { mob: "Undead", night: "0" }), "st"]]) assert.match(text(line(g, c, sc)), /Simmed for these conditions: the kit stays as it is/, "the raid kit's own two trinkets in swapped slots is no change");
   assert.ok(text(line(g0, C.ofBoss(g0, "hyjal_kathris", true), "st")).includes(none)); assert.ok(text(line(g, C.fromOpt(g, { mob: "Undead", area: "Snowy" }), "st")).includes(none)); assert.ok(text(line(g, C.fromOpt(g, { mob: "Orc" }), "st")).includes(none));
   for (const h of [line(g, C.ofBoss(g, "hyjal_kathris", true), "st"), line(g0, C.ofBoss(g0, "hyjal_kathris", true), "st")]) { assert.doesNotMatch(h, /data-condwear/); assert.ok(!text(h).includes(same) || !text(h).includes(none)); }
   assert.equal(line(g, C.fromOpt(g, {}), "st", { tank: true }), "", "tank kits are not Fury sims");
@@ -85,14 +86,16 @@ test("gear page: the raid kit follows the bar, and says what changed", async () 
     assert.ok(expected); hasGain(p.html("cols"), key, t);
     for (const s of M.SLOTS) assert.equal(worn(p.html("cols"), s).split(": ").slice(1).join(": "), items[expected[s][0]].n, key + " " + t + " " + s);
   };
-  p.fire("click", "night", "0"); assert.match(text(p.html("cols")), /Changed for Day/); checkKit("st", "Day", "st"); assert.equal(p.opts().k, undefined);
+  const plainKit = sc => { assert.match(text(p.html("cols")), /Simmed for these conditions: the kit stays as it is/); assert.doesNotMatch(p.html("cols"), /class='slot cond'/); for (const s of M.SLOTS) assert.equal(worn(p.html("cols"), s).split(": ").slice(1).join(": "), items[raid(sc)[s][0]].n, "plain " + sc + " " + s); };   // a 'kit' that is the same two trinkets in swapped slots: the raid kit as it is
+  p.fire("click", "night", "0"); plainKit("st"); assert.equal(p.opts().k, undefined);
   p.fire("click", "tab", "settings"); p.fire("click", "condboss", "hyjal_bandalar", { dataset: { tod: "Night" }, also: ["[data-tod]"] }); p.fire("click", "tab", "gear");
   assert.match(text(p.html("cols")), /Changed for Bandalar \+ Night: .*Gauntlets of Glory/); checkKit("boss:hyjal_bandalar", "Night", "st"); assert.equal(p.opts().k, undefined);
-  p.fire("change", "cond", "mob", { value: "" }); p.fire("change", "cond", "area", { value: "" }); p.fire("change", "simopt", "scene", { value: "adds" }); assert.match(text(p.html("cols")), /Changed for Night/); checkKit("mt", "Night", "mt");
+  p.fire("change", "cond", "mob", { value: "" }); p.fire("change", "cond", "area", { value: "" }); p.fire("change", "simopt", "scene", { value: "adds" }); plainKit("mt");
   p.fire("change", "cond", "mob", { value: "Orc" }); assert.match(text(p.html("cols")), /Not simmed for these conditions yet\./); p.fire("change", "cond", "mob", { value: "" });
-  p.fire("change", "cond", "area", { value: "Haunted.Cavernous" }); assert.match(text(p.html("cols")), /Changed for Haunted \+ Cavernous \+ Night/); checkKit("zone:barrow:mt", "Night", "mt");
+  p.fire("change", "cond", "area", { value: "Haunted.Cavernous" }); plainKit("mt");   // with adds this zone's 'kit' is a slot swap too; on one boss it is a real change
+  p.fire("change", "simopt", "scene", { value: "one" }); assert.match(text(p.html("cols")), /Changed for Haunted \+ Cavernous \+ Night/); checkKit("zone:barrow:st", "Night", "st");
   const q = await open(p.hash(), { data: { bake: baked } }); for (const s of M.SLOTS) assert.equal(worn(q.html("cols"), s), worn(p.html("cols"), s)); assert.equal(q.hash(), p.hash());
-  p.fire("click", "preset", "pre_now"); assert.doesNotMatch(text(p.html("cols")), /Changed for/); assert.match(text(p.html("cols")), /For the raid best-in-slot kit, Haunted \+ Cavernous \+ Night/); hasGain(p.html("cols"), "zone:barrow:mt"); assert.equal(p.opts().k, undefined);
+  p.fire("click", "preset", "pre_now"); assert.doesNotMatch(text(p.html("cols")), /Changed for/); assert.match(text(p.html("cols")), /For the raid best-in-slot kit, Haunted \+ Cavernous \+ Night/); hasGain(p.html("cols"), "zone:barrow:st"); assert.equal(p.opts().k, undefined);
   p.fire("click", "preset", "tank_main"); assert.doesNotMatch(text(p.html("cols")), /Changed for|Recommended|simmed/i);
 });
 test("gear page: your own swaps and an imported kit stay as they are when the conditions change", async () => {
@@ -134,4 +137,16 @@ test("picker: the list shows those lines on the item, and a proc the sim leaves 
     if ((items[m[1]].cond || []).some(x => x.gain)) assert.equal(/Worn in the raid kit/.test(m[0]), M.SLOTS.some(x => M.id(kit, x) === Number(m[1])), items[m[1]].n + ": an item the raid kit wears says so, and never shows a +0"); if (mine) assert.doesNotMatch(m[0], /Against the raid kit/); }
   const p = await open("night=0"); p.fire("click", "slot", "neck"); const row = c => li(p.html("#picker"), 18205); assert.match(row(), /class='why cond not'>Works only: against Humanoids\. Not met: no enemy type is picked\./); assert.match(row(), /Not met: it is day\./);
   p.fire("click", "close"); p.fire("click", "night", "1"); p.fire("change", "cond", "mob", { value: "Humanoid" }); p.fire("click", "slot", "neck"); assert.match(row(), /class='why cond met'>Works only: against Humanoids\. Met: the enemy is Humanoid\./); assert.match(row(), /Met: it is night\./);
+});
+
+test("a sim 'kit' that is the raid kit's own two trinkets in swapped slots is no change: the kit stays as it is and no gain is claimed", () => {
+  const day = C.fromOpt(g, { night: "0" }), e = g.cond_kits.st.Day, base = raid("st");
+  assert.deepEqual([e.set.trinket1[0], e.set.trinket2[0]], [base.trinket2[0], base.trinket1[0]], "control: the entry is the same two trinkets, swapped"); assert.deepEqual(Object.keys(e.set).sort(), ["trinket1", "trinket2"]); assert.ok(e.gain > 3, "control: and it claims a gain");
+  const n = C.now(g, day, "st"); assert.equal(n.state, "same"); assert.equal(n.key, "st"); const t = text(line(g, day, "st")); assert.match(t, /Simmed for these conditions: the kit stays as it is/); assert.ok(!/\+\d/.test(t), "no gain for a slot swap: " + t);
+  for (const [o, sc] of [[{ night: "0", mob: "Undead" }, "st"], [{ night: "1" }, "mt"], [{ night: "0" }, "mt"]]) assert.equal(C.now(g, C.fromOpt(g, o), sc).state, "same", JSON.stringify(o) + " " + sc);
+  const night = C.now(g, C.fromOpt(g, { night: "1" }), "st"); assert.equal(night.state, "kit", "a real change (the night set) is still a kit"); assert.ok(night.v.set.neck);
+  assert.equal(C.now(g, C.ofBoss(g, "hyjal_bandalar", true), "st").state, "kit", "and so is a boss's own kit");
+  const g3 = JSON.parse(JSON.stringify(g)); g3.cond_kits.st.Day.set.trinket1 = [19120, 0]; assert.equal(C.now(g3, day, "st").state, "kit", "another trinket in the slot is a change");
+  let swaps = 0; for (const [k, v] of Object.entries(g.cond_kits)) for (const tt of ["any", "Day", "Night"]) { const x = v[tt]; if (!x || !x.set || /^boss:/.test(k)) continue; const s = Object.keys(x.set); if (s.every(y => /^trinket/.test(y)) && s.length === 2 && x.set.trinket1[0] === base.trinket2[0] && x.set.trinket2[0] === base.trinket1[0]) swaps++; }
+  console.log("slot-swap entries in the data:", swaps); assert.ok(swaps >= 10);
 });

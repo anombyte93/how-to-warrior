@@ -66,11 +66,20 @@
     const ds = keys(g).map(k => desc(g, k)).filter(x => x.kind === "generic" && x.scen === scen && x.mob === c.mob && (c.area ? sameAreas(x.area, c.area) : x.home));
     const d = ds.find(x => U.own(U.own(g.cond_kits || {}, x.key) || {}, tod(c))) || ds[0]; return d ? d.key : "";
   }
+  // A sim's "kit" that is the raid kit with its own two rings or trinkets on the other hands is no change: slot order does nothing in the
+  // game, and a gain measured between the two is sim noise. It reads as "simmed, the kit stays as it is" (19 Dec).
+  function swapOnly(g, scen, v) {
+    const p = M.preset(g, "phase1"), base = p && (M.kitOf(p, scen) || {}).kit, set = v && v.set; if (!base || !set || typeof set !== "object") return false;
+    const ks = Object.keys(set).filter(s => Array.isArray(set[s]) && set[s][0]); if (!ks.length || !ks.every(s => U.own(M.TWIN, s))) return false;
+    const on = s => ks.includes(s) ? Number(set[s][0]) : M.id(base, s), pair = (x, y) => [on(x), on(y)].sort().join() === [M.id(base, x), M.id(base, y)].sort().join();
+    return pair("finger1", "finger2") && pair("trinket1", "trinket2");
+  }
   const NONE = { state: "none" }, SAME = { state: "same" };
   function at(g, key, t) {
     const e = U.own(g.cond_kits || {}, key), ran = ((g.cond_meta || {}).ran || []).includes(key);
     if (!e || typeof e !== "object") return ran ? SAME : NONE; if (e.same) return SAME;
     const own = U.own(e, t), v = own || U.own(e, "any"); if (!v || v.same || !Array.isArray(v.steps) || !v.steps.length) return SAME;
+    if (swapOnly(g, desc(g, key).scen || "st", v)) return SAME;
     return own ? { state: "kit", v } : { state: "kit", v, any: true };   // any: simmed with no time of day set
   }
   const now = (g, c, scen) => { const key = find(g, c, scen); return Object.assign({ key }, key ? at(g, key, tod(c)) : NONE); };

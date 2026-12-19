@@ -71,7 +71,7 @@ test("conditions table: every boss and trash of every raid, with its enemy type,
   assert.match(text(b), /Day:.*Night:/);
   assert.equal(cellOf(row(h, "condboss", "hyjal_kathris"), "Night"), "+" + g.cond_kits["boss:hyjal_kathris"].Night.gain.toFixed(1)); assert.equal(cellOf(row(h, "condboss", "hyjal_nythus"), "Day"), "simmed, no change");
   for (const k of Object.keys(g.cond_kits).filter(k => !k.startsWith("boss:"))) row(h, "condkey", k);
-  assert.match(text(row(h, "condkey", "st_hum")), /One boss.*Humanoid.*Forest and Grassland \+ Mountainous/); assert.match(text(row(h, "condkey", "zone:barrow:mt")), /Boss \+ adds.*The Barrow Deeps.*Haunted \+ Cavernous/); assert.equal(cellOf(row(h, "condkey", "zone:barrow:mt"), "Day"), "+" + g.cond_kits["zone:barrow:mt"].Day.gain.toFixed(1));
+  assert.match(text(row(h, "condkey", "st_hum")), /One boss.*Humanoid.*Forest and Grassland \+ Mountainous/); assert.match(text(row(h, "condkey", "zone:barrow:mt")), /Boss \+ adds.*The Barrow Deeps.*Haunted \+ Cavernous/); assert.equal(cellOf(row(h, "condkey", "zone:barrow:mt"), "Day"), "simmed, no change", "its 'kit' is the raid kit's own two trinkets in swapped slots"); assert.equal(cellOf(row(h, "condkey", "zone:barrow:st"), "Night"), "+" + g.cond_kits["zone:barrow:st"].Night.gain.toFixed(1));
   assert.doesNotMatch(text(h), /boss:|zone:|st_hum|mt_hum|hyjal_|MobType|undefined|NaN/); assert.match(text(h), /3 DPS/);
 });
 test("conditions table: with the coming data, every key the sim ran is a row; no change and not simmed yet are different words", () => {

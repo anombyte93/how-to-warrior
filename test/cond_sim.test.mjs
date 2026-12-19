@@ -27,13 +27,15 @@ test("conditions keys: the bar finds the sim made for exactly its fight, enemy t
   for (const t of ["Day", "Night"]) {
     const actual = C.now(g, C.fromOpt(g, { mob: "Undead", night: t === "Day" ? "0" : "1" }), "st");
     assert.equal(actual.key, "st_undead");
+    if (t === "Day") { assert.equal(actual.state, "same", "by day its 'kit' is the raid kit's own two trinkets in swapped slots: no change"); continue; }
     assert.equal(actual.state, "kit");
     assert.deepEqual(actual.v, g.cond_kits.st_undead[t]);
   }
-  const timed = C.now(g, C.fromOpt(g, { area: "Haunted.Cavernous" }), "mt");
-  assert.deepEqual(timed.v, g.cond_kits["zone:barrow:mt"].Night); assert.equal(timed.any, undefined);
+  const timed = C.now(g, C.fromOpt(g, { area: "Haunted.Cavernous" }), "st");
+  assert.deepEqual(timed.v, g.cond_kits["zone:barrow:st"].Night); assert.equal(timed.any, undefined);
   const old = structuredClone(g);
   for (const t of ["Day","Night"]) delete old.cond_kits["zone:barrow:mt"][t];
+  old.cond_kits["zone:barrow:mt"].any = structuredClone(g.cond_kits["zone:barrow:st"].Night);   // a real change with no time of day: the data's own "any" entries are all slot swaps of the same trinkets
   const any = C.now(old, C.fromOpt(old, { area: "Haunted.Cavernous" }), "mt"); assert.equal(any.any, true, "simmed with no time of day");
   assert.deepEqual(any.v, old.cond_kits["zone:barrow:mt"].any);
   const expected = any.v.steps.map(([ids, gain]) => ids.map(id => items[id].n).join(" + ") + " (+" + gain.toFixed(1) + ")").join(", then ");

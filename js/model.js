@@ -49,7 +49,8 @@
     const v = i => { if (!i) return low; const e = es.find(x => x.id === i); return !e || e[f] == null ? null : e[f]; }, a = v(from), b = v(to);
     return a === null || b === null ? null : Math.round((b - a) * 10) / 10;
   }
-  function estimate(g, p, scen, kit, items) {
+  // fit (js/fit.js, optional): the kit's hit is priced on its baked curve for the hit this kit has, not once per piece at the ready-made kit's hit
+  function estimate(g, p, scen, kit, items, fit) {
     const exact = simmed(g, scen, kit); if (exact !== null && p.group !== "Tank") return { dps: exact, changed: 0, unknown: 0 };
     const base = kitOf(p, scen); let dps = base.dps, changed = 0, unknown = 0;
     if (p.group === "Tank") { for (const s of SLOTS) if (id(base.kit, s) !== id(kit, s)) changed++; return { dps: base.dps, changed, unknown: changed }; }
@@ -58,8 +59,9 @@
         const a = (base.kit[s] || [0, 0])[1], b = (kit[s] || [0, 0])[1], it = items && items[String(id(kit, s))]; if (a === b || !it) continue;
         changed++; const x = enchDelta(g, scen, it.t, a, b); if (x === null) unknown++; else dps += x; continue;
       }
-      changed++; const d = delta(g, scen, s, id(base.kit, s), id(kit, s), p.key); if (d === null) unknown++; else dps += d;
+      changed++; const d = fit ? fit.rest(s, id(kit, s)) : delta(g, scen, s, id(base.kit, s), id(kit, s), p.key); if (d === null) unknown++; else dps += d;
     }
+    if (fit) dps += fit.at(kit);
     return { dps: Math.round(dps * 10) / 10, changed, unknown };
   }
   // Buffed character sheet for any kit: the sim's own sheet for one reference kit (g.sheet) moved by the gear difference.

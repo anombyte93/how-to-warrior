@@ -162,7 +162,7 @@ test("spec page: Arms shows its number before a run, and its picker shows Arms n
 });
 
 // 19 Dec: the tank "Best in slot" kit, searched again with the raid's Protection tier tokens (the 16 Dec search never saw them)
-test("tank kit: Best in slot wears the tier tokens it can get, beats the 16 Dec kit on threat and effective health, and its table is measured on it", () => {
+test("tank kit: Best in slot wears the tier tokens it can get, has far more effective health than the 16 Dec kit with threat over the floor, and no row of its table beats it", () => {
   const p = G.presets.find(x => x.key === "tank_main"), k = p.kits.st, t = G.gear.swaps.tank_main.st, name = s => I[String(k.kit[s][0])].n;
   assert.equal(name("feet"), "Sabatons of Glory"); assert.equal(k.kit.feet[0], 280906, "the raid token boots, not the crafted pair nobody has listed"); assert.equal(I["280906"].k, "token");
   const floor = 1155.88;   // the tank search's own threat floor; 110% of the rebuilt Fury raid kit's threat on the page's sim is 1146.0
@@ -172,6 +172,8 @@ test("tank kit: Best in slot wears the tier tokens it can get, beats the 16 Dec 
   for (const [s, v] of Object.entries(k.kit)) if (v[0]) assert.deepEqual(t[s + "|" + v[0]], [0, 0], s + ": the kit's own piece is the table's zero");
   const old = { head: 278315, shoulder: 278297, chest: 278207, feet: 273951 }; for (const [s, i] of Object.entries(old)) if (k.kit[s][0] !== i) { assert.ok(Array.isArray(t[s + "|" + i]), "the piece it replaced has a row: " + s); assert.ok(t[s + "|" + i][1] < 0, s + ": going back costs effective health"); }
   assert.ok(Object.keys(t).length > 240, "the whole table was measured again: " + Object.keys(t).length + " rows"); for (const v of Object.values(t)) assert.ok(Array.isArray(v) && v.length === 2 && v.every(Number.isFinite));
-  for (const [key, v] of Object.entries(t)) assert.ok(!(v[1] > 400 && k.tps + v[0] >= floor), key + " would be more effective health with threat over the floor: " + v);
+  // the table's zero is the kit's own 20,000-fight number, so a row over zero with threat over the floor would be a better kit
+  for (const [key, v] of Object.entries(t)) assert.ok(!(v[1] > 0 && k.tps + v[0] >= floor), key + " would be more effective health with threat over the floor: " + v);
+  assert.ok(Object.values(t).some(v => v[1] > 0), "control: some swaps do add effective health, under the floor"); assert.ok(t["legs|273948"] && t["legs|273948"][1] > 0 && k.tps + t["legs|273948"][0] < floor, "the crafted tier legs that have been seen: more health, threat under the floor");
   assert.match(G.kit_notes.tank_main.st.feet, /crafted[^.]*not[^.]*listed/);
 });

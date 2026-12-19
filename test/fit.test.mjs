@@ -74,7 +74,7 @@ test("fit: no number is made up, and nothing breaks far from the curve", () => {
 import { open } from "./helpers/page.mjs";
 const text = h => h.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/&minus;/g, "-").replace(/&asymp;/g, "~").replace(/\s+/g, " ");
 // "id number" per row, the number as the page shows it (+9.0, \u22122.5), or "worn" / "not simmed"
-const listOf = h => h.split("data-item='").slice(1).map(c => parseInt(c, 10) + " " + ((/[+\u2212]\d+(\.\d)?|worn|not simmed/.exec(c.replace(/^[^>]*>/, "").replace(/<span class='iw[^]*?<\/span>/, "").replace(/<[^>]+>/g, " ")) || [""])[0])).join("|");
+const listOf = h => h.split("data-item='").slice(1).map(c => { const at = c.search(/<span class='d[ ']/); return parseInt(c, 10) + " " + ((/[+\u2212]\d+(\.\d)?|worn|not simmed|sim to see/.exec(at < 0 ? "" : c.slice(at).replace(/<[^>]+>/g, " ")) || [""])[0]); }).join("|");
 test("fit page: with a hit cloak off, the neck list is re-priced and says so; the side number is the fitted estimate", async () => {
   const p = await open("spec=arms"), f = Fit.from(G, I, B, Sp.ARMS, "st"), cloak = noHit(Sp.ARMS, ARMSKIT, "back");
   p.fire("click", "slot", "neck"); const before = p.html("#picker"); assert.ok(listOf(before).split("|").length > 10, "the neck list has rows"); assert.ok(!/Priced for your/.test(before), "on the ready-made kit nothing is re-priced"); p.fire("click", "close");
@@ -180,4 +180,55 @@ test("review page: a list on gear of your own builds its numbers once, not once 
   const F = need("../js/view_fights.js"), k0 = wear(ARMSKIT, "back", noHit(Sp.ARMS, ARMSKIT, "back")), p = await open("p=mine&spec=arms", { store: { "htw-import": F.csSet("mine", k0) } });
   assert.equal(p.opts().p, "mine"); let n = 0; const from = p.ctx.GuideFit.from; p.ctx.GuideFit.from = (...a) => { n++; return from(...a); };
   p.fire("click", "slot", "neck"); assert.match(p.html("#picker"), /data-item/); assert.ok(n <= 4, n + " builds to open one slot");
+});
+
+// ---- a kit the conditions changed (the night kit): numbers are measured from the kit worn, and a day number is not passed off as a night one
+const sideOf = p => text(p.html("side")), num = r => Number(r.split(" ")[1].replace("\u2212", "-"));
+test("night kit: a swap in a slot the conditions left alone moves the side number by what the list says", async () => {
+  const p = await open("night=1"), was = Number((/([\d.]+) DPS, one boss/.exec(sideOf(p)) || [])[1]); assert.ok(was > 1000, "control: the night kit's own number shows: " + sideOf(p).slice(0, 60)); assert.match(text(p.html("cols")), /Changed for Night/);
+  p.fire("click", "slot", "wrist"); const row = listOf(p.html("#picker")).split("|").find(r => /[+\u2212]\d/.test(r)), d = num(row); p.fire("click", "item", String(parseInt(row, 10)));
+  assert.match(sideOf(p), new RegExp("~" + (was + d).toFixed(1).replace(".", "\\.") + " DPS, one boss Estimate"), "the side is the night kit plus that swap: " + sideOf(p).slice(0, 110)); assert.match(sideOf(p), new RegExp((d < 0 ? "-" : "\\+") + Math.abs(d).toFixed(1).replace(".", "\\.") + " vs Best in slot"));
+});
+test("night kit: in a slot the conditions changed, a day number is not shown as if it held; the list can be simmed; a swap there asks for Simulate", async () => {
+  const p = await open("night=1"), sent = []; p.ctx.SimRun = { stop() {}, run: async () => ({}), many: async (qs, n) => { sent.push(...qs); return qs.map((q, i) => ({ avg: 1000 - i, se: 1, sd: 50, n })); } };
+  p.fire("click", "slot", "neck"); const h = p.html("#picker"), rows = listOf(h).split("|"); assert.ok(rows.length > 10); assert.ok(!rows.some(r => /[+\u2212]\d/.test(r)), "no day number in the night kit's neck list: " + rows.slice(0, 3).join("|"));
+  assert.match(text(h), /measured without them/); assert.match(h, /data-slotsim/, "the list can be simmed on the kit worn");
+  p.fire("click", "slotsim", ""); await tick(); const h2 = p.html("#picker .opts"); assert.ok(sent.length >= 12, sent.length + " runs"); assert.ok((h2.match(/Simmed on your gear/g) || []).length >= 10); assert.ok(listOf(h2).split("|").some(r => /\u22121\.0$/.test(r)), "the simmed answers show: " + listOf(h2).slice(0, 90));
+  const q = await open("night=1"); q.fire("click", "slot", "neck"); q.fire("click", "item", String(M.id(FURY, "neck"))); assert.match(sideOf(q), /Press Simulate to see the DPS of this setup/, "breaking the night set-up is not estimated");
+  const d = await open("night=0"); d.fire("click", "slot", "neck"); assert.ok(listOf(d.html("#picker")).split("|").filter(r => /[+\u2212]\d/.test(r)).length > 10, "control: by day the neck list has its numbers"); assert.ok(!/measured without/.test(d.html("#picker")));
+  const w = await open("night=1"); w.fire("click", "slot", "wrist"); assert.ok(listOf(w.html("#picker")).split("|").filter(r => /[+\u2212]\d/.test(r)).length > 10, "control: a slot the conditions left alone keeps its numbers"); assert.ok(!/measured without/.test(w.html("#picker")));
+});
+
+// ---- the curve bends at the hit cap: a kit whose own hit is off the cap gets a baked point on it
+test("cap point: P.hit adds a run at the hit cap when the kit's hit is off it, and never a second one on the grid", () => {
+  assert.equal(P.CAP, 8); assert.deepEqual(P.hit(FURY, {}, 8.3).map(j => j.id).filter(i => !P.HIT.includes(Number(i.slice(2)))), ["h:-3"]); assert.equal(P.hit(FURY, {}, 8.3).find(j => j.id === "h:-3").opt.bonus.stats[17], -3);
+  for (const h of [8, 9, 7, 11]) assert.equal(P.hit(FURY, {}, h).length, P.HIT.length, h + "% is on the grid"); assert.equal(P.hit(FURY, {}, 1.5).length, P.HIT.length, "a cap beyond the grid is not asked for"); assert.equal(P.hit(FURY, {}).length, P.HIT.length, "no hit given: the grid alone");
+  assert.equal(P.hit(FURY, {}, 8.1).length, P.HIT.length + 1); assert.equal(P.hit(FURY, {}, 14.7).length, P.HIT.length, "a cap further than the grid reaches is not asked for");
+});
+test("cap point: every sim-spec kit whose hit is off the cap has it baked, and the fit bends there", () => {
+  let off = 0;
+  for (const p of G.presets) { if (p.group === "Tank" || p.same) continue; const arms = p.spec === "arms";
+    for (const [sc, scene] of [["st", "one"], ["mt", "adds"]]) { const kit = M.kitOf(p, sc).kit, n = B.kits.indexOf(P.key(kit)), h0 = M.gearStats(G, I, kit).hit, r = Math.round((P.CAP - h0) * 10), sg = arms ? ARMS : ""; if (!r || P.HIT.includes(r)) continue; off++;
+      const run = B.runs[n + "|" + scene + "|h:" + r + sg], base = B.runs[n + "|" + scene + "|base" + sg]; assert.ok(run, p.key + " " + sc + ": a run at the cap (h:" + r + ")");
+      const f = Fit.from(G, I, B, p.key, sc); assert.ok(Math.abs(f.curveAt(P.CAP) - (run[0] - base[0])) < 0.051, p.key + " " + sc + ": the curve passes through it");
+      const below = (f.curveAt(P.CAP) - f.curveAt(P.CAP - 0.5)) / 0.5, above = (f.curveAt(h0 + 1) - f.curveAt(Math.max(h0, P.CAP))) / (h0 + 1 - Math.max(h0, P.CAP)); assert.ok(below > above + 3, p.key + " " + sc + ": steeper below the cap (" + below.toFixed(1) + ") than above (" + above.toFixed(1) + ")"); } }
+  assert.ok(off >= 3, "control: " + off + " kits are off the cap");
+});
+
+// ---- found by the review of the night-kit fix
+const numbered = h => listOf(h).split("|").filter(r => /[+\u2212]\d/.test(r)).length;
+test("night kit review: a conditions kit that only swaps the two trinkets' slots changes nothing, so its lists keep their numbers", async () => {
+  for (const hash of ["night=0", "night=1&scen=mt"]) { const p = await open(hash); for (const s of ["trinket1", "trinket2"]) { p.fire("click", "slot", s); const h = p.html("#picker"); assert.ok(numbered(h) > 10, hash + " " + s + ": " + numbered(h) + " numbered rows"); assert.ok(!/measured without/.test(h), hash + " " + s + ": no note"); p.fire("click", "close"); }
+    p.fire("click", "slot", "trinket1"); const row = listOf(p.html("#picker")).split("|").find(r => /[+\u2212]\d/.test(r)); p.fire("click", "item", String(parseInt(row, 10))); assert.match(sideOf(p), /~[\d.]+ DPS/, hash + ": a trinket swap is estimated: " + sideOf(p).slice(0, 80)); }
+});
+test("night kit review: every piece of the conditions' set-up is held, also one the plain kit wears, and whatever is worn in its slot", async () => {
+  const p = await open("night=1"); p.fire("click", "slot", "back"); const h = p.html("#picker"); assert.equal(numbered(h), 0, "the cloak is the third piece of the night set: no day number in its list"); assert.match(text(h), /measured without/);
+  assert.match(text(h), /Eskhandar's Collar, Eskhandar's Pelt and Eskhandar's Left Claw|Eskhandar's Pelt/, "the note names the set-up"); assert.ok(!/are worn together|These numbers/.test(text(h)), "and claims nothing about what is worn or shown");
+  const row = listOf(h).split("|").find(r => /sim to see/.test(r)); p.fire("click", "item", String(parseInt(row, 10))); assert.match(sideOf(p), /Press Simulate to see the DPS of this setup/, "breaking the set by the cloak is not estimated");
+  const q = await open("night=1"); q.fire("click", "slot", "neck"); q.fire("click", "item", String(M.id(FURY, "neck"))); q.fire("click", "slot", "neck"); assert.equal(numbered(q.html("#picker")), 0, "with the Locket on, putting the Collar back is not priced by day either: " + listOf(q.html("#picker")).slice(0, 80));
+});
+test("night kit review: after a sim of a held list the note goes and the worn row is not sunk under the losses", async () => {
+  const p = await open("night=1"); p.ctx.SimRun = { stop() {}, run: async () => ({}), many: async (qs, n) => qs.map((q, i) => ({ avg: 1000 - i, se: 0.1, sd: 50, n })) };
+  p.fire("click", "slot", "neck"); p.fire("click", "slotsim", ""); await tick(); const h = p.html("#picker .opts"), rows = listOf(h).split("|"); assert.ok(!/measured without/.test(h), "the answers are in: the note is gone");
+  const w = rows.findIndex(r => / worn$/.test(r)), neg = rows.findIndex(r => /\u2212\d/.test(r)); assert.ok(w >= 0 && neg >= 0 && w < neg, "the worn row sits above the losses: worn at " + w + ", first loss at " + neg);
 });

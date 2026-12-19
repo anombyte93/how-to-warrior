@@ -50,7 +50,8 @@
     return a === null || b === null ? null : Math.round((b - a) * 10) / 10;
   }
   // fit (js/fit.js, optional): the kit's hit is priced on its baked curve for the hit this kit has, not once per piece at the ready-made kit's hit
-  function estimate(g, p, scen, kit, items, fit) {
+  // hold (optional): { slot: true } for slots whose swap cannot be estimated (a piece the conditions put there: its number was measured without them)
+  function estimate(g, p, scen, kit, items, fit, hold) {
     const exact = simmed(g, scen, kit); if (exact !== null && p.group !== "Tank") return { dps: exact, changed: 0, unknown: 0 };
     const base = kitOf(p, scen); let dps = base.dps, changed = 0, unknown = 0;
     if (p.group === "Tank") { for (const s of SLOTS) if (id(base.kit, s) !== id(kit, s)) changed++; return { dps: base.dps, changed, unknown: changed }; }
@@ -59,7 +60,7 @@
         const a = (base.kit[s] || [0, 0])[1], b = (kit[s] || [0, 0])[1], it = items && items[String(id(kit, s))]; if (a === b || !it) continue;
         changed++; const x = enchDelta(g, scen, it.t, a, b); if (x === null) unknown++; else dps += x; continue;
       }
-      changed++; const to = fit && fit.rest(s, id(kit, s)), was = fit && fit.rest(s, id(base.kit, s)), d = fit ? to === null || was === null ? null : to - was : delta(g, scen, s, id(base.kit, s), id(kit, s), p.key); if (d === null) unknown++; else dps += d;
+      changed++; if (hold && hold[s]) { unknown++; continue; } const to = fit && fit.rest(s, id(kit, s)), was = fit && fit.rest(s, id(base.kit, s)), d = fit ? to === null || was === null ? null : to - was : delta(g, scen, s, id(base.kit, s), id(kit, s), p.key); if (d === null) unknown++; else dps += d;
     }
     if (fit) dps += fit.at(kit) - fit.at(base.kit);   // measured from the kit the number came with: the ready-made kit (both 0) or gear of your own
     return { dps: Math.round(dps * 10) / 10, changed, unknown };

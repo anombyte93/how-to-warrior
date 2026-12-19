@@ -224,8 +224,8 @@ section[data-page] { margin: 0; padding: 0; border: 0; } section + section { mar
 @media (max-width: 860px) { .armsvs, .armskit, .armsw { font-size: .8rem; } .armsvs th, .armsvs td, .armskit th, .armskit td, .armsw th, .armsw td { padding: 4px 4px; } }
 
 /* the spec switch: wowsims' own way, the class at the top and one button a spec */
-.specw { padding: 10px 0 2px; } .specbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.specb { display: grid; justify-items: center; gap: 4px; padding: 7px 0 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--raise); color: var(--dim); font-size: .72rem; letter-spacing: -.01em; line-height: 1.1; min-width: 0; white-space: nowrap; }
+.specw { padding: 10px 0 2px; } .specbar { display: flex; gap: 6px; }
+.specb { display: grid; justify-items: center; gap: 4px; padding: 7px 5px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--raise); color: var(--dim); font-size: .72rem; letter-spacing: -.01em; line-height: 1.1; flex: 1 1 auto; white-space: nowrap; }
 .specb .ic { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); opacity: .75; } .specb:hover { background: var(--hover); color: #fff; }
 .specb[aria-pressed="true"] { border-color: var(--war); color: var(--war); font-weight: 700; background: #c79c6e1f; } .specb[aria-pressed="true"] .ic { border-color: var(--war); opacity: 1; }
 .tabsbar [hidden] { display: none; } .slot.none { opacity: .7; cursor: default; } .slot.none .iw { width: 52px; height: 52px; border: 1px dashed var(--line); flex: none; } .slot.none .en { color: var(--dim); }

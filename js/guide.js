@@ -122,7 +122,8 @@
     const f = ui.fit; if (!f || !Sp.sims(opt.spec)) return null; const r = ui.find && ui.find.from === findKey() ? ui.find : null, b = got(skOf(kit), "base"), own0 = f.total(kit);
     const rows = r && r.kits.map((k, n) => { const a = got(skOf(k.kit), "base"); return { n, moves: Fit.moves(kit, k.kit), est: Math.round((k.est - own0) * 10) / 10, sim: a && b ? { d: a.avg - b.avg, e: 2 * Math.hypot(a.se, b.se) } : null }; });
     if (rows) { const all = rows.every(x => x.sim); rows.sort((x, y) => all ? y.sim.d - x.sim.d : y.est - x.est); }
-    const hd = findHide(), hidden = M.KIND.filter(([k]) => hd[k] && ui.hide[k]).map(x => x[1]), forced = M.KIND.filter(([k]) => hd[k] && !ui.hide[k]).map(x => x[1]);   // kept out by the list filters, and kept out whatever they say
+    const hd = findHide(), always = k => ["notsim", "gone", "nosrc"].includes(k) || (k === "unseen" && preset().group !== "Not on AH yet");   // what findHide() keeps out whatever the list filters say
+    const hidden = M.KIND.filter(([k]) => hd[k] && !always(k)).map(x => x[1]), forced = M.KIND.filter(([k]) => hd[k] && always(k)).map(x => x[1]);
     return { rows, hidden, forced, never: [...ui.never], canOwn: !!(imp && imp.owned && imp.owned.length), own: !!ui.findOwn, busy: !!simSt.busy, mine: simSt.what === FINDW, pct: Math.round(100 * (simSt.done || 0)) };
   }
   const drawFind = () => put("find", G.finder(items, findState()));

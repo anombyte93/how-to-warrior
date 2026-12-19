@@ -46,21 +46,25 @@
   // one boss, in the order raid guides use: title, introduction, quick plan, mechanics, your gear. mine = { dps, se, gains: { "slot:id": {d, e} }, all, busy, who }
   // What the top Fury kills on this boss do, and what hits and kills Fury warriors there (Warcraft Logs, data/strategy.json)
   const mmss = t => t == null ? "" : Math.floor(t / 60) + ":" + String(Math.round(t % 60)).padStart(2, "0");
-  function topLogs(st) {
+  // spec "arms": the presses are the top Arms warriors' own (strategy.json <boss>.arms); what hits you and what kills is the Fury study's,
+  // the same melee spot. The ChaseBoss plan is a Fury plan (Death Wish), so Arms does not get it. No Arms logs for a boss: say so.
+  function topLogs(st, spec) {
     if (!st) return "";
-    const L = st.logs || {}, md = st.max_dps || [], w = st.watch || [], de = st.deaths || [], seen = new Set(), hits = [], quiet = [];
+    const arms = spec === "arms", A = arms ? st.arms : null, L = st.logs || {}, md = arms ? (A && A.max_dps) || [] : st.max_dps || [], w = st.watch || [], de = st.deaths || [], seen = new Set(), hits = [], quiet = [];
     const killer = n => de.find(d => d.cause === n);
     for (const x of w) { if (seen.has(x.name)) continue; seen.add(x.name);   // one row per ability name
       if (!/no logged damage/.test(x.what || "")) hits.push(x);
       else if (killer(x.name)) hits.push(Object.assign({}, x, { what: "No damage under this name in the logged totals, yet it dealt " + Math.round(100 * killer(x.name).share) + "% of the killing blows on Fury warriors here." }));
       else quiet.push(x.name); }
-    return "<p class='muted'>From the " + (L.top_n || "?") + " best of " + (L.fury_kills || "?") + " logged Fury warriors on this boss" + (L.kill_time_median_s ? ", kills of about " + mmss(L.kill_time_median_s) : "") + ". What most of them do, not a sim.</p>" +
-      (md.length ? "<h4>For the most damage</h4><ul class='tl'>" + md.map(x => "<li>" + U.esc(x.text) + " <small class='muted'>" + U.esc(x.from || "") + "</small></li>").join("") + "</ul>" : "") +
+    const lead = arms ? (A ? "Presses: the " + Number(A.logs.arms_kills) + " top Arms warriors' kills of this boss, about " + mmss(A.logs.kill_time_median_s) + ", read " + U.esc(A.logs.read || "") + ". " : "No top Arms logs read for this boss yet. ") + "What hits you: " + (L.fury_kills || "?") + " logged Fury warriors, the same melee spot. What most of them do, not a sim."
+      : "From the " + (L.top_n || "?") + " best of " + (L.fury_kills || "?") + " logged Fury warriors on this boss" + (L.kill_time_median_s ? ", kills of about " + mmss(L.kill_time_median_s) : "") + ". What most of them do, not a sim.";
+    return "<p class='muted'>" + lead + "</p>" +
+      (md.length ? "<h4>For the most damage" + (arms ? " as Arms" : "") + "</h4><ul class='tl'>" + md.map(x => "<li>" + U.esc(x.text) + " <small class='muted'>" + U.esc(x.from || "") + "</small></li>").join("") + "</ul>" : "") +
       (hits.length ? "<h4>What hits you</h4><ul class='tl'>" + hits.slice(0, 8).map(x => "<li><b>" + U.esc(x.name) + "</b>" + (x.first_s != null ? " <small>first at " + mmss(x.first_s) + (x.gap_s ? ", every " + Math.round(x.gap_s) + " s" : "") + "</small>" : "") +
         "<br>" + U.esc(x.what || "") + (x.do && !/^not clear/.test(x.do) ? "<br><b>Do:</b> " + U.esc(x.do) : "") + "</li>").join("") + "</ul>" : "") +
       (quiet.length ? "<p class='muted'>Also cast, with no logged damage on Fury warriors: " + quiet.map(U.esc).join(", ") + ".</p>" : "") +
       (de.length ? "<h4>What kills Fury warriors here</h4><p>" + de.slice(0, 4).map(x => U.esc(x.cause) + " " + Math.round(100 * x.share) + "%").join(", ") + ".</p>" : "") +
-      (st.cb1 ? "<h4>ChaseBoss plan</h4><p class='muted'>These calls on your screen in the fight: copy, then type /cboss import in game and paste.</p><textarea class='cbplan' readonly rows='3'>" + U.esc(st.cb1) + "</textarea><button type='button' class='ghost' data-copy>Copy for ChaseBoss</button>" : "");
+      (st.cb1 && !arms ? "<h4>ChaseBoss plan</h4><p class='muted'>These calls on your screen in the fight: copy, then type /cboss import in game and paste.</p><textarea class='cbplan' readonly rows='3'>" + U.esc(st.cb1) + "</textarea><button type='button' class='ghost' data-copy>Copy for ChaseBoss</button>" : "");
   }
   // the raid kit's best changes on this boss under its own conditions (guide.json cond_kits): by day and at night, only where
   // the climb gained 3 DPS or more; night matters only for Spirit of Eskhandar's 3-piece crit, which doubles.
@@ -86,7 +90,7 @@
         return "<div class='swr" + (low ? " low" : "") + "'>" + U.itemLink(s.to, items, 40) + "<small>" + U.esc(SLOT[s.slot] || s.slot) + (note ? "<i>" + note + "</i>" : "") + "</small>" + (v === undefined ? "<small class='muted'>not worked out yet</small>" : v === "worn" ? "<small class='up'>you wear it</small>" : sg(v)) + "<button type='button' class='ghost' data-swap='" + s.slot + ":" + s.to + "'>" + (low ? "Try it" : "Wear") + "</button></div>"; }).join("") + "</div>" + (m.gains && m.gains.all ? "<p>All of them together: " + sg(m.gains.all) + (b.swaps.some(s => (items[String(s.to)] || {}).set && ((m.gains || {})[s.slot + ":" + s.to] || {}).d < -2) ? ". Set pieces can lose alone and still win together." : ".") + "</p>" : "") : "<p class='muted'>No swap beats the normal raid kit here.</p>") + (m.danger && m.danger.rate > 0 && !m.tank ? "<button type='button' class='ghost' data-survgo='" + U.esc(b.key) + "'>Gear that keeps you alive here</button>" : "") + "<button type='button' class='ghost' data-wear='" + U.esc(b.key) + "'>Wear our best kit for this boss</button>" +
       "<textarea class='csset' readonly hidden>" + U.esc(csSet(b.name.replace(/ \(.*/, ""), b.kit)) + "</textarea><button type='button' class='ghost' data-copy>Copy for ChaseScore</button>" + (b.n > 1 && !b.steady && !b.trash ? "<p class='muted'>Adds in the sim come at even times and live about 10 seconds. A real pull is messier.</p>" : "");
     // ChaseScore set: paste into /cs sets, then /cs wear <name> out of combat. 17 rows in wowsims slot order.
-    const S = [["intro", "Introduction", intro], ["quick", "Quick plan", quick], ["logs", "From the top logs", topLogs(mine.strat)], ["mech", "Mechanics and strategy", mech], ["gear", "Your gear here", gear], ["video", "Video", U.yt(b.video, nm + " guide")]].filter(x => x[2]);
+    const S = [["intro", "Introduction", intro], ["quick", "Quick plan", quick], ["logs", "From the top logs", topLogs(m.strat, m.spec === "prot" ? "fury" : m.spec)], ["mech", "Mechanics and strategy", mech], ["gear", "Your gear here", gear], ["video", "Video", U.yt(b.video, nm + " guide")]].filter(x => x[2]);
     return "<article class='bg'><div class='bgm'><header class='bgt'><div><small>" + U.esc(raid) + "</small><h2>" + U.esc(nm) + "</h2><small>" + specName + " Warrior boss guide</small></div>" + U.ic(bossIcon(b), 96, "") + "</header>" + S.map(([id, t, h]) => sec(id, id === "intro" ? "" : nm, t, h)).join("") + "</div><nav class='bgn' aria-label='On this page'>" + S.map(([id, t]) => "<button type='button' data-gsec='" + id + "'>" + t + "</button>").join("") + "</nav></article>";
   }
   const spaced = s => String(s).replace(/([a-z])([A-Z])/g, "$1 $2");

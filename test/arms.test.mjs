@@ -185,3 +185,19 @@ test("review page: on the Arms guide tab the fight switch redraws the guide and 
   assert.match(text(p.html("guide")), /Learn it in four steps One boss/); p.fire("click", "opt", "rot", { dataset: { val: "mt" } });
   assert.match(text(p.html("guide")), /Sweeping Strikes/, "the guide is now the one for adds"); const f = asked.filter(s => /data-opt='rot'/.test(s))[0]; assert.ok(f && /^main section:not\(\[hidden\]\) /.test(f), "refocus looks in the section on screen first, asked: " + f);
 });
+test("arms boss plan: each boss page has the Arms pull, the top logs' cooldowns and the order, and no 'written for Fury so far'", () => {
+  const F = need("../js/view_fights.js"), ST = J("data/strategy.json"), R = G.arms.rotation; let withLogs = 0;
+  for (const b of G.fights.flatMap(r => r.bosses)) { const h = F.guide(G, I, b.key, { spec: "arms", strat: ST[b.key] }), t = text(h), A = (ST[b.key] || {}).arms, quick = t.slice(t.indexOf("Quick plan"), t.indexOf("From the top logs") > 0 ? t.indexOf("From the top logs") : t.indexOf("Mechanics and strategy"));
+    assert.ok(!/written for Fury so far/.test(t), b.key + ": no Fury-only line"); assert.match(quick, /Your pull as Arms/, b.key); for (const p of R.pull) assert.ok(quick.includes(p[1]), b.key + ": the pull names " + p[1]);
+    assert.match(quick, /Your order as Arms/); const many = b.trash || (b.steady && (b.n || 1) >= 3), want = (many ? R.mt : R.st)[2][1]; assert.ok(quick.includes(want), b.key + ": the order is the " + (many ? "pack" : "one boss") + " one: " + want);
+    assert.match(h, /data-gorot='/, "a button to the whole order");
+    if (A && A.max_dps.length) { withLogs++; const open = A.max_dps.find(x => /^Open with/.test(x.text)), cds = A.max_dps.filter(x => /^(Recklessness|Mighty Rage Potion|Goblin Sapper Charge|Sweeping Strikes)/.test(x.text));
+      assert.match(quick, /Your cooldowns as Arms/, b.key); if (open) assert.ok(quick.includes(open.text), b.key + ": the opener from the logs is in the plan"); for (const c of cds) assert.ok(quick.includes(c.text), b.key + ": " + c.text);
+      const logs = t.slice(t.indexOf("From the top logs")); for (const c of cds.concat(open ? [open] : [])) assert.ok(!logs.includes(c.text), b.key + ": a plan line is not said twice: " + c.text);
+      const rest = A.max_dps.filter(x => !cds.includes(x) && x !== open); for (const x of rest) assert.ok(logs.includes(x.text), b.key + ": the other log lines stay under the logs: " + x.text); }
+    else assert.ok(!/Your cooldowns as Arms/.test(quick), b.key + ": no logs, no cooldown lines made up"); }
+  assert.ok(withLogs >= 13, "the 13 Hyjal bosses have Arms logs: " + withLogs);
+  const k = "hyjal_bandalar", fury = F.guide(G, I, k, { spec: "fury", strat: ST[k] }), prot = text(F.guide(G, I, k, { spec: "prot", tank: true, strat: ST[k] }));
+  assert.ok(!/as Arms/.test(text(fury).slice(text(fury).indexOf("Quick plan"), text(fury).indexOf("From the top logs"))), "Fury's quick plan is its own"); assert.ok(!/Your pull as Arms/.test(prot), "Protection gets no Arms plan");
+  const g0 = Object.assign({}, G, { arms: Object.assign({}, G.arms, { rotation: undefined }) }); assert.doesNotThrow(() => F.guide(g0, I, k, { spec: "arms", strat: ST[k] }), "no rotation data: the page still draws");
+});

@@ -59,9 +59,9 @@
         const a = (base.kit[s] || [0, 0])[1], b = (kit[s] || [0, 0])[1], it = items && items[String(id(kit, s))]; if (a === b || !it) continue;
         changed++; const x = enchDelta(g, scen, it.t, a, b); if (x === null) unknown++; else dps += x; continue;
       }
-      changed++; const d = fit ? fit.rest(s, id(kit, s)) : delta(g, scen, s, id(base.kit, s), id(kit, s), p.key); if (d === null) unknown++; else dps += d;
+      changed++; const to = fit && fit.rest(s, id(kit, s)), was = fit && fit.rest(s, id(base.kit, s)), d = fit ? to === null || was === null ? null : to - was : delta(g, scen, s, id(base.kit, s), id(kit, s), p.key); if (d === null) unknown++; else dps += d;
     }
-    if (fit) dps += fit.at(kit);
+    if (fit) dps += fit.at(kit) - fit.at(base.kit);   // measured from the kit the number came with: the ready-made kit (both 0) or gear of your own
     return { dps: Math.round(dps * 10) / 10, changed, unknown };
   }
   // Buffed character sheet for any kit: the sim's own sheet for one reference kit (g.sheet) moved by the gear difference.

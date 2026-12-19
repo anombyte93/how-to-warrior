@@ -26,7 +26,9 @@
   // the spec picked at the top: Arms and Fury are played by the sim, Protection was simmed ahead of time (spec.js)
   const arms = () => opt.spec === "arms", fury = () => opt.spec === "fury", home = () => Sp.home(g, opt.spec), pkey = () => opt.p === "mine" && arms() ? "mine@arms" : opt.p;
   const preset = () => opt.p === "mine" && imp ? { key: "mine", group: "Yours", label: "My gear", kits: { st: mineKit("st"), mt: mineKit("mt") } } : M.preset(g, opt.p);
-  function mineKit(sc) { const b = M.preset(g, home()), e = M.estimate(g, b, sc, imp.kit, items, Fit.from(g, items, bake, arms() ? "mine@arms" : "mine", sc)); return { kit: imp.kit, dps: e.dps }; }
+  function mineKit(sc) { const b = M.preset(g, home()), e = M.estimate(g, b, sc, imp.kit, items, fitOf(arms() ? "mine@arms" : "mine", sc)); return { kit: imp.kit, dps: e.dps }; }
+  // one set of fitted numbers per ready-made kit and fight: the data never changes after load, and a list asks for it once a row
+  const fits = new Map(), fitOf = (k, sc) => { const c = k + "|" + sc; if (!fits.has(c)) fits.set(c, Fit.from(g, items, bake, k, sc)); return fits.get(c); };
   // the kit a ready-made choice stands for: the raid kit follows the Conditions bar when a sim made ahead of time has a kit for it (rec)
   // and data/bake.json has that kit's numbers for the fight on screen (auto). Without them it is offered, not worn, so the page keeps the numbers it has.
   const plain = () => M.kitOf(preset(), opt.scen).kit, raidKit = () => M.kitOf(M.preset(g, "phase1"), opt.scen).kit;
@@ -96,7 +98,10 @@
   function now() { const a = v => v ? v.avg : 0, own = a(got(here(), "base")), cd = own ? 0 : condDps(); return G.now(g, items, preset(), opt.scen, kit, dirty(), { fit: ui.fit, known: own || cd, base: a(got(stateKey(base(), simOpt.scene, sig(simOpt, null, [base()])), "base")), fight: FIGHT[simOpt.scene] + (cd ? cond.night ? ", at night" : ", by day" : "") }) + (opt.p === "mine" && imp ? "<p class='muted'>" + U.esc(imp.said) + "</p>" + (imp.owned && imp.owned.length ? "<button type='button' class='ghost' data-ownbest>Best kit from what I own</button>" + (ui.ownNote ? "<p class='muted'>" + U.esc(ui.ownNote) + "</p>" : "") : "") : ""); }
   // exact numbers for a slot's list: the shown items simmed on the kit worn now, filed under this kit, fight and settings like every run
   const SLOTSIM = "Simming this slot on your gear", drawOpts = () => { if ($("#picker").open && ui.tab !== "ench") $("#picker .opts").innerHTML = G.pickerList(g, items, opt.scen, slot, kit, ui, pkey()); };
-  ui.exact = (s, i) => ready && !tank() ? diff(here(), "i:" + s + ":" + i) : undefined;
+  // Filed under the kit worn, the fight, the settings and the conditions as every kit of the run reads them (a set piece or a night
+  // item in the list reads the bar where the worn kit may not), so a change of day, place or enemy never shows another's answers.
+  const slotSk = (s, ids) => stateKey(kit, simOpt.scene, sig(simOpt, null, [kit].concat(P.slot(kit, s, ids, {}, items).map(j => j.kit))));
+  ui.exactFor = s => { const r = ui.simmed; if (!ready || tank() || !r || r.from !== M.pack(kit) || !r.ids[s]) return null; const sk = slotSk(s, r.ids[s]); return i => diff(sk, "i:" + s + ":" + i); };
   Object.defineProperty(ui, "slotsim", { get: () => !ready || tank() || !Sp.sims(opt.spec) ? null : { busy: !!simSt.busy, mine: simSt.what === SLOTSIM, pct: Math.round(100 * (simSt.done || 0)) } });
   // Best kit from here: the search is instant (fit.js); its finalists and the kit worn are then simmed, each filed under its own kit
   const FINDW = "Simming the best kits", skOf = k => stateKey(k, simOpt.scene, sig(simOpt, null, [k])); ui.never = new Set();
@@ -115,7 +120,7 @@
     return work(FINDW, sets, 3000).then(drawFind);
   }
   // the numbers for the kit worn now (fit.js): read by the item lists and the side estimate each time they draw
-  Object.defineProperty(ui, "fit", { get: () => ready && bake && !tank() ? Fit.from(g, items, bake, pkey(), opt.scen) : null });
+  Object.defineProperty(ui, "fit", { get: () => ready && bake && !tank() ? fitOf(pkey(), opt.scen) : null });
   const kitDps = () => Object.fromEntries(Sp.presets(g, opt.spec).filter(p => p.group !== "Tank").map(p => [p.key, (got(stateKey(M.kitOf(p, "st").kit, "one", arms() ? JSON.stringify({ t: "arms" }) : ""), "base") || {}).avg]));
   const drawSide = () => put("side", X.side(g, simOpt, simSt, G.stats(g, items, preset(), opt.scen, kit, ui.shut, !fury()), tank(), now(), ui.shut));
   function drawOut() { put("simout", X.out(g, simSt, now())); drawInline(); if (simSt.busy && simSt.what === SLOTSIM) drawOpts(); if (simSt.busy && simSt.what === FINDW) drawFind(); }
@@ -309,7 +314,8 @@
     if ((b = at("[data-findwear]"))) { const k = ui.find && ui.find.from === M.pack(kit) && ui.find.kits[Number(b.dataset.findwear)]; if (k) wear(k.kit); return; }
     if ((b = at("[data-findban]"))) { ui.never.add(Number(b.dataset.findban)); return find(); }
     if ((b = at("[data-findallow]"))) { ui.never.delete(Number(b.dataset.findallow)); ui.find = null; return drawFind(); }
-    if (at("[data-slotsim]")) { const ids = (ui.shown || []).filter(i => i !== M.id(kit, slot)); if (!ids.length || !slot) return; return work(SLOTSIM, [{ sk: here(), jobs: withBase(kit, O(), P.slot(kit, slot, ids, O(), items)) }], 1500).then(drawOpts); }
+    if (at("[data-slotsim]")) { const ids = (ui.shown || []).filter(i => i !== M.id(kit, slot)); if (!ids.length || !slot || simSt.busy) return; const from = M.pack(kit);
+      ui.simmed = { from, ids: Object.assign({}, ui.simmed && ui.simmed.from === from ? ui.simmed.ids : null, { [slot]: ids }) }; return work(SLOTSIM, [{ sk: slotSk(slot, ids), jobs: withBase(kit, O(), P.slot(kit, slot, ids, O(), items)) }], 1500).then(drawOpts); }
     if (at("[data-gains]")) return work("Testing each change", [{ sk: here(), jobs: withBase(kit, O(), P.gains(kit, O())) }], 2000);
     if (at("[data-weights]")) return work("Testing each stat", weightSets(), 4000);
     if (at("[data-simboss]")) { const x = F.find(g, opt.boss); if (x) work("Fighting " + x.name, bossSets(x).sets, 2000); return; }

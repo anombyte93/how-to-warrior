@@ -67,3 +67,25 @@ test("fit: no number is made up, and nothing breaks far from the curve", () => {
   assert.equal(Fit.from(G, I, { n: 5000, kits: B.kits, runs: {} }, "phase1", "st"), null, "no baked curve, no fit");
   const fa = Fit.from(G, I, B, "mine@arms", "st"); assert.ok(fa, "imported gear as Arms reads the Arms kit's curve"); assert.equal(fa.total(ARMSKIT), 0); assert.ok(!M.id(ARMSKIT, "oh"), "Arms: no off hand in the sum");
 });
+
+// ---- the page: lists and the side number follow the kit you wear
+import { open } from "./helpers/page.mjs";
+const text = h => h.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/&minus;/g, "-").replace(/&asymp;/g, "~").replace(/\s+/g, " ");
+const listOf = h => [...h.matchAll(/data-item='(\d+)'[^]*?class='d[^']*'>([^<]*)</g)].map(m => m[1] + " " + m[2]).join("|");
+test("fit page: with a hit cloak off, the neck list is re-priced and says so; the side number is the fitted estimate", async () => {
+  const p = await open("spec=arms"), f = Fit.from(G, I, B, Sp.ARMS, "st"), cloak = noHit(Sp.ARMS, ARMSKIT, "back");
+  p.fire("click", "slot", "neck"); const before = p.html("#picker"); assert.ok(listOf(before).split("|").length > 10, "the neck list has rows"); assert.ok(!/Priced for your/.test(before), "on the ready-made kit nothing is re-priced"); p.fire("click", "close");
+  p.fire("click", "slot", "back"); p.fire("click", "item", String(cloak)); assert.equal(M.unpack(p.opts().k).back[0], cloak);
+  p.fire("click", "slot", "neck"); const after = p.html("#picker"); assert.notEqual(listOf(after), listOf(before), "the neck list moved"); assert.match(text(after), /Priced for your 7\.3% hit/);
+  const k = wear(ARMSKIT, "back", cloak), hitNeck = opts(Sp.ARMS, ARMSKIT, "neck").find(o => hitOf(o.id) >= 1), want = f.delta(k, "neck", hitNeck.id);
+  assert.ok(listOf(after).includes(hitNeck.id + " " + (want < 0 ? "\u2212" : "+") + Math.abs(want).toFixed(1)) || text(after).includes(Math.abs(want).toFixed(1)), I[String(hitNeck.id)].n + " shows " + want);
+  p.fire("click", "close"); const base = B.runs[B.kits.indexOf(P.key(ARMSKIT)) + "|one|base" + ARMS][0];
+  assert.match(text(p.html("side")), new RegExp("~" + (base + f.total(k)).toFixed(1).replace(".", "\\.") + " DPS, one boss Estimate for your swaps"));
+  p.fire("click", "reset"); assert.match(text(p.html("side")), /1196\.8 DPS, one boss Best in slot , already simmed/);
+});
+test("fit page: Fury lists re-price too, and a tank list is as it was", async () => {
+  const p = await open("night=0"), worn = M.unpack(p.opts().k || "") , kit = worn && worn.back ? worn : FURY, cloak = noHit("phase1", FURY, "back");
+  p.fire("click", "slot", "neck"); const before = p.html("#picker"); p.fire("click", "close"); p.fire("click", "slot", "back"); p.fire("click", "item", String(cloak));
+  p.fire("click", "slot", "neck"); const after = p.html("#picker"); assert.notEqual(listOf(after), listOf(before)); assert.match(text(after), /Priced for your \d+\.\d% hit/); assert.ok(kit);
+  const t = await open("spec=prot"); t.fire("click", "slot", "neck"); assert.ok(!/Priced for your/.test(t.html("#picker")));
+});

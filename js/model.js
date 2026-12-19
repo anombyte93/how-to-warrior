@@ -148,11 +148,12 @@
       for (const k of Object.keys(f)) if (f[k] && hide && hide[k]) n[k] = (n[k] || 0) + 1; }
     return n;
   }
-  function options(g, items, scen, slot, kit, hide, query, key, alive) {
+  // fit (js/fit.js, optional): each number is re-priced for the hit of the kit worn now
+  function options(g, items, scen, slot, kit, hide, query, key, alive, fit) {
     const from = id(kit, slot), pk = presetPick(g, key, scen, slot), arms = armsKey(g, key), res = [];
     for (const i of candidates(items, slot, kit, query)) {
       const it = items[String(i)], f = Object.assign(flags(it), { notsim: !!leftOut(g, it, arms, i) }); if (i !== from && i !== pk && Object.keys(f).some(x => f[x] && hide && hide[x])) continue;
-      const { d, how } = deltaOf(g, scen, slot, from, i, key), o = { id: i, d, how }; if (i === pk && i !== from) o.pre = true;
+      const r = deltaOf(g, scen, slot, from, i, key), fd = fit && typeof r.d === "number" ? fit.delta(kit, slot, i) : null, d = fd === null ? r.d : fd, how = r.how, o = { id: i, d, how }; if (i === pk && i !== from) o.pre = true;
       if (d === null) o.why = leftOut(g, it, arms, i) || (clash(items, kit, slot, i) ? "only one crafted tier piece can be worn at a time, and this kit already wears one" : tankKey(g, key) ? "not in the tank swap run yet" : arms ? "not simmed on the Arms kit yet: wear it and press Simulate" : "in the sim pool, not simmed on this kit yet");
       if (!tankKey(g, key)) Object.assign(o, tough(g, items, kit, slot, i, alive && alive.mix)); res.push(o);
     }

@@ -51,7 +51,8 @@ test("all selected kits have their own base, setting gains and enemy comparisons
 test("the real Bandalar presets follow day and night without a synthetic bake",async()=>{
   for(const phone of [false,true]) {
     const p=await open("",{phone});
-    for(const [t,gain] of [["Night","+38.4"],["Day","+27.3"],["Night","+38.4"]]) {
+    for(const t of ["Night", "Day", "Night"]) {
+      const gain = "+" + g.cond_kits["boss:hyjal_bandalar"][t].gain.toFixed(1);
       p.fire("click","tab","settings");
       p.fire("click","condboss","hyjal_bandalar",{dataset:{tod:t},also:["[data-tod]"]});
       assert.equal((p.html("settings").match(/class='gn/g)||[]).length,44);

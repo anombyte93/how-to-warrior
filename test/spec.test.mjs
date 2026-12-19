@@ -118,13 +118,36 @@ test("spec page: Simulate sends the picked spec's talents and rotation", async (
   const t = await open("spec=prot"), seen = []; t.ctx.SimRun.run = async req => { seen.push(req); return { avg: 1, se: 1, sd: 1, n: 1, by: {} }; }; t.fire("click", "simrun"); await new Promise(r => setTimeout(r, 20)); assert.equal(seen.length, 0, "Protection is not simmed in the page");
 });
 
+// 19 Dec: a craft nobody has listed or linked cannot be assumed. Only the kits under "Not on AH yet" may count on one.
+const unseen = i => { const it = I[String(i)]; return !!(it && it.ah && it.ah.seen === false); };
+test("kits: a ready-made kit never counts on a craft nobody has listed, outside the 'Not on AH yet' kits", () => {
+  const bad = [], look = (name, kit) => { for (const [s, v] of Object.entries(kit)) if (unseen(v[0])) bad.push(name + " " + s + " " + I[String(v[0])].n); };
+  for (const p of G.presets) if (p.group !== "Not on AH yet") for (const [sc, k] of Object.entries(p.kits || {})) look(p.key + " " + sc, k.kit);
+  for (const sc of ["st", "mt"]) { look("arms " + sc, AK(sc)); }
+  // open fault, found by this test on 19 Dec: the tank kit's crafted boots were never listed either. It needs a tank search of its own; when that lands this line goes.
+  const OPEN = ["tank_main st feet Sabatons of Glory"];
+  look("arms sheet", G.arms.sheet.kit); assert.deepEqual(bad, OPEN);
+  assert.ok(G.presets.some(p => p.group === "Not on AH yet" && Object.values(p.kits.st.kit).some(v => unseen(v[0]))), "control: the check does find an unseen craft where one is allowed");
+  for (const sc of ["st", "mt"]) assert.match(G.kit_notes.arms_raid[sc].legs, /Titanic Leggings[^.]*not[^.]*seen/, sc + ": the legs slot says why Titanic Leggings are not in the kit");
+});
+
+// 19 Dec: Destiny reads level with Temerabor against any enemy. Temerabor's +60 Attack Power counts on Humanoids, 8 of Hyjal's 13 bosses.
+test("spec: the one-boss two-handers carry their number on a Humanoid, and a weapon that leads only off Humanoids says so", () => {
+  const g = Sp.attach(copy(G)), ws = G.arms.weapons.st, own = AK("st").mh[0], me = ws.find(w => w.id === own);
+  for (const w of ws) assert.equal(typeof w.hum, "number", w.id + " has a Humanoid number"); assert.ok(me.hum - me.dps > 10, "the kit's sword gains on a Humanoid");
+  for (const w of ws) if (w.id !== own && !/^PvP rank/.test(w.src)) { assert.ok(w.hum < me.hum, I[String(w.id)].n + " is behind the kit's sword on a Humanoid");
+    if (w.dps > me.dps + 0.5) assert.match(w.note || "", /Humanoid/, I[String(w.id)].n + " leads against any enemy, so its row says where it does not"); }
+  const h = AR.rank(g, I, "st", AK("st")); for (const w of ws.filter(x => x.note)) assert.ok(text(h).includes(w.note), "the Gear tab shows the note of " + w.id);
+  const tab = AR.render(g, I); assert.match(tab, /On a Humanoid/); assert.ok(text(tab).includes((Math.round((ws.find(w => w.id === 647).hum - me.hum) * 10) / 10).toFixed(1).replace("-", "")), "Destiny's gap on a Humanoid is on the Arms tab");
+});
+
 test("spec: the Arms item lists are measured on the Arms kits, and nothing a player can farm beats a kit by more than sim noise", () => {
   const sw = G.gear.swaps.arms_raid, B = J("data/bake.json");
   for (const sc of ["st", "mt"]) { const t = sw[sc]; assert.ok(Object.keys(t).length > 1400, sc + ": every slot's list");
     for (const s of M.SLOTS) { const i = AK(sc)[s][0]; if (i) assert.equal(t[s + "|" + i], 0, sc + " " + s + ": the kit's own piece is the zero"); }
     for (const i of G.arms.pool2h) if (i !== AK(sc).mh[0]) assert.equal(typeof t["mh|" + i], "number", sc + ": two-hander " + i + " has its number");
     for (const w of G.arms.weapons[sc]) assert.equal(t["mh|" + w.id], w.id === AK(sc).mh[0] ? 0 : Math.round((w.dps - G.arms.kits[sc].dps) * 10) / 10, sc + ": the list and the picker agree on " + w.id);
-    for (const [k, d] of Object.entries(t)) { const it = I[k.split("|")[1]]; if (it.k === "pvp" || it.rep || it.k === "unseen" || it.k === "unknown") continue; assert.ok(d <= 3, sc + " " + k + " " + it.n + " beats the Arms kit by " + d); } }
+    for (const [k, d] of Object.entries(t)) { const it = I[k.split("|")[1]]; if (it.k === "pvp" || it.rep || it.k === "unseen" || it.k === "unknown" || unseen(k.split("|")[1])) continue; if (G.arms.weapons[sc].some(w => w.note && k === "mh|" + w.id)) continue; assert.ok(d <= 3, sc + " " + k + " " + it.n + " beats the Arms kit by " + d); } }
   // what the page shows before anybody presses Simulate: the Arms kits' own runs, filed under the Arms talents
   const sig = JSON.stringify({ t: "arms" }), at = (kit, scene) => B.runs[B.kits.indexOf(P.key(kit)) + "|" + scene + "|base|" + sig];
   for (const [sc, scene] of [["st", "one"], ["st", "two"], ["mt", "pack"], ["mt", "adds"]]) assert.ok(at(AK(sc), scene) && at(AK(sc), scene)[0] > 1000, sc + " " + scene + " is baked");
@@ -133,9 +156,9 @@ test("spec: the Arms item lists are measured on the Arms kits, and nothing a pla
 });
 
 test("spec page: Arms shows its number before a run, and its picker shows Arms numbers, never 'not simmed' for a pooled piece", async () => {
-  const p = await open("spec=arms"); assert.match(text(p.html("side")), /1188\.1 DPS, one boss Best in slot , already simmed/);
+  const p = await open("spec=arms"); assert.match(text(p.html("side")), /1196\.8 DPS, one boss Best in slot , already simmed/);
   p.fire("click", "slot", "head"); const h = p.html("#picker"); assert.ok((h.match(/class='d ns'>not simmed/g) || []).length === 0, "a head piece in the list has no Arms number"); assert.match(h, /data-item=/);
   p.fire("click", "close"); p.fire("click", "slot", "mh"); const m = text(p.html("#picker")); assert.match(m, /Destiny/); assert.ok(!/Persuader/.test(m), "one-handers are out of the Arms weapon list by default"); assert.match(m, /PvP rank \d+/);
-  p.fire("change", "simopt", "scene", { value: "adds" }); assert.match(text(p.html("side")), /1419\.4 DPS, boss \+ adds/); assert.ok(text(p.html("cols")).includes(I[String(AK("mt").mh[0])].n), "boss + adds wears the adds kit");
-  const f = await open(""); assert.match(text(f.html("side")), /DPS, one boss Best in slot , already simmed/); assert.ok(!text(f.html("side")).includes("1188.1"));
+  p.fire("change", "simopt", "scene", { value: "adds" }); assert.match(text(p.html("side")), /1426\.1 DPS, boss \+ adds/); assert.ok(text(p.html("cols")).includes(I[String(AK("mt").mh[0])].n), "boss + adds wears the adds kit");
+  const f = await open(""); assert.match(text(f.html("side")), /DPS, one boss Best in slot , already simmed/); assert.ok(!text(f.html("side")).includes("1196.8"));
 });

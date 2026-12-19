@@ -84,7 +84,7 @@
     const li = (x, t) => { const b = ab(x[0]); return "<li><span class='rs'" + (b.tip ? U.tip(b.tip) : "") + ">" + U.ic(b.icon, 40, b.name) + "</span><span><b>" + U.esc(b.name) + "</b><small>" + U.esc(x[1]) + "</small></span>" + (t ? "<i>" + U.esc(x[2]) + "</i>" : "") + "</li>"; };
     return U.tabs("rot", [["st", "One boss"], ["mt", "Boss + adds"]], mt ? "mt" : "st") + "<p class='lead'>" + U.esc(r.note || "") + "</p><h3>Before the pull</h3><ol class='arot pull'>" + (r.pull || []).map(x => li(x, true)).join("") + "</ol>" +
       "<h3>Then: the first one that is ready</h3><ol class='arot'>" + (U.own(r, mt ? "mt" : "st") || []).map(x => li(x)).join("") + "</ol>" + (!mt && r.counts ? "<p class='muted'>" + U.esc(r.counts) + "</p>" : "") +
-      (study(g) ? learn(g, mode) + mistakes(g, mode) + logs(g, {}) : "") + "<p class='muted'>The practice tool, the fight-by-fight pulls and the quiz are written for Fury so far.</p>";
+      (study(g) ? learn(g, mode) + mistakes(g, mode) + logs(g, {}) : "") + "<p class='muted'>The pull and the cooldowns fight by fight are on each boss page under Fights, and the Quiz tab has an Arms quiz. The practice tool is written for Fury so far.</p>";
   }
   // "New to Arms?" (guide.json "arms".guide): a study on the Arms pre-raid kit, 20,000 fights a run, and what the top Arms warriors
   // press in Warcraft Logs. One boss, or the boss with adds (the two fights the Arms kits are made for).

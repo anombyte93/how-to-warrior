@@ -201,3 +201,19 @@ test("arms boss plan: each boss page has the Arms pull, the top logs' cooldowns 
   assert.ok(!/as Arms/.test(text(fury).slice(text(fury).indexOf("Quick plan"), text(fury).indexOf("From the top logs"))), "Fury's quick plan is its own"); assert.ok(!/Your pull as Arms/.test(prot), "Protection gets no Arms plan");
   const g0 = Object.assign({}, G, { arms: Object.assign({}, G.arms, { rotation: undefined }) }); assert.doesNotThrow(() => F.guide(g0, I, k, { spec: "arms", strat: ST[k] }), "no rotation data: the page still draws");
 });
+test("arms boss swaps: each boss page says which other swaps were tried and names only the ones measured over 3 DPS and the sim's noise", () => {
+  const F = need("../js/view_fights.js"), S = G.arms.boss_swaps, bosses = G.fights.flatMap(r => r.bosses).filter(b => !b.trash); assert.ok(S && S.rule === 3 && S.fights === 20000 && S.seeds === 2); let withRows = 0, none = 0;
+  assert.deepEqual(Object.keys(S.by).sort(), bosses.map(b => b.key).sort(), "every boss, no other key");
+  for (const b of bosses) { const v = S.by[b.key], kit = G.arms.kits[v.kit].kit, t = text(F.guide(G, I, b.key, { spec: "arms" })), at = t.indexOf("Other swaps on this boss"); assert.ok(at > t.indexOf("Two-handers on this boss"), b.key + ": the block, after the two-handers");
+    assert.ok(!/worked out for Fury so far/.test(t), b.key); const blk = t.slice(at); assert.ok(blk.includes("each of " + v.tried + " allowed items in turn") && blk.includes(v.kit === "mt" ? "boss + adds kit" : "one boss kit"), b.key + ": says what was tried");
+    assert.ok(Math.abs(v.base - G.arms.boss_weapons.by[b.key].base) < 2.5, b.key + ": the same kit on the same fight as the two-hander table");
+    for (const [s, i, d] of v.rows) { assert.ok(d >= Math.max(3, v.noise), b.key + " " + i + " " + d); assert.ok(kit[s] && kit[s][0] !== i && s !== "mh" && s !== "oh"); assert.ok(!(I[String(i)].ah && I[String(i)].ah.seen === false), "no unseen craft"); assert.ok(blk.includes(I[String(i)].n.replace(/'/g, "&#39;")) || blk.includes(I[String(i)].n), b.key + ": names " + I[String(i)].n); assert.ok(blk.includes("+" + d.toFixed(1))); }
+    assert.equal(new Set(v.rows.map(r => r[1])).size, v.rows.length, "an item once");
+    if (v.rows.length) { withRows++; assert.ok(!/No other swap is worth making here/.test(blk)); assert.ok(F.guide(G, I, b.key, { spec: "arms" }).includes("data-swap='" + v.rows[0][0] + ":" + v.rows[0][1] + "'"), "a Wear button"); }
+    else { none++; assert.match(blk, new RegExp("No other swap is worth making here: of the " + v.tried + " items tried, none gains 3 DPS or more")); }
+    if (v.all) { assert.ok(v.rows.length >= 2 && v.all.gain > 0); assert.ok(blk.includes("All of them together: +" + v.all.gain.toFixed(1))); } else assert.ok(!/All of them together/.test(blk), b.key);
+    assert.ok(!/Other swaps on this boss/.test(text(F.guide(G, I, b.key, {}))) && !/Other swaps on this boss/.test(text(F.guide(G, I, b.key, { spec: "prot", tank: true }))), "Fury and Protection pages are as they were"); }
+  assert.ok(withRows >= 1 && none >= 1, "control: some bosses have a swap and some have none: " + withRows + " / " + none);
+  const g0 = Object.assign({}, G, { arms: Object.assign({}, G.arms, { boss_swaps: undefined }) }); assert.match(text(F.guide(g0, I, "hyjal_bandalar", { spec: "arms" })), /Other swaps boss by boss are worked out for Fury so far/, "no data: the line as it was");
+  const bad = Object.assign({}, G, { arms: Object.assign({}, G.arms, { boss_swaps: { rule: 3, fights: 20000, by: { hyjal_bandalar: { kit: "mt", base: 1, noise: 1, tried: 5, rows: "x" } } } }) }); assert.doesNotThrow(() => F.guide(bad, I, "hyjal_bandalar", { spec: "arms" }), "odd data draws no block and does not throw");
+});

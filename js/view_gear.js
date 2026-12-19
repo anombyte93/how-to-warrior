@@ -104,8 +104,11 @@
     const never = st.never.length ? "<p class='fnever muted'>Left out: " + st.never.map(i => "<button type='button' class='lnk' data-findallow='" + Number(i) + "' title='Allow it again'>" + U.esc(nm(i)) + " &times;</button>").join(" ") + "</p>" : "";
     const own = st.canOwn ? "<label class='fown'><input type='checkbox' data-findown" + (st.own ? " checked" : "") + "> Only what I own</label>" : "";
     const head = "<h3>Best kit from here</h3><p class='muted wnote'>Searches whole kits, not one slot at a time, so a hit piece you lack can be made up elsewhere. The best few are then simmed on your settings.</p>" +
-      "<button type='button' class='prime' data-find" + (st.busy ? " disabled" : "") + ">" + (st.busy && st.mine ? "Simming the best kits: " + st.pct + "%" : "Find the best kit") + "</button>" + own + never;
+      "<button type='button' class='prime' data-find" + (st.busy ? " disabled" : "") + ">" + (st.busy && st.mine ? "Simming the best kits: " + st.pct + "%" : "Find the best kit") + "</button>" + own + never +
+      (st.hidden && st.hidden.length ? "<p class='muted fhid'>Not searched: " + st.hidden.map(U.esc).join(", ") + " pieces, kept out by the item list filters. Change the filters in any slot's list to let them in.</p>" : "") +
+      (st.forced && st.forced.length ? "<p class='muted fhid'>Never searched: " + st.forced.map(U.esc).join(", ") + " pieces.</p>" : "");
     if (!st.rows) return "<section class='find'>" + head + "</section>";
+    if (!st.rows.length) return "<section class='find'>" + head + "<p class='muted' role='status'>No kit found with what is allowed here." + (st.never.length ? " Allow a piece again above." : "") + (st.own ? " Or untick 'Only what I own'." : "") + "</p></section>";
     const row = r => { const v = r.sim ? r.sim.d : r.est, tie = r.sim && Math.abs(r.sim.d) <= r.sim.e, same = !r.moves.length;
       return "<li><div class='fd'><b class='" + (same || tie ? "" : v > 0 ? "up" : "down") + "'>" + sgn(v) + " DPS</b> <small class='muted'>" + (r.sim ? "simmed" + (same ? "" : tie ? ", a tie with your kit" : "") : "estimate") + "</small></div>" +
         (same ? "<small class='muted'>The kit you are wearing.</small>" : "<ul>" + r.moves.map(([s, i]) => "<li><span class='fs'>" + U.esc(M.LABEL[s] || s) + "</span> <span class='q" + ((items[String(i)] || {}).q || 0) + "'" + (i ? U.tip("item:" + i) : "") + ">" + U.esc(nm(i)) + "</span>" +

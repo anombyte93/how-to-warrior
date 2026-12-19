@@ -232,3 +232,38 @@ test("night kit review: after a sim of a held list the note goes and the worn ro
   p.fire("click", "slot", "neck"); p.fire("click", "slotsim", ""); await tick(); const h = p.html("#picker .opts"), rows = listOf(h).split("|"); assert.ok(!/measured without/.test(h), "the answers are in: the note is gone");
   const w = rows.findIndex(r => / worn$/.test(r)), neg = rows.findIndex(r => /\u2212\d/.test(r)); assert.ok(w >= 0 && neg >= 0 && w < neg, "the worn row sits above the losses: worn at " + w + ", first loss at " + neg);
 });
+
+// ---- finder polish (19 Dec, from the review's deferred list)
+test("finder polish: a ring or trinket that only changes hand is not a move; a search that finds nothing says so", () => {
+  const VG = need("../js/view_gear.js"), sw = copy(FURY); [sw.finger1, sw.finger2] = [FURY.finger2, FURY.finger1]; [sw.trinket1, sw.trinket2] = [FURY.trinket2, FURY.trinket1];
+  assert.deepEqual(Fit.moves(FURY, sw), [], "the same two rings and trinkets on the other hands: nothing to do");
+  const other = Number(Object.keys(I).find(n => (I[n].sl || []).includes("finger") && Number(n) !== FURY.finger1[0] && Number(n) !== FURY.finger2[0])), k2 = copy(sw); k2.finger2 = [other, 0];
+  assert.deepEqual(Fit.moves(FURY, k2), [["finger1", other]], "one new ring, listed once, against the finger whose ring left (the kept ring moved hand)");
+  const k3 = copy(FURY); k3.back = [other, 0]; k3.finger1 = [other, 0]; assert.deepEqual(Fit.moves(FURY, k3), [["back", other], ["finger1", other]], "plain slots and a ring that stays on its finger read as before");
+  const none = VG.finder(I, { rows: [], never: [FURY.finger1[0]], canOwn: false, own: false, busy: false, mine: false, pct: 0 }); assert.match(none, /No kit found/); assert.match(none, /data-findallow=/, "and it still offers the ruled-out piece back");
+  assert.ok(!/No kit found/.test(VG.finder(I, { rows: null, never: [], canOwn: false, own: false, busy: false, mine: false, pct: 0 })), "before a search it says nothing of the kind");
+});
+test("finder polish page: a list found for one fight is not shown for another, and the panel says which kinds it does not search", async () => {
+  const p = await open("spec=arms"), cloak = noHit(Sp.ARMS, ARMSKIT, "back");
+  p.ctx.SimRun = { stop() {}, run: async () => ({}), many: async (qs, n) => qs.map((q, i) => ({ avg: 1100 + 3 * i, se: 0.5, sd: 50, n })) };
+  p.fire("click", "slot", "back"); p.fire("click", "item", String(cloak)); p.fire("click", "close"); p.fire("click", "find", ""); await tick();
+  assert.match(p.html("find"), /data-findwear=/, "control: kits were found on one boss"); assert.match(text(p.html("find")), /Not searched: [^.]*PvP rank/, "it names the kinds the lists hide");
+  p.fire("change", "simopt", "scene", { value: "adds" }); assert.equal(M.pack(M.unpack(p.opts().k)), M.pack(wear(ARMSKIT, "back", cloak)), "control: the changed kit is still worn on the other fight");
+  assert.ok(!/data-findwear=/.test(p.html("find")), "the one-boss list is not shown for boss + adds");
+});
+
+// ---- from the review of 19 Dec
+test("review: the finder says which kinds your filters keep out and which are never searched, each only where true", () => {
+  const VG = need("../js/view_gear.js"), base = { rows: null, never: [], canOwn: false, own: false, busy: false, mine: false, pct: 0 };
+  const a = text(VG.finder(I, Object.assign({}, base, { hidden: ["PvP rank", "Exalted"], forced: ["Not on AH yet", "Source unknown", "Not in game yet", "Not simmed"] })));
+  assert.match(a, /Not searched: PvP rank, Exalted pieces, kept out by the item list filters\. Change the filters in any slot's list to let them in\./); assert.match(a, /Never searched: Not on AH yet, Source unknown, Not in game yet, Not simmed pieces\./);
+  const b = text(VG.finder(I, Object.assign({}, base, { hidden: [], forced: ["Source unknown"] }))); assert.ok(!/Not searched:/.test(b) && /Never searched: Source unknown pieces\./.test(b));
+});
+test("review page: on a raid kit 'Not on AH yet' is named as never searched, not as a filter; a list found on one kit is not shown on its twin; a filter change redraws the line", async () => {
+  const p = await open("spec=arms"), t = () => text(p.html("find")); assert.match(t(), /Never searched: [^.]*Not on AH yet/); assert.ok(!/Not searched: [^.]*Not on AH yet/.test(t()), "the raid kit's lists show unseen crafts, so it is not a filter there");
+  const was = t(); p.fire("click", "slot", "neck"); p.fire("click", "hide", "pvp"); assert.notEqual(t(), was, "the line follows the filter at once"); p.fire("click", "hide", "pvp"); p.fire("click", "close"); assert.equal(t(), was);
+  const u = await open("spec=arms&p=arms_pre_unseen"); assert.ok(!/Never searched: [^.]*Not on AH yet/.test(text(u.html("find"))), "the 'Not on AH yet' kit does search unseen crafts");
+  const f = await open("p=pre_now"), twin = G.presets.find(x => x.key === "pre_crafted"), now = G.presets.find(x => x.key === "pre_now"); assert.equal(M.pack(M.kitOf(twin, "st").kit), M.pack(M.kitOf(now, "st").kit), "control: two ready-made kits that are the same kit");
+  f.ctx.SimRun = { stop() {}, run: async () => ({}), many: async (qs, n) => qs.map((q, i) => ({ avg: 1050 + 3 * i, se: 0.5, sd: 50, n })) }; f.fire("click", "find", ""); await tick(); assert.match(f.html("find"), /data-findwear=/, "control: a list on Ready now");
+  f.fire("click", "preset", "pre_crafted"); assert.equal(f.opts().p, "pre_crafted"); assert.ok(!/data-findwear=/.test(f.html("find")), "the list belongs to the kit it was found from");
+});

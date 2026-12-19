@@ -26,9 +26,9 @@ test("spec: the data holds what each spec needs", () => {
 
 test("spec: the three specs, their kits and their tabs", () => {
   const g = Sp.attach(copy(G)); assert.deepEqual(Sp.LIST.map(s => s.key), ["arms", "fury", "prot"]);
-  assert.deepEqual(Sp.presets(g, "arms").map(p => p.key), ["arms_raid"]); assert.deepEqual(Sp.presets(g, "prot").map(p => p.key), ["tank_main", "tank_threat"]);
+  assert.deepEqual(Sp.presets(g, "arms").map(p => p.key), ["arms_pre_now", "arms_pre_unseen", "arms_raid"]); assert.deepEqual(Sp.presets(g, "prot").map(p => p.key), ["tank_main", "tank_threat"]);
   assert.deepEqual(Sp.presets(g, "fury").map(p => p.key), ["pre_now", "pre_crafted", "pre_unseen", "phase1"]);
-  assert.equal(Sp.attach(g).presets.length, G.presets.length + 1, "attached once"); assert.equal(Sp.of("nonsense"), "fury"); assert.equal(Sp.of("__proto__"), "fury");
+  assert.equal(Sp.attach(g).presets.length, G.presets.length + 3, "attached once"); assert.equal(Sp.of("nonsense"), "fury"); assert.equal(Sp.of("__proto__"), "fury");
   assert.ok(!Sp.tabs("fury").includes("arms") && Sp.tabs("arms").includes("arms") && !Sp.tabs("arms").includes("quiz")); assert.deepEqual(Sp.tabs("prot"), ["gear", "talents", "fights"]);
   assert.ok(Sp.sims("arms") && Sp.sims("fury") && !Sp.sims("prot"));
   const b = Sp.bar("arms"); assert.equal((b.match(/data-spec=/g) || []).length, 3); assert.match(b, /data-spec='arms' aria-pressed='true'/); assert.match(b, /data-spec='fury' aria-pressed='false'/);
@@ -83,7 +83,7 @@ test("spec page: Fury by default; pressing Arms or Protection changes the kits, 
   for (const phone of [false, true]) {
     const p = await open("", { phone }); assert.equal(p.opts().spec, "fury"); assert.match(p.html("spec"), /data-spec='fury' aria-pressed='true'/); assert.ok(!p.html("presets").includes("data-preset='arms_raid'") && !p.html("presets").includes("data-preset='tank_main'"), "Fury lists only Fury kits");
     p.fire("click", "spec", "arms"); assert.equal(p.opts().spec, "arms"); assert.equal(p.opts().p, "arms_raid"); assert.match(p.html("spec"), /data-spec='arms' aria-pressed='true'/);
-    assert.deepEqual((p.html("presets").match(/data-preset='(\w+)'/g) || []), ["data-preset='arms_raid'"]); assert.match(p.html("rank"), /Two-handers/); assert.match(p.html("cols"), /data-noslot='oh'/); assert.ok(p.html("cols").includes(I[String(AK("st").mh[0])].n));
+    assert.deepEqual((p.html("presets").match(/data-preset='(\w+)'/g) || []), ["data-preset='arms_pre_now'", "data-preset='arms_pre_unseen'", "data-preset='arms_raid'"]); assert.match(p.html("presets"), /data-preset='arms_raid'[^>]*aria-pressed='true'/, "the raid kit is the one worn"); assert.match(p.html("rank"), /Two-handers/); assert.match(p.html("cols"), /data-noslot='oh'/); assert.ok(p.html("cols").includes(I[String(AK("st").mh[0])].n));
     assert.match(p.html("side"), /data-simrun/); assert.ok(!p.html("cols").includes("data-condwear"), "no Fury conditions kit offered to Arms");
     p.fire("click", "tab", "quiz"); assert.deepEqual(p.shown(), ["gear"]); p.fire("click", "tab", "rotation"); assert.match(p.html("rotation"), /Mortal Strike/); p.fire("click", "tab", "talents"); assert.match(p.html("talents"), /Mortal Strike 1\/1/);
     p.fire("click", "tab", "settings"); assert.ok(p.html("settings").includes("data-simopt='ham'") && !p.html("settings").includes("data-simopt='spear'") && !p.html("settings").includes("data-simopt='hs'"), "only the switch the Arms rotation has");
@@ -124,6 +124,7 @@ test("kits: a ready-made kit never counts on a craft nobody has listed, outside 
   const bad = [], look = (name, kit) => { for (const [s, v] of Object.entries(kit)) if (unseen(v[0])) bad.push(name + " " + s + " " + I[String(v[0])].n); };
   for (const p of G.presets) if (p.group !== "Not on AH yet") for (const [sc, k] of Object.entries(p.kits || {})) look(p.key + " " + sc, k.kit);
   for (const sc of ["st", "mt"]) { look("arms " + sc, AK(sc)); }
+  for (const m of G.arms.more) if (m.group !== "Not on AH yet") for (const [sc, k] of Object.entries(m.kits)) look(m.key + " " + sc, k.kit);
   look("arms sheet", G.arms.sheet.kit); assert.deepEqual(bad, [], "no open fault: the tank kit's crafted boots went on 19 Dec");
   assert.ok(G.presets.some(p => p.group === "Not on AH yet" && Object.values(p.kits.st.kit).some(v => unseen(v[0]))), "control: the check does find an unseen craft where one is allowed");
   for (const sc of ["st", "mt"]) assert.match(G.kit_notes.arms_raid[sc].legs, /Titanic Leggings[^.]*not[^.]*seen/, sc + ": the legs slot says why Titanic Leggings are not in the kit");
@@ -150,7 +151,8 @@ test("spec: the Arms item lists are measured on the Arms kits, and nothing a pla
   const sig = JSON.stringify({ t: "arms" }), at = (kit, scene) => B.runs[B.kits.indexOf(P.key(kit)) + "|" + scene + "|base|" + sig];
   for (const [sc, scene] of [["st", "one"], ["st", "two"], ["mt", "pack"], ["mt", "adds"]]) assert.ok(at(AK(sc), scene) && at(AK(sc), scene)[0] > 1000, sc + " " + scene + " is baked");
   assert.ok(Math.abs(at(AK("st"), "one")[0] - G.arms.kits.st.dps) < 4 && Math.abs(at(AK("mt"), "adds")[0] - G.arms.kits.mt.dps) < 4, "the baked runs and the kit numbers are the same sim");
-  assert.ok(!Object.keys(B.runs).some(k => k.endsWith(sig) && B.kits[Number(k.split("|")[0])] !== P.key(AK("st")) && B.kits[Number(k.split("|")[0])] !== P.key(AK("mt"))), "Arms runs only on Arms kits");
+  const armsKits = new Set(Sp.presets(Sp.attach(copy(G)), "arms").flatMap(p => ["st", "mt"].map(sc => P.key(p.kits[sc].kit))));
+  assert.ok(!Object.keys(B.runs).some(k => k.endsWith(sig) && !armsKits.has(B.kits[Number(k.split("|")[0])])), "Arms runs only on Arms kits");
 });
 
 test("spec page: Arms shows its number before a run, and its picker shows Arms numbers, never 'not simmed' for a pooled piece", async () => {
@@ -176,4 +178,50 @@ test("tank kit: Best in slot wears the tier tokens it can get, has far more effe
   for (const [key, v] of Object.entries(t)) assert.ok(!(v[1] > 0 && k.tps + v[0] >= floor), key + " would be more effective health with threat over the floor: " + v);
   assert.ok(Object.values(t).some(v => v[1] > 0), "control: some swaps do add effective health, under the floor"); assert.ok(t["legs|273948"] && t["legs|273948"][1] > 0 && k.tps + t["legs|273948"][0] < floor, "the crafted tier legs that have been seen: more health, threat under the floor");
   assert.match(G.kit_notes.tank_main.st.feet, /crafted[^.]*not[^.]*listed/);
+});
+
+// 19 Dec 2026: Arms gets the pre-raid kits Fury has. Each is its own ready-made kit: its own search, its own item list, its own baked runs.
+test("arms pre-raid: two more Arms kits, each legal for its group, with its own list, runs and hit curve", () => {
+  const g = Sp.attach(copy(G)), B = J("data/bake.json"), Fit = need("../js/fit.js"), sig = JSON.stringify({ t: "arms" }), more = G.arms.more;
+  assert.deepEqual(more.map(m => [m.key, m.group]), [["arms_pre_now", "Pre-raid"], ["arms_pre_unseen", "Not on AH yet"]]);
+  for (const m of more) { const p = g.presets.find(x => x.key === m.key); assert.equal(p.spec, "arms"); assert.ok(m.label && m.note, m.key + " says what it is");
+    for (const [sc, scene] of [["st", "one"], ["mt", "adds"]]) { const k = m.kits[sc], kit = k.kit, t = G.gear.swaps[m.key][sc], w = m.key + " " + sc;
+      assert.ok(k.dps > 1000 && k.dps < G.arms.kits[sc].dps, w + ": a pre-raid kit sims under the raid kit"); assert.ok(k.se > 0 && k.se < 2, w + ": its error is given");
+      assert.ok(M.twoH(I[String(kit.mh[0])]) && kit.oh[0] === 0, w + ": a two-hander and no off hand");
+      for (const s of M.SLOTS) { const i = kit[s][0]; if (!i) { assert.equal(s, "oh", w + ": only the off hand is empty"); continue; } const it = I[String(i)];
+        assert.ok(!["raid", "token", "pvp", "unseen", "unknown"].includes(it.k), w + " " + s + ": " + it.n + " is not pre-raid (" + it.k + ")");
+        if (s !== "mh") assert.equal(it.tier, "pre_raid", w + " " + s + ": " + it.n + " is in the pre-raid tier");
+        if (m.group !== "Not on AH yet") assert.ok(!unseen(i), w + " " + s + ": " + it.n + " was never listed");
+        assert.equal(t[s + "|" + i], 0, w + " " + s + ": the kit's own piece is the zero of its list"); }
+      const lc = M.SLOTS.map(s => (I[String(kit[s][0])] || {}).lc).filter(Boolean); assert.equal(new Set(lc).size, lc.length, w + ": no limited piece twice");
+      assert.ok(Object.keys(t).length > 1400, w + ": every slot's list"); assert.ok(typeof t["mh|" + AK("st").mh[0]] === "number", w + ": the raid sword has a number here too");
+      // nothing its own group may wear beats the kit by more than sim noise
+      for (const [key, d] of Object.entries(t)) { const [s, n] = key.split("|"), it = I[n]; if (typeof d !== "number" || d <= 3) continue; const pre = s === "mh" ? !["raid", "pvp", "token"].includes(it.k) && (it.k !== "crafted" || (it.ah && it.ah.seen)) : it.tier === "pre_raid" && !["pvp", "unseen", "unknown"].includes(it.k);
+        assert.ok(!pre || (m.group !== "Not on AH yet" && unseen(n)) || it.lc, w + ": " + it.n + " (" + key + ") is allowed and beats the kit by " + d); }
+      const n = B.kits.indexOf(P.key(kit)), at = id => B.runs[n + "|" + scene + "|" + id + "|" + sig]; assert.ok(n >= 0 && at("base"), w + ": its own baked run");
+      assert.ok(Math.abs(at("base")[0] - k.dps) < 5, w + ": the baked run and the kit's number are the same sim (" + at("base")[0] + " and " + k.dps + ")");
+      for (const r of P.HIT) assert.ok(at("h:" + r), w + ": hit curve point " + r);
+      const f = Fit.from(g, I, B, m.key, sc); assert.ok(f, w + ": a fit"); assert.equal(f.key, m.key, w + ": the fit reads this kit's own list, not the raid kit's"); assert.equal(f.total(kit), 0); } }
+  assert.ok(more[1].kits.st.dps > more[0].kits.st.dps && more[1].kits.mt.dps > more[0].kits.mt.dps, "the unlisted crafts add DPS, or the kit would not exist");
+  assert.ok(Object.values(more[1].kits.st.kit).some(v => unseen(v[0])), "the 'Not on AH yet' kit does wear a craft nobody has listed");
+});
+
+test("arms pre-raid page: the Arms kit list shows the three kits, a press wears one, and its lists are its own", async () => {
+  const p = await open("spec=arms"), pre = G.arms.more[0], h = text(p.html("presets")); assert.match(h, /Pre-raid/); assert.match(h, /Ready now/); assert.match(h, /Not on AH yet/); assert.match(h, /Best in slot/);
+  p.fire("click", "preset", "arms_pre_now"); assert.ok(text(p.html("cols")).includes(I[String(pre.kits.st.kit.mh[0])].n), "the pre-raid two-hander is worn");
+  assert.match(text(p.html("side")), new RegExp(String(Math.floor(pre.kits.st.dps)).slice(0, 3) + "\\d\\.\\d DPS, one boss"), "the side shows the pre-raid kit's number");
+  assert.ok(!/Why this is different/.test(p.html("cols")), "the other guides' picks are Fury picks: no comparison on an Arms kit");
+  const r = text(p.html("rank")), own = I[String(pre.kits.st.kit.mh[0])].n; assert.ok(new RegExp("0\\.0 this kit " + own).test(r), "the two-hander list is measured against this kit's own two-hander: " + r.slice(0, 200));
+  assert.match(r, /DPS Raid [^.]+ A raid drop, so not in a pre-raid kit/, "a raid two-hander is listed and says why it is not in the kit"); assert.match(r, /3,000 fights each/);
+  assert.ok(!/0\.0 this kit Temerabor/.test(r), "the raid kit's sword is not this kit's zero");
+  const f = await open("p=pre_now"); assert.match(f.html("cols"), /Why this is different/, "control: the Fury pre-raid kit keeps its comparison");
+  p.fire("click", "slot", "head"); const m = p.html("#picker"); assert.ok((m.match(/class='d ns'>not simmed/g) || []).length === 0, "no 'not simmed' in the pre-raid head list"); assert.match(text(m), new RegExp(I[String(pre.kits.st.kit.head[0])].n.replace(/'/g, ".")));
+});
+
+test("fury pre-raid, checked again: the two swaps the re-search confirmed are said on their slots, and the kits are as published", () => {
+  const raw = J("data/guide.json"), kn = raw.kit_notes.pre_now, pre = raw.presets.find(p => p.key === "pre_now");
+  assert.match(kn.st.feet, /Checked again on 19 Dec: Furbolg Berserker's Boots here would be 2\.2 DPS better on one boss \(20,000 fights, twice\)/); assert.match(kn.mt.finger2, /Checked again on 19 Dec: Engraved Band here would be 3\.2 DPS better with adds/);
+  assert.equal((kn.st.feet.match(/Checked again/g) || []).length, 1, "said once"); assert.ok(/Glove enchant:/.test(kn.st.hands), "the other notes are still there");
+  assert.equal(I[String(pre.kits.st.kit.feet[0])].n, "Battleboots of Heroism", "the kit itself is unchanged"); assert.equal(pre.kits.st.dps, 1056); assert.equal(I[String(pre.kits.mt.kit.finger2[0])].n, "Cutthroat's Signet");
+  for (const [sc, slot, nm] of [["st", "feet", "Furbolg Berserker's Boots"], ["mt", "finger2", "Engraved Band"]]) { const it = Object.values(I).find(x => x.n === nm); assert.equal(it.tier, "pre_raid", nm + " is a pre-raid piece"); assert.ok(!(it.ah && it.ah.seen === false), nm + " is not an unseen craft"); }
 });

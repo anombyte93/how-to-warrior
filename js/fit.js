@@ -16,7 +16,8 @@
   // fit with: a tank kit, an imported Fury kit (its numbers are the general run's), or no baked curve. null = today's numbers.
   function from(g, items, bake, key, scen) {
     if (!g || !items || !bake || M.tankKey(g, key)) return null;
-    const arms = M.armsKey(g, key), pk = arms ? ARMS : key, p = (g.presets || []).find(x => x.key === pk), t = p && own(own(g.gear.swaps || {}, pk) || {}, scen);
+    const arms = M.armsKey(g, key), has = k => !!own(own(g.gear.swaps || {}, k) || {}, scen) && (g.presets || []).some(x => x.key === k);   // an Arms kit with a list of its own reads that; gear of your own played as Arms reads the raid kit's
+    const pk = arms ? has(key) ? key : ARMS : key, p = (g.presets || []).find(x => x.key === pk), t = p && own(own(g.gear.swaps || {}, pk) || {}, scen);
     if (!p || p.group === "Tank" || !t) return null;
     const base = M.kitOf(p, scen), ref = base && base.kit; if (!ref) return null;
     const n = (bake.kits || []).indexOf(P.key(ref)), scene = scen === "mt" ? "adds" : "one", run = id => own(bake.runs || {}, n + "|" + scene + "|" + id + (arms ? SIG : "")), b = n < 0 ? null : run("base"); if (!b) return null;
@@ -79,6 +80,15 @@
     return out.sort((x, y) => y.est - x.est).slice(0, n || 6);
   }
   const total = (f, k) => f.total(k);
-  const api = { curve, from, pool, best };
+  // What to change to get from the kit worn to a found kit: [[slot, item]]. The two rings (and the two trinkets) are a pair: a piece
+  // that only changes hand is no move, and a new piece is listed against the hand whose piece left.
+  function moves(kit, to) {
+    const out = [], twin = new Set(Object.keys(M.TWIN));
+    for (const s of M.SLOTS) { if (twin.has(s)) continue; if (M.id(to, s) !== M.id(kit, s)) out.push([s, M.id(to, s)]); }
+    for (const [a, b] of [["finger1", "finger2"], ["trinket1", "trinket2"]]) { const was = [M.id(kit, a), M.id(kit, b)], now = [M.id(to, a), M.id(to, b)], left = [a, b].filter((s, i) => !now.includes(was[i])), came = now.filter(i => !was.includes(i));
+      came.forEach((i, n) => out.push([left[n] || a, i])); }
+    return out.sort((x, y) => M.SLOTS.indexOf(x[0]) - M.SLOTS.indexOf(y[0]));
+  }
+  const api = { curve, from, pool, best, moves };
   if (node) module.exports = api; else root.GuideFit = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

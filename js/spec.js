@@ -9,13 +9,19 @@
     { key: "prot", label: "Protection", icon: "inv_shield_06", say: "Tank" }];
   const ARMS = "arms_raid", HOME = { arms: ARMS, fury: "phase1", prot: "tank_main" };
   const TABS = { fury: ["gear", "settings", "talents", "rotation", "results", "stats", "fights", "quiz", "guide"],
-    arms: ["gear", "settings", "talents", "rotation", "results", "stats", "fights", "arms"], prot: ["gear", "talents", "fights"] };
+    arms: ["gear", "settings", "talents", "rotation", "results", "stats", "fights", "guide", "arms"], prot: ["gear", "talents", "fights"] };
   const of = v => LIST.some(s => s.key === v) ? v : "fury", get = v => LIST.find(s => s.key === of(v));
+  // a tab whose name follows the spec: "" = the name in index.html stands
+  const tabLabel = (spec, tab) => tab === "guide" ? "New to " + get(spec).label + "?" : "";
   const ofPreset = p => !p ? "fury" : U.own(p, "spec") || (p.group === "Tank" ? "prot" : "fury");
-  // the Arms ready-made kits live in guide.json "arms".kits; this files them with the other presets, once, as spec "arms"
+  // the Arms ready-made kits live in guide.json "arms": the raid kit in .kits, the pre-raid ones in .more (each a preset of its own:
+  // key, group, label, note, kits). This files them with the other presets, once, as spec "arms", pre-raid first as for Fury.
   function attach(g) {
     if (!g || !Array.isArray(g.presets) || g.presets.some(p => p.key === ARMS)) return g; const a = U.own(g, "arms");
-    if (a && a.kits && a.kits.st && a.kits.st.kit) g.presets.push({ key: ARMS, spec: "arms", group: "Raid", label: "Best in slot",
+    if (!a || !a.kits || !a.kits.st || !a.kits.st.kit) return g;
+    for (const m of Array.isArray(a.more) ? a.more : []) if (m && typeof m.key === "string" && /^arms_\w+$/.test(m.key) && m.kits && m.kits.st && m.kits.st.kit && !g.presets.some(p => p.key === m.key))
+      g.presets.push({ key: m.key, spec: "arms", group: String(m.group || "Pre-raid"), label: String(m.label || m.key), note: String(m.note || ""), kits: m.kits });
+    g.presets.push({ key: ARMS, spec: "arms", group: "Raid", label: "Best in slot",
       note: "Hyjal, Barrow Deeps and Onyxia drops with a two-hander. No PvP rank weapons, as in the Fury kits", kits: a.kits });
     return g;
   }
@@ -35,6 +41,6 @@
     return "<div class='specbar' role='group' aria-label='Spec'>" + LIST.map(s => "<button type='button' class='specb' data-spec='" + s.key + "' aria-pressed='" + (s.key === cur) + "' title='" + U.esc(s.say) + "'>" +
       U.ic(s.icon, 36, "") + "<span>" + s.label + "</span></button>").join("") + "</div>";
   }
-  const api = { LIST, ARMS, HOME, TABS, of, get, ofPreset, attach, presets, home, tabs, sims, ofTalents, points, bar };
+  const api = { LIST, ARMS, HOME, TABS, of, get, ofPreset, attach, presets, home, tabs, tabLabel, sims, ofTalents, points, bar };
   if (node) module.exports = api; else root.GuideSpec = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -3,7 +3,7 @@
 (function () {
   "use strict";
   const W = window.WowsimsLink, U = window.GuideUI, M = window.GuideModel, G = window.ViewGear, K = window.ViewRank, T = window.ViewTalents, V = window.ViewRotation, F = window.ViewFights, VS = window.ViewSetups,
-    D = window.ViewGuide, X = window.ViewSim, Y = window.ViewWalk, C2 = window.SimCore, S = window.Setup, P = window.PlanRuns, Why = window.Why, N = window.ViewWhy, Q = window.Quiz, Z = window.ViewQuiz, RW = window.RotationWords, C = window.Cond, VC = window.ViewCond, AR = window.ViewArms, Sp = window.GuideSpec;
+    D = window.ViewGuide, X = window.ViewSim, Y = window.ViewWalk, C2 = window.SimCore, S = window.Setup, P = window.PlanRuns, Why = window.Why, N = window.ViewWhy, Q = window.Quiz, Z = window.ViewQuiz, RW = window.RotationWords, C = window.Cond, VC = window.ViewCond, AR = window.ViewArms, Sp = window.GuideSpec, Fit = window.GuideFit;
   const STORE = "htw-import", PAGES = ["gear", "settings", "talents", "rotation", "results", "stats", "fights", "quiz", "guide", "arms"];
   const OLD = { overview: "guide", sim: "gear", races: "guide", tips: "rotation" };             // tabs that moved, so old links still open
   const phone = window.matchMedia("(max-width: 860px)").matches;
@@ -26,7 +26,7 @@
   // the spec picked at the top: Arms and Fury are played by the sim, Protection was simmed ahead of time (spec.js)
   const arms = () => opt.spec === "arms", fury = () => opt.spec === "fury", home = () => Sp.home(g, opt.spec), pkey = () => opt.p === "mine" && arms() ? "mine@arms" : opt.p;
   const preset = () => opt.p === "mine" && imp ? { key: "mine", group: "Yours", label: "My gear", kits: { st: mineKit("st"), mt: mineKit("mt") } } : M.preset(g, opt.p);
-  function mineKit(sc) { const b = M.preset(g, home()), e = M.estimate(g, b, sc, imp.kit, items); return { kit: imp.kit, dps: e.dps }; }
+  function mineKit(sc) { const b = M.preset(g, home()), e = M.estimate(g, b, sc, imp.kit, items, Fit.from(g, items, bake, arms() ? "mine@arms" : "mine", sc)); return { kit: imp.kit, dps: e.dps }; }
   // the kit a ready-made choice stands for: the raid kit follows the Conditions bar when a sim made ahead of time has a kit for it (rec)
   // and data/bake.json has that kit's numbers for the fight on screen (auto). Without them it is offered, not worn, so the page keeps the numbers it has.
   const plain = () => M.kitOf(preset(), opt.scen).kit, raidKit = () => M.kitOf(M.preset(g, "phase1"), opt.scen).kit;
@@ -93,7 +93,9 @@
   const FIGHT = { one: "one boss", two: "2 enemies", pack: "5-enemy pack", adds: "boss + adds" };
   // the conditions' own sim for the raid kit, when it is the fight and settings on screen (one boss or boss + adds, our defaults); a boss's number is on its own fight, so it stays on its page
   function condDps() { if (tank() || opt.p !== "phase1" || cond.boss || simOpt.scene !== (opt.scen === "mt" ? "adds" : "one") || sig(simOpt, ["mob", "cond"])) return 0; const r = rec(); return r.rec && M.pack(kit) === M.pack(r.rec) ? r.v.dps : 0; }
-  function now() { const a = v => v ? v.avg : 0, own = a(got(here(), "base")), cd = own ? 0 : condDps(); return G.now(g, items, preset(), opt.scen, kit, dirty(), { known: own || cd, base: a(got(stateKey(base(), simOpt.scene, sig(simOpt, null, [base()])), "base")), fight: FIGHT[simOpt.scene] + (cd ? cond.night ? ", at night" : ", by day" : "") }) + (opt.p === "mine" && imp ? "<p class='muted'>" + U.esc(imp.said) + "</p>" + (imp.owned && imp.owned.length ? "<button type='button' class='ghost' data-ownbest>Best kit from what I own</button>" + (ui.ownNote ? "<p class='muted'>" + U.esc(ui.ownNote) + "</p>" : "") : "") : ""); }
+  function now() { const a = v => v ? v.avg : 0, own = a(got(here(), "base")), cd = own ? 0 : condDps(); return G.now(g, items, preset(), opt.scen, kit, dirty(), { fit: ui.fit, known: own || cd, base: a(got(stateKey(base(), simOpt.scene, sig(simOpt, null, [base()])), "base")), fight: FIGHT[simOpt.scene] + (cd ? cond.night ? ", at night" : ", by day" : "") }) + (opt.p === "mine" && imp ? "<p class='muted'>" + U.esc(imp.said) + "</p>" + (imp.owned && imp.owned.length ? "<button type='button' class='ghost' data-ownbest>Best kit from what I own</button>" + (ui.ownNote ? "<p class='muted'>" + U.esc(ui.ownNote) + "</p>" : "") : "") : ""); }
+  // the numbers for the kit worn now (fit.js): read by the item lists and the side estimate each time they draw
+  Object.defineProperty(ui, "fit", { get: () => ready && bake && !tank() ? Fit.from(g, items, bake, pkey(), opt.scen) : null });
   const kitDps = () => Object.fromEntries(Sp.presets(g, opt.spec).filter(p => p.group !== "Tank").map(p => [p.key, (got(stateKey(M.kitOf(p, "st").kit, "one", arms() ? JSON.stringify({ t: "arms" }) : ""), "base") || {}).avg]));
   const drawSide = () => put("side", X.side(g, simOpt, simSt, G.stats(g, items, preset(), opt.scen, kit, ui.shut, !fury()), tank(), now(), ui.shut));
   function drawOut() { put("simout", X.out(g, simSt, now())); drawInline(); }

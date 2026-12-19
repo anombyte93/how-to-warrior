@@ -15,6 +15,9 @@
   }
   const stats = kit => C.STATS.filter(s => s[0] !== "oh" || M.id(kit, "oh"));   // no off hand, no off-hand weight
   const weights = (kit, opt) => stats(kit).map(s => ({ id: "w:" + s[0], kit, opt: merge(opt, { bonus: s[2] }) }));
+  // the hit curve: the kit with this much hit rating more or less (10 = 1%), so a list can price hit for the kit you are wearing (fit.js)
+  const HIT = [-60, -50, -40, -30, -20, -10, 10, 20, 30];
+  const hit = (kit, opt) => HIT.map(r => { const st = Array(18).fill(0); st[17] = r; return { id: "h:" + r, kit, opt: merge(opt, { bonus: { stats: st } }) }; });
   const why = (kit, refs, items) => W.merged(W.diffs(kit, refs, items)).map(d => ({ id: "y:" + d.key, kit: W.wear(kit, d), opt: {}, diff: d }));
   const wearAll = (kit, swaps) => { const k = M.copy(kit); for (const s of swaps) { const tw = M.TWIN[s.slot]; if (M.id(k, s.slot) === s.to || tw && M.id(k, tw) === s.to) continue; k[s.slot] = [s.to, (kit[s.slot] || [0, 0])[1]]; } return k; };
   // each enemy type with its own swaps: your kit against it, then your kit with the swap
@@ -32,6 +35,6 @@
   function enemies(g, sim) { for (const r of g.fights) for (const b of r.bosses) { const f = (sim.bosses || {})[b.key] || {}, t = f.targets || []; b.n = t.length || 1; b.steady = !t.length || t[0].id !== 99999; if (Array.isArray(f.areaTypes)) b.areas = f.areaTypes.map(a => String(a).replace(/^AreaType/, "")); } return g; }
   // one name for a kit, whichever finger a ring is on
   function key(kit) { const k = M.copy(kit); for (const [a, b] of [["finger1", "finger2"], ["trinket1", "trinket2"]]) if (M.id(k, a) > M.id(k, b)) [k[a], k[b]] = [k[b], k[a]]; return M.pack(k); }
-  const api = { key, enemies, gains, weights, stats, why, types, boss, wearAll };
+  const api = { key, enemies, gains, weights, stats, why, types, boss, wearAll, HIT, hit };
   if (node) module.exports = api; else root.PlanRuns = api;
 })(typeof window !== "undefined" ? window : globalThis);

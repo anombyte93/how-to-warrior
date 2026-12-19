@@ -1,0 +1,91 @@
+// Numbers that follow the gear you wear (19 Dec 2026). Every item number was simmed alone on a ready-made kit, so a list could not see
+// that a hit piece had gone. The fix prices each item's hit on a small baked curve (DPS against total hit) for the kit you are wearing.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+const need = createRequire(import.meta.url), ROOT = new URL("../", import.meta.url), J = p => JSON.parse(readFileSync(new URL(p, ROOT), "utf8"));
+const Sp = need("../js/spec.js"), M = need("../js/model.js"), P = need("../js/plan_runs.js");
+const G = Sp.attach(J("data/guide.json")), I = J("data/items.json"), B = J("data/bake.json");
+const ARMS = "|" + JSON.stringify({ t: "arms" }), SCENE = { st: "one", mt: "adds" };
+// the ready-made kits the page sims, each with the fight its item list was measured on
+const KITS = []; for (const p of G.presets) if (p.group !== "Tank" && !p.same) for (const sc of ["st", "mt"]) KITS.push({ key: p.key, sc, kit: M.kitOf(p, sc).kit, sg: p.spec === "arms" ? ARMS : "" });
+
+test("hit curve: nine runs a kit, from 6% under its hit to 3% over", () => {
+  assert.deepEqual(P.HIT, [-60, -50, -40, -30, -20, -10, 10, 20, 30]);
+  const jobs = P.hit(KITS[0].kit, { scene: "one" }); assert.deepEqual(jobs.map(j => j.id), P.HIT.map(r => "h:" + r));
+  jobs.forEach((j, n) => { assert.equal(j.opt.bonus.stats[17], P.HIT[n]); assert.equal(j.opt.bonus.stats.filter(Boolean).length, 1, "hit rating only"); assert.equal(j.opt.scene, "one"); assert.equal(j.kit, KITS[0].kit); });
+});
+
+test("hit curve: baked for every ready-made kit the page sims, on the fight its list was measured on, and it climbs to the kit's own hit", () => {
+  assert.ok(KITS.length >= 8 && KITS.some(k => k.sg));
+  for (const k of KITS) { const i = B.kits.indexOf(P.key(k.kit)), at = id => B.runs[i + "|" + SCENE[k.sc] + "|" + id + k.sg], name = k.key + " " + k.sc; assert.ok(i >= 0 && at("base"), name + ": its own run");
+    const pts = [...P.HIT.filter(r => r < 0).map(r => at("h:" + r)), at("base")]; pts.forEach((p, n) => assert.ok(p && p[0] > 500, name + " h:" + (P.HIT[n] ?? 0)));
+    for (let n = 1; n < pts.length; n++) assert.ok(pts[n][0] >= pts[n - 1][0] - 2 * Math.hypot(pts[n][1], pts[n - 1][1]), name + ": more hit is never worse below the kit's hit (" + pts[n - 1][0] + " -> " + pts[n][0] + ")");
+    assert.ok(at("base")[0] - at("h:-60")[0] > 40, name + ": 6% hit is worth a lot"); for (const r of [10, 20, 30]) assert.ok(at("h:" + r), name + " h:" + r); }
+});
+
+// ---- the re-pricing (js/fit.js)
+const Fit = need("../js/fit.js"), copy = o => JSON.parse(JSON.stringify(o));
+const hitOf = i => ((I[String(i)] || {}).s || {})[17] / 10 || 0, HIDE = { pvp: true, exalted: true, gone: true, notsim: true, unseen: true };
+const FURY = M.kitOf(G.presets.find(p => p.key === "phase1"), "st").kit, ARMSKIT = G.arms.kits.st.kit;
+const opts = (key, kit, slot) => M.options(G, I, "st", slot, kit, HIDE, "", key, null).filter(o => typeof o.d === "number" && o.id !== M.id(kit, slot));
+const noHit = (key, kit, slot) => opts(key, kit, slot).filter(o => !hitOf(o.id))[0].id, wear = (kit, slot, i) => { const k = copy(kit); k[slot] = [i, kit[slot][1]]; return k; };
+
+test("fit: a curve is straight between its points and keeps its last slope beyond them", () => {
+  const c = Fit.curve([[6, -30], [8, 0], [7, -14], [9, 5]]); assert.equal(c.at(8), 0); assert.equal(c.at(7.5), -7); assert.equal(c.at(10), 10); assert.equal(c.at(5), -46);
+  for (const h of [0, -3, 14, 30]) assert.ok(Number.isFinite(c.at(h)), "finite at " + h);
+});
+
+test("fit: on the ready-made kit itself every number is the baked one", () => {
+  for (const [key, kit] of [["phase1", FURY], [Sp.ARMS, ARMSKIT]]) { const f = Fit.from(G, I, B, key, "st"); assert.ok(f, key + " has a curve"); let n = 0;
+    for (const s of M.SLOTS) for (const o of opts(key, kit, s)) { assert.ok(Math.abs(f.delta(kit, s, o.id) - o.d) <= 0.05, key + " " + s + " " + I[String(o.id)].n); n++; }
+    assert.ok(n > 300); assert.equal(f.total(kit), 0, "the kit itself: nothing to add"); assert.ok(Math.abs(f.hit(kit) - M.gearStats(G, I, kit).hit) < 1e-9); }
+});
+
+test("fit: with a hit piece off, a piece with hit is worth more than its baked number and a piece without hit is worth the same", () => {
+  for (const [key, kit] of [["phase1", FURY], [Sp.ARMS, ARMSKIT]]) { const f = Fit.from(G, I, B, key, "st"), k = wear(kit, "back", noHit(key, kit, "back")); assert.ok(f.hit(k) < f.hit(kit) - 0.9);
+    const neck = opts(key, kit, "neck"), withHit = neck.filter(o => hitOf(o.id) >= 1), plain = neck.filter(o => !hitOf(o.id) && !hitOf(M.id(kit, "neck"))); assert.ok(withHit.length && plain.length > 5, key);
+    for (const o of withHit) assert.ok(f.delta(k, "neck", o.id) > o.d + 3, key + ": " + I[String(o.id)].n + " gains with the cloak's hit gone (" + o.d + " -> " + f.delta(k, "neck", o.id) + ")");
+    for (const o of plain) assert.ok(Math.abs(f.delta(k, "neck", o.id) - o.d) <= 0.05, key + ": " + I[String(o.id)].n + " has no hit, so it does not move");
+    const before = neck.map(o => o.id), after = neck.map(o => [o.id, f.delta(k, "neck", o.id)]).sort((a, b) => b[1] - a[1]).map(x => x[0]); assert.notDeepEqual(after, before, key + ": the neck list is in another order"); }
+});
+
+test("fit: two hit pieces off cost more than their two baked numbers added, and the whole kit's number follows its hit", () => {
+  for (const [key, kit] of [["phase1", FURY], [Sp.ARMS, ARMSKIT]]) { const f = Fit.from(G, I, B, key, "st"), a = noHit(key, kit, "back"), b = noHit(key, kit, "wrist");
+    const ta = opts(key, kit, "back").find(o => o.id === a).d, tb = opts(key, kit, "wrist").find(o => o.id === b).d, both = wear(wear(kit, "back", a), "wrist", b);
+    assert.ok(f.total(both) <= ta + tb - 0.5, key + ": " + f.total(both) + " against " + (ta + tb) + " added up"); assert.ok(Math.abs(f.total(wear(kit, "back", a)) - ta) <= 0.05, key + ": one swap is its baked number");
+    const e = M.estimate(G, G.presets.find(p => p.key === key), "st", both, I, f), old = M.estimate(G, G.presets.find(p => p.key === key), "st", both, I);
+    assert.ok(Math.abs(e.dps - (M.kitOf(G.presets.find(p => p.key === key), "st").dps + f.total(both))) <= 0.06 && e.dps <= old.dps - 0.5, key + ": the estimate uses it"); }
+});
+
+test("fit: no number is made up, and nothing breaks far from the curve", () => {
+  const f = Fit.from(G, I, B, "phase1", "st"), odd = Object.keys(I).map(Number).find(i => (I[String(i)].sl || []).includes("neck") && M.gain(G, "st", "neck", i, "phase1") === null);
+  assert.ok(odd, "control: a neck with no number exists"); assert.equal(f.delta(FURY, "neck", odd), null); const k = wear(FURY, "neck", odd), e = M.estimate(G, G.presets.find(p => p.key === "phase1"), "st", k, I, f); assert.equal(e.unknown, 1);
+  const bare = copy(FURY); for (const s of M.SLOTS) if (hitOf(M.id(FURY, s))) bare[s] = [noHit("phase1", FURY, s), FURY[s][1]]; assert.ok(f.hit(bare) < 1.6 && Number.isFinite(f.total(bare)) && f.total(bare) < -50, "no hit gear: " + f.total(bare));
+  assert.equal(Fit.from(G, I, B, "tank_main", "st"), null, "tank kits have no curve"); assert.equal(Fit.from(G, I, B, "mine", "st"), null, "an imported Fury kit keeps today's numbers");
+  assert.equal(Fit.from(G, I, { n: 5000, kits: B.kits, runs: {} }, "phase1", "st"), null, "no baked curve, no fit");
+  const fa = Fit.from(G, I, B, "mine@arms", "st"); assert.ok(fa, "imported gear as Arms reads the Arms kit's curve"); assert.equal(fa.total(ARMSKIT), 0); assert.ok(!M.id(ARMSKIT, "oh"), "Arms: no off hand in the sum");
+});
+
+// ---- the page: lists and the side number follow the kit you wear
+import { open } from "./helpers/page.mjs";
+const text = h => h.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/&minus;/g, "-").replace(/&asymp;/g, "~").replace(/\s+/g, " ");
+const listOf = h => [...h.matchAll(/data-item='(\d+)'[^]*?class='d[^']*'>([^<]*)</g)].map(m => m[1] + " " + m[2]).join("|");
+test("fit page: with a hit cloak off, the neck list is re-priced and says so; the side number is the fitted estimate", async () => {
+  const p = await open("spec=arms"), f = Fit.from(G, I, B, Sp.ARMS, "st"), cloak = noHit(Sp.ARMS, ARMSKIT, "back");
+  p.fire("click", "slot", "neck"); const before = p.html("#picker"); assert.ok(listOf(before).split("|").length > 10, "the neck list has rows"); assert.ok(!/Priced for your/.test(before), "on the ready-made kit nothing is re-priced"); p.fire("click", "close");
+  p.fire("click", "slot", "back"); p.fire("click", "item", String(cloak)); assert.equal(M.unpack(p.opts().k).back[0], cloak);
+  p.fire("click", "slot", "neck"); const after = p.html("#picker"); assert.notEqual(listOf(after), listOf(before), "the neck list moved"); assert.match(text(after), /Priced for your 7\.3% hit/);
+  const k = wear(ARMSKIT, "back", cloak), hitNeck = opts(Sp.ARMS, ARMSKIT, "neck").find(o => hitOf(o.id) >= 1), want = f.delta(k, "neck", hitNeck.id);
+  assert.ok(listOf(after).includes(hitNeck.id + " " + (want < 0 ? "\u2212" : "+") + Math.abs(want).toFixed(1)) || text(after).includes(Math.abs(want).toFixed(1)), I[String(hitNeck.id)].n + " shows " + want);
+  p.fire("click", "close"); const base = B.runs[B.kits.indexOf(P.key(ARMSKIT)) + "|one|base" + ARMS][0];
+  assert.match(text(p.html("side")), new RegExp("~" + (base + f.total(k)).toFixed(1).replace(".", "\\.") + " DPS, one boss Estimate for your swaps"));
+  p.fire("click", "reset"); assert.match(text(p.html("side")), /1196\.8 DPS, one boss Best in slot , already simmed/);
+});
+test("fit page: Fury lists re-price too, and a tank list is as it was", async () => {
+  const p = await open("night=0"), worn = M.unpack(p.opts().k || "") , kit = worn && worn.back ? worn : FURY, cloak = noHit("phase1", FURY, "back");
+  p.fire("click", "slot", "neck"); const before = p.html("#picker"); p.fire("click", "close"); p.fire("click", "slot", "back"); p.fire("click", "item", String(cloak));
+  p.fire("click", "slot", "neck"); const after = p.html("#picker"); assert.notEqual(listOf(after), listOf(before)); assert.match(text(after), /Priced for your \d+\.\d% hit/); assert.ok(kit);
+  const t = await open("spec=prot"); t.fire("click", "slot", "neck"); assert.ok(!/Priced for your/.test(t.html("#picker")));
+});

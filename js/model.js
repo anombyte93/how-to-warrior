@@ -49,7 +49,8 @@
     const v = i => { if (!i) return low; const e = es.find(x => x.id === i); return !e || e[f] == null ? null : e[f]; }, a = v(from), b = v(to);
     return a === null || b === null ? null : Math.round((b - a) * 10) / 10;
   }
-  function estimate(g, p, scen, kit, items) {
+  // fit (js/fit.js, optional): the kit's hit is priced on its baked curve for the hit this kit has, not once per piece at the ready-made kit's hit
+  function estimate(g, p, scen, kit, items, fit) {
     const exact = simmed(g, scen, kit); if (exact !== null && p.group !== "Tank") return { dps: exact, changed: 0, unknown: 0 };
     const base = kitOf(p, scen); let dps = base.dps, changed = 0, unknown = 0;
     if (p.group === "Tank") { for (const s of SLOTS) if (id(base.kit, s) !== id(kit, s)) changed++; return { dps: base.dps, changed, unknown: changed }; }
@@ -58,8 +59,9 @@
         const a = (base.kit[s] || [0, 0])[1], b = (kit[s] || [0, 0])[1], it = items && items[String(id(kit, s))]; if (a === b || !it) continue;
         changed++; const x = enchDelta(g, scen, it.t, a, b); if (x === null) unknown++; else dps += x; continue;
       }
-      changed++; const d = delta(g, scen, s, id(base.kit, s), id(kit, s), p.key); if (d === null) unknown++; else dps += d;
+      changed++; const d = fit ? fit.rest(s, id(kit, s)) : delta(g, scen, s, id(base.kit, s), id(kit, s), p.key); if (d === null) unknown++; else dps += d;
     }
+    if (fit) dps += fit.at(kit);
     return { dps: Math.round(dps * 10) / 10, changed, unknown };
   }
   // Buffed character sheet for any kit: the sim's own sheet for one reference kit (g.sheet) moved by the gear difference.
@@ -146,11 +148,12 @@
       for (const k of Object.keys(f)) if (f[k] && hide && hide[k]) n[k] = (n[k] || 0) + 1; }
     return n;
   }
-  function options(g, items, scen, slot, kit, hide, query, key, alive) {
+  // fit (js/fit.js, optional): each number is re-priced for the hit of the kit worn now
+  function options(g, items, scen, slot, kit, hide, query, key, alive, fit) {
     const from = id(kit, slot), pk = presetPick(g, key, scen, slot), arms = armsKey(g, key), res = [];
     for (const i of candidates(items, slot, kit, query)) {
       const it = items[String(i)], f = Object.assign(flags(it), { notsim: !!leftOut(g, it, arms, i) }); if (i !== from && i !== pk && Object.keys(f).some(x => f[x] && hide && hide[x])) continue;
-      const { d, how } = deltaOf(g, scen, slot, from, i, key), o = { id: i, d, how }; if (i === pk && i !== from) o.pre = true;
+      const r = deltaOf(g, scen, slot, from, i, key), fd = fit && typeof r.d === "number" ? fit.delta(kit, slot, i) : null, d = fd === null ? r.d : fd, how = r.how, o = { id: i, d, how }; if (i === pk && i !== from) o.pre = true;
       if (d === null) o.why = leftOut(g, it, arms, i) || (clash(items, kit, slot, i) ? "only one crafted tier piece can be worn at a time, and this kit already wears one" : tankKey(g, key) ? "not in the tank swap run yet" : arms ? "not simmed on the Arms kit yet: wear it and press Simulate" : "in the sim pool, not simmed on this kit yet");
       if (!tankKey(g, key)) Object.assign(o, tough(g, items, kit, slot, i, alive && alive.mix)); res.push(o);
     }

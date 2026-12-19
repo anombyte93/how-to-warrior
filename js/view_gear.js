@@ -53,7 +53,7 @@
     const b = M.kitOf(p, scen), undo = dirty ? "<button type='button' class='ghost' data-reset>Undo my swaps</button>" : "";
     if (p.group === "Tank") return "<div class='now'><div class='big'><b>" + n0(b.tps) + "</b><small>threat a second</small></div><div class='big two'><b>" + n0(b.ehp) + "</b><small>effective health</small></div><small class='muted'>" + U.esc(p.label) + (dirty ? ", before your swaps" : "") + "</small>" + undo + "</div>";
     // known = this exact kit in our own sim; base = the preset in our own sim, so swaps can be estimated from it
-    const k = run || {}, e = M.estimate(g, p, scen, kit, items), avg = k.known || (k.base ? k.base + e.dps - b.dps : 0), d = k.base ? avg - k.base : 0;
+    const k = run || {}, e = M.estimate(g, p, scen, kit, items, k.fit), avg = k.known || (k.base ? k.base + e.dps - b.dps : 0), d = k.base ? avg - k.base : 0;
     if (!avg || !k.known && e.unknown) return "<div class='now'><p class='muted'>Press Simulate to see the DPS of this setup.</p>" + undo + "</div>";
     return "<div class='now'><div class='big'><b>" + (k.known ? "" : "&asymp;") + avg.toFixed(1) + "</b><small>DPS, " + U.esc(k.fight || "one boss") + "</small></div><small class='muted'>" + (k.known ? (dirty ? "Your swaps" : "<button type='button' class='kitj' data-tokits aria-label='Kit: " + U.esc(p.label) + ". Show all kits'>" + U.esc(p.label) + "</button>") + ", already simmed" : "Estimate for your swaps. Press Simulate.") + "</small>" +
       (dirty && Math.abs(d) > 0.05 ? "<span class='ref " + (d > 0 ? "up" : "down") + "'>" + (d >= 0 ? "+" : "&minus;") + Math.abs(d).toFixed(1) + " vs " + U.esc(p.label) + "</span>" : "") + undo + "</div>";
@@ -97,6 +97,11 @@
     const h = M.hiddenBy(g, items, slot, kit, ui.hide, ui.q, key, scen), lab = Object.fromEntries(M.KIND), hs = Object.keys(h).map(k => lab[k] + " " + h[k]);
     return "<li class='cnt muted'>Showing " + os.length + " of " + all.length + (hs.length ? ". Hidden by the filters above: " + U.esc(hs.join(", ")) + "." : ". Nothing hidden.") + "</li>";
   }
+  // the list says when its numbers are not the ready-made kit's: the kit worn has another hit total, so each item's hit is priced for that (fit.js)
+  function priced(g, items, kit, fit) {
+    if (!fit) return ""; const d = fit.hit(kit) - fit.h0; if (Math.abs(d) < 0.05) return "";
+    return "<li class='muted fitn'>Priced for your " + M.sheet(g, items, kit).hit.toFixed(1) + "% hit: " + Math.abs(d).toFixed(1) + "% " + (d < 0 ? "less" : "more") + " than the ready-made kit, so hit is worth " + (d < 0 ? "more" : "less") + " here. An estimate; Simulate is exact.</li>";
+  }
   function pickerList(g, items, scen, slot, kit, ui, key) {
     if (ui.tab === "ench") {
       const on = M.id(kit, slot), it = items[String(on)] || {}, cur = (kit[slot] || [0, 0])[1], all = U.own(g.enchants, String(it.t)) || [], me = all.find(e => e.id === cur), tank = M.tankKey(g, key) || M.armsKey(g, key);
@@ -105,8 +110,8 @@
         .map(e => Object.assign({ icon: U.own(g.enchant_icon, it.t + "|" + e.id), on, d: d(e) }, e)).sort((a, b) => b.d - a.d);
       return es.length ? es.map(e => row(g, items, e, (kit[slot] || [0, 0])[1], "ench")).join("") : "<li class='muted'>No damage enchant for this slot.</li>";
     }
-    const a = M.tankKey(g, key) || !ui.danger ? null : alive(g, items, kit, ui), all = M.options(g, items, scen, slot, kit, ui.hide, ui.q, key, a), os = ui.more ? all : all.slice(0, PAGE);
-    return all.length ? count(g, items, slot, kit, ui, all, os, scen, key) + costly(items, os) + os.map(o => row(g, items, o, M.id(kit, slot), "", a, ui.cond)).join("") + (os.length < all.length ? "<li class='more'><button type='button' class='ghost' data-more>Show all " + all.length + "</button></li>" : "") : M.tankKey(g, key) && !Object.keys(M.table(g, scen, key)).length ? "<li class='muted'>Tank swaps are still being simmed.</li>" : "<li class='muted'>Nothing matches.</li>";
+    const a = M.tankKey(g, key) || !ui.danger ? null : alive(g, items, kit, ui), all = M.options(g, items, scen, slot, kit, ui.hide, ui.q, key, a, ui.fit), os = ui.more ? all : all.slice(0, PAGE);
+    return all.length ? priced(g, items, kit, ui.fit) + count(g, items, slot, kit, ui, all, os, scen, key) + costly(items, os) + os.map(o => row(g, items, o, M.id(kit, slot), "", a, ui.cond)).join("") + (os.length < all.length ? "<li class='more'><button type='button' class='ghost' data-more>Show all " + all.length + "</button></li>" : "") : M.tankKey(g, key) && !Object.keys(M.table(g, scen, key)).length ? "<li class='muted'>Tank swaps are still being simmed.</li>" : "<li class='muted'>Nothing matches.</li>";
   }
   // Staying alive: dead is 0 DPS. The player says how much DPS they would give up for the 2-set PvP bonus's Stamina;
   // a boss's danger in the logs gives the recommendation (a proposal: low 1, medium 2, high 3, the deadliest 4)

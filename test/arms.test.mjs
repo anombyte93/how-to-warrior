@@ -1,5 +1,5 @@
-// The Arms tab (19 Dec 2026): Arms raid kits simmed ahead of time, shown next to Fury on the same terms.
-// The page's own simulator plays Fury only, so an Arms number can only come from data/guide.json "arms", never from a Fury number.
+// The Arms vs Fury tab (19 Dec 2026): the Arms raid kits next to Fury. It is there when Arms is picked at the top (test/spec.test.mjs);
+// a number on it comes from data/guide.json "arms", never from a Fury number.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -25,7 +25,7 @@ test("arms: the data carries both Arms kits, their own numbers and the label of 
 
 test("arms: the Arms tab shows each Arms kit, item by item, with its own DPS and its label", async () => {
   for (const phone of [false, true]) {
-    const p = await open("", { phone }); p.fire("click", "tab", "arms"); assert.deepEqual(p.shown(), ["arms"]);
+    const p = await open("spec=arms", { phone }); p.fire("click", "tab", "arms"); assert.deepEqual(p.shown(), ["arms"]);
     const h = p.html("arms");
     for (const sc of ["st", "mt"]) {
       const x = G.arms.kits[sc]; assert.ok(h.includes("data-arms-dps='" + sc + "'>" + n1(x.dps) + "<"), sc + " DPS");
@@ -59,7 +59,7 @@ test("arms: the Fury pages draw exactly as they do with no Arms data at all", as
       a.fire("click", "tab", tab); b.fire("click", "tab", tab);
       for (const s of secs) assert.equal(a.html(s), b.html(s), tab + " " + s);
     }
-    const p = await open("tab=arms", { phone, data: { guide: g } }); assert.deepEqual(p.shown(), ["arms"]); assert.match(p.html("arms"), /not simmed yet/);
+    const p = await open("tab=arms", { phone, data: { guide: g } }); assert.deepEqual(p.shown(), ["gear"]); assert.equal(p.opts().spec, "fury", "no Arms data: the page stays Fury"); assert.match(p.html("arms"), /not simmed yet/);
   }
 });
 

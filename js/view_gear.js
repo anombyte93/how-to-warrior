@@ -20,6 +20,7 @@
   const enchName = (g, it, en) => { if (!en) return ""; const e = (U.own(g.enchants, String(it.t)) || []).find(x => x.id === en); return e ? e.text || e.name.replace(/^Enchant [^-]+- /, "") : ""; };   // the in-game line, "Strength +8"
   function slotBtn(g, items, kit, base, s, cond) {
     const [iid, en] = kit[s] || [0, 0], it = items[String(iid)] || {}, changed = M.id(base, s) !== iid;
+    if (s === "oh" && !iid && M.twoH(items[String(M.id(kit, "mh"))])) return "<div class='slot none' data-noslot='oh' aria-label='Off hand: none, a two-hander takes both hands'><span class='iw q0'></span><span class='tx'><span class='nm'>Off hand</span><span class='en'>None: a two-hander takes both hands</span></span></div>";
     return "<button type='button' class='slot" + (changed ? " changed" : "") + (cond ? " cond" : "") + "' data-slot='" + s + "'" + U.tip("item:" + iid + (en ? ":" + en : "")) + " aria-label='" + U.esc(M.LABEL[s] + ": " + (it.n || "empty")) + "'>" +
       "<span class='iw q" + (it.q || 0) + "'>" + U.ic(it.i, 52, "") + (it.l ? "<i>" + it.l + "</i>" : "") + "</span>" +
       "<span class='tx'><span class='nm q" + (it.q || 0) + "'>" + U.esc(it.n || M.LABEL[s]) + "</span><span class='en'>" + U.esc(enchName(g, it, en)) + "</span><span class='tg'>" + (it.n ? chips(it) : "") + "</span></span></button>";
@@ -31,8 +32,8 @@
     const one = s => { const m = U.own(marks || {}, s), cs = !!U.own(cond || {}, s), nt = cs ? "Worn for these conditions." : U.own(notes || {}, s); return "<div class='slotw'>" + slotBtn(g, items, kit, base, s, cs) + (nt ? "<small class='kn'>" + U.esc(nt) + "</small>" : "") + (m ? "<button type='button' class='whyb' data-why='" + U.esc(m) + "' aria-label='Why our " + M.LABEL[s].toLowerCase() + " is different'>Why this is different</button>" : "") + (s === "feet" && (kit.feet || [])[1] === 1887 ? "<small class='bootn'>Run speed instead costs about 4 DPS. Worth it, we think, on fights with a lot of walking.</small>" : "") + "</div>"; };
     return "<div class='cols'><div class='gmain'><div class='g2'><div class='gcol'>" + LEFT.map(one).join("") + "</div><div class='gcol right'>" + RIGHT.map(one).join("") + "</div></div><div data-sec='why'></div><div data-sec='types'></div></div><aside class='rank' aria-label='Kits'><h3 id='kits'>Our kits <small class='muted'>on one boss</small></h3><div data-sec='presets' class='presets'></div><div data-sec='rank'></div></aside></div>";
   }
-  function presets(g, cur, mine, dps) {   // dps = { preset key: DPS on one boss in our own sim }
-    const groups = []; for (const p of g.presets) { let x = groups.find(y => y[0] === p.group); if (!x) groups.push(x = [p.group, []]); x[1].push(p); }
+  function presets(g, cur, mine, dps, list) {   // dps = { preset key: DPS on one boss in our own sim }; list = the picked spec's kits (all of them when not given)
+    const groups = []; for (const p of list || g.presets) { let x = groups.find(y => y[0] === p.group); if (!x) groups.push(x = [p.group, []]); x[1].push(p); }
     return (mine ? "<h4>Yours</h4><button type='button' class='pill' data-preset='mine' aria-pressed='" + (cur === "mine") + "'>My gear</button>" : "") +
       groups.map(([n, ps]) => "<h4>" + U.esc(n) + "</h4>" + ps.map(p => "<button type='button' class='pill' data-preset='" + p.key + "' title='" + U.esc(p.note || "") +
         "' aria-pressed='" + (p.key === cur) + "'>" + U.esc(p.label) + "<b>" + (p.same ? "<small>same kit</small>" : n0(p.group === "Tank" ? p.kits.st.tps : U.own(dps || {}, p.key) || p.kits.st.dps) + " <small>" + (p.group === "Tank" ? "threat/s" : "DPS") + "</small>") + "</b></button>").join("")).join("");
@@ -57,16 +58,16 @@
     return "<div class='now'><div class='big'><b>" + (k.known ? "" : "&asymp;") + avg.toFixed(1) + "</b><small>DPS, " + U.esc(k.fight || "one boss") + "</small></div><small class='muted'>" + (k.known ? (dirty ? "Your swaps" : "<button type='button' class='kitj' data-tokits aria-label='Kit: " + U.esc(p.label) + ". Show all kits'>" + U.esc(p.label) + "</button>") + ", already simmed" : "Estimate for your swaps. Press Simulate.") + "</small>" +
       (dirty && Math.abs(d) > 0.05 ? "<span class='ref " + (d > 0 ? "up" : "down") + "'>" + (d >= 0 ? "+" : "&minus;") + Math.abs(d).toFixed(1) + " vs " + U.esc(p.label) + "</span>" : "") + undo + "</div>";
   }
-  function stats(g, items, p, scen, kit, shut) {
+  function stats(g, items, p, scen, kit, shut, plain) {   // plain: no "Biggest upgrades" (they are toward the Fury raid kit)
     const c = M.cost(kit, items), b = M.kitOf(p, scen), v = M.sheet(g, items, kit);
     const body = p.group === "Tank"
       ? stat("Health", n0(b.hp)) + stat("Armour", n0(b.armor)) + grp("def", "Defence", stat("Defence", n0(b.def)) + stat("Dodge", pc(b.dodge)) + stat("Parry", pc(b.parry)) + stat("Block", pc(b.block)) + stat("Block Value", n0(b.bv)), shut) +
         grp("phys", "Physical", stat("Melee Hit", pc(b.hit)) + stat("Expertise", pc(b.exp)), shut)
       : stat("Health", n0(v.hp)) + grp("attr", "Attributes", stat("Strength", n0(v.str)) + stat("Agility", n0(v.agi)) + stat("Stamina", n0(v.sta)), shut) +
-        grp("phys", "Physical", stat("Attack Power", n0(v.ap)) + stat("Melee Hit", "<i>MH</i> " + pc(v.hit) + "<br><i>OH</i> " + pc(v.hitOh), C.yellowCapped(v.hit) ? "" : "down") + stat("Melee Crit", pc(v.crit)) +
+        grp("phys", "Physical", stat("Attack Power", n0(v.ap)) + stat("Melee Hit", M.id(kit, "oh") ? "<i>MH</i> " + pc(v.hit) + "<br><i>OH</i> " + pc(v.hitOh) : pc(v.hit), C.yellowCapped(v.hit) ? "" : "down") + stat("Melee Crit", pc(v.crit)) +
           stat("Melee Crit Cap", (v.over > 0 ? "Over by " : "Under by ") + pc(Math.abs(v.over)), v.over > 0 ? "down" : "up") + stat("Melee Haste", pc(v.haste)) + stat("Expertise", pc(v.exp)) + stat("Armor Penetration", n0(v.arp)), shut);
     return "<div class='stats'><h4>Stats</h4>" + body + (c.gold ? grp("buy", "To buy", stat("Auction + crafts", gold(c.gold), "gold") + (c.unseen.length ? stat("Not on AH yet", c.unseen.length, "down") : ""), shut) : "") +
-      (v.sets.length ? grp("sets", "Set bonuses", v.sets.map(x => "<div class='set'>" + U.esc(x) + "</div>").join(""), shut) : "") + "</div>" + next(g, items, p, scen, kit);
+      (v.sets.length ? grp("sets", "Set bonuses", v.sets.map(x => "<div class='set'>" + U.esc(x) + "</div>").join(""), shut) : "") + "</div>" + (plain ? "" : next(g, items, p, scen, kit));
   }
   const sg = (v, unit) => { const r = unit ? Math.round(v) : v; return "<span class='d " + (r > 0 ? "up" : r < 0 ? "down" : "") + "'>" + (r > 0 ? "+" : r < 0 ? "−" : "") + (unit ? n0(Math.abs(r)) + " <small>" + unit + "</small>" : U.fmt(Math.abs(r))) + "</span>"; };
   // health and armour change beside a DPS change; with Staying alive on, what the swap is worth to you
@@ -98,8 +99,8 @@
   }
   function pickerList(g, items, scen, slot, kit, ui, key) {
     if (ui.tab === "ench") {
-      const on = M.id(kit, slot), it = items[String(on)] || {}, cur = (kit[slot] || [0, 0])[1], all = U.own(g.enchants, String(it.t)) || [], me = all.find(e => e.id === cur), tank = M.tankKey(g, key);
-      const seen = new Set(me ? [me.text || me.name] : []), d = e => tank ? null : M.enchDelta(g, scen, it.t, cur, e.id);      // a Fury gain says nothing to a tank
+      const on = M.id(kit, slot), it = items[String(on)] || {}, cur = (kit[slot] || [0, 0])[1], all = U.own(g.enchants, String(it.t)) || [], me = all.find(e => e.id === cur), tank = M.tankKey(g, key) || M.armsKey(g, key);
+      const seen = new Set(me ? [me.text || me.name] : []), d = e => tank ? null : M.enchDelta(g, scen, it.t, cur, e.id);      // a Fury gain says nothing to a tank, or to Arms
       const es = (me ? [me] : []).concat(all.filter(e => e.dmg && !seen.has(e.text || e.name) && seen.add(e.text || e.name)).slice(0, 12))
         .map(e => Object.assign({ icon: U.own(g.enchant_icon, it.t + "|" + e.id), on, d: d(e) }, e)).sort((a, b) => b.d - a.d);
       return es.length ? es.map(e => row(g, items, e, (kit[slot] || [0, 0])[1], "ench")).join("") : "<li class='muted'>No damage enchant for this slot.</li>";

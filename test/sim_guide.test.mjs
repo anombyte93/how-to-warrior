@@ -37,7 +37,8 @@ test("planned runs: ids are unique, and each differs from the run it is compared
   for (const l of [P.gains(kit, {}), P.weights(kit, {})]) { assert.equal(new Set(l.map(x => x.id)).size, l.length); for (const r of l) assert.notEqual(text(C.request(sim, r.kit, r.opt)), base, r.id); }
   for (const t of P.types(g, kit, {})) if (!t.same) assert.notEqual(text(C.request(sim, t.job.kit, t.job.opt)), text(C.request(sim, t.base.kit, t.base.opt)), t.job.id);
 });
-test("ready-made numbers: every one has a base to compare with, and a plausible size", () => { const ks = Object.keys(bake.runs); assert.ok(ks.length > 300, ks.length); for (const k of ks) { const [i, sc] = k.split("|"); assert.ok(bake.kits[Number(i)]); assert.ok(bake.runs[i + "|" + sc + "|base"], k); const [d, se] = bake.runs[k]; assert.ok(d > 400 && d < 4000 && se > 0 && se < 20, k + " " + d); } });
+// an Arms kit's base is filed under the Arms talents, so its key carries them
+test("ready-made numbers: every one has a base to compare with, and a plausible size", () => { const ks = Object.keys(bake.runs); assert.ok(ks.length > 300, ks.length); for (const k of ks) { const [i, sc, , ...sg] = k.split("|"); assert.ok(bake.kits[Number(i)]); assert.ok(bake.runs[i + "|" + sc + "|base"] || bake.runs[i + "|" + sc + "|base|" + sg.join("|")], k); const [d, se] = bake.runs[k]; assert.ok(d > 400 && d < 4000 && se > 0 && se < 20, k + " " + d); } });
 test("arithmetic: batches add up, and a small gap is called a tie", () => {
   const r = C.combine([{ n: 100, avg: 1000, sd: 50, by: { a: { dmg: 100, casts: 100 } } }, { n: 100, avg: 1010, sd: 50, by: { a: { dmg: 300, casts: 100 } } }]); assert.equal(r.avg, 1005); assert.ok(Math.abs(r.sd - Math.sqrt(2525)) < 1e-9); assert.equal(r.by.a.dmg, 2);
   assert.ok(C.verdict({ avg: 1000, se: 2 }, { avg: 1003, se: 2 }).tie); assert.ok(!C.verdict({ avg: 1000, se: 2 }, { avg: 1020, se: 2 }).tie);

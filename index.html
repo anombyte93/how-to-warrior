@@ -3,19 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How to Warrior: Fury simulator and guide for WoW Forever, Phase 1</title>
-<meta name="description" content="Fury Warrior simulator for WoW Forever Phase 1, in your browser: gear, consumables and buffs with the DPS each one gives, rotation practice, a quiz, stat weights for Pawn and boss guides.">
+<title>How to Warrior: Arms, Fury and Protection for WoW Forever, Phase 1</title>
+<meta name="description" content="Warrior simulator and guide for WoW Forever Phase 1, in your browser. Pick Arms, Fury or Protection: gear, consumables and buffs with the DPS each one gives, rotation practice, a quiz, stat weights for Pawn and boss guides.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/guide.css">
 </head>
 <body>
 <aside class="side" aria-label="Simulator">
   <div class="brand"><img width="44" height="44" alt="" src="https://wow.zamimg.com/images/wow/icons/large/ability_warrior_innerrage.jpg"><div><small>WoW Forever</small><h1>How to Warrior</h1><small class="ph">Fury, Phase 1</small></div><button type="button" class="ghost impm" data-import>Import my gear</button></div>
+  <div data-sec="spec" class="specw"></div>
   <div class="sidein" data-sec="side"></div>
 </aside>
 <div class="app">
   <nav class="tabsbar" role="tablist" aria-label="Sections">
-    <button type="button" role="tab" data-tab="gear">Gear</button><button type="button" role="tab" data-tab="settings">Settings</button><button type="button" role="tab" data-tab="talents">Talents</button><button type="button" role="tab" data-tab="rotation">Rotation</button><button type="button" role="tab" data-tab="results">Results</button><button type="button" role="tab" data-tab="stats">Stats</button><button type="button" role="tab" data-tab="fights" class="gap">Boss guides</button><button type="button" role="tab" data-tab="quiz">Quiz</button><button type="button" role="tab" data-tab="guide">New to Fury?</button><button type="button" role="tab" data-tab="arms">Arms</button>
+    <button type="button" role="tab" data-tab="gear">Gear</button><button type="button" role="tab" data-tab="settings">Settings</button><button type="button" role="tab" data-tab="talents">Talents</button><button type="button" role="tab" data-tab="rotation">Rotation</button><button type="button" role="tab" data-tab="results">Results</button><button type="button" role="tab" data-tab="stats">Stats</button><button type="button" role="tab" data-tab="fights" class="gap">Boss guides</button><button type="button" role="tab" data-tab="quiz">Quiz</button><button type="button" role="tab" data-tab="guide">New to Fury?</button><button type="button" role="tab" data-tab="arms" hidden>Arms vs Fury</button>
     <button type="button" class="imp" data-import>Import my gear</button>
   </nav>
   <main>
@@ -28,7 +29,7 @@
     <section data-page="fights" aria-label="Boss guides" hidden><div data-sec="fights"></div><div data-condbar></div><div data-sec="boss"></div></section>
     <section data-page="quiz" aria-label="Quiz" hidden><h2>Fury quiz</h2><div data-sec="quiz"></div></section>
     <section data-page="guide" aria-label="New to Fury" hidden><h2>Fury Warrior</h2><div data-sec="guide"></div></section>
-    <section data-page="arms" aria-label="Arms" hidden><div data-sec="arms"></div></section>
+    <section data-page="arms" aria-label="Arms vs Fury" hidden><div data-sec="arms"></div></section>
   </main>
   <footer>Unofficial fan tool, not affiliated with Blizzard, Wowhead or wowsims. <button type="button" class="lnk" data-about>How the numbers were made</button><div data-sec="credits"></div></footer>
 </div>
@@ -40,6 +41,7 @@
   <p id="why" class="down" role="alert"></p><button type="button" class="prime" id="read">Read my gear</button> <button type="button" class="ghost" id="forget">Forget</button></div>
 </dialog>
 <script src="js/ui.js"></script>
+<script src="js/spec.js"></script>
 <script src="js/wowsims_link.js"></script>
 <script src="js/custom.js"></script>
 <script src="js/press.js"></script>

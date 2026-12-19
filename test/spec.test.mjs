@@ -1,0 +1,141 @@
+// The spec switch (19 Dec 2026): Arms, Fury or Protection at the top of the page, the way wowsims has it. Arms and Fury are played by the
+// page's own sim, each with its own talents and rotation; Protection kits were simmed ahead of time. An Arms number never comes from Fury.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { open } from "./helpers/page.mjs";
+const need = createRequire(import.meta.url), ROOT = new URL("../", import.meta.url), J = p => JSON.parse(readFileSync(new URL(p, ROOT), "utf8"));
+const Sp = need("../js/spec.js"), C = need("../js/sim_core.js"), M = need("../js/model.js"), P = need("../js/plan_runs.js"), AR = need("../js/view_arms.js"), T = need("../js/view_talents.js");
+const G = J("data/guide.json"), I = J("data/items.json"), S = J("data/sim.json");
+const copy = o => JSON.parse(JSON.stringify(o)), text = h => h.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/&minus;/g, "-").replace(/\s+/g, " ");
+const sum = s => s.replace(/-/g, "").split("").reduce((a, c) => a + Number(c), 0), player = q => q.raid.parties[0].players[0];
+const FURY = G.talents.find(t => t.key === "spear").string, AK = sc => G.arms.kits[sc].kit;
+
+test("spec: the data holds what each spec needs", () => {
+  assert.equal(S.arms.talents, G.arms.meta.talents); assert.equal(sum(S.arms.talents), 51, "Arms build: 51 points"); assert.equal(sum(G.prot.talents), 51, "tank build: 51 points");
+  assert.equal(Sp.ofTalents(S.arms.talents), "arms"); assert.equal(Sp.ofTalents(FURY), "fury"); assert.equal(Sp.ofTalents(""), "");
+  const pl = S.arms.rotation.priorityList; assert.ok(pl.length > 30 && S.arms.rotation.groups.some(x => x.name === "Stance Dance ON/OFF"), "wowsims' Arms rotation");
+  assert.ok(!pl[0].hide && pl[0].action.groupReference.groupName === "Recklessness ON/OFF", "Recklessness is switched on, as the Arms kits were simmed");
+  assert.ok(JSON.stringify(S.arms.rotation).includes('"spellId":21553'), "Mortal Strike is in it");
+  assert.ok(G.arms.pool2h.length > 100); for (const i of G.arms.pool2h) { const it = I[String(i)]; assert.ok(M.twoH(it), i + " is a two-hander"); assert.ok([12404, 12643].includes(S.stones[String(i)]), i + " has a stone"); assert.ok(it.src && it.k && it.k !== "unknown", i + " has a source"); }
+  for (const sc of ["st", "mt"]) { assert.ok(G.arms.pool2h.includes(AK(sc).mh[0]), sc + ": the kit's own two-hander is in the pool"); assert.equal(G.arms.versus[sc].fury, G.presets.find(p => p.key === "phase1").kits[sc].dps, sc + ": the Fury number is the Gear tab's"); }
+  const v = G.arms.sheet.v; assert.ok(v.ap > 1000 && v.hitOh === 0 && v.critCap > v.crit, "the Arms sheet is a two-hander's");
+  for (const m of ["st", "mt"]) for (const x of G.arms.rotation[m]) assert.ok(G.abilities[x[0]] || G.arms.abilities[x[0]], "rotation ability " + x[0]);
+});
+
+test("spec: the three specs, their kits and their tabs", () => {
+  const g = Sp.attach(copy(G)); assert.deepEqual(Sp.LIST.map(s => s.key), ["arms", "fury", "prot"]);
+  assert.deepEqual(Sp.presets(g, "arms").map(p => p.key), ["arms_raid"]); assert.deepEqual(Sp.presets(g, "prot").map(p => p.key), ["tank_main", "tank_threat"]);
+  assert.deepEqual(Sp.presets(g, "fury").map(p => p.key), ["pre_now", "pre_crafted", "pre_unseen", "phase1"]);
+  assert.equal(Sp.attach(g).presets.length, G.presets.length + 1, "attached once"); assert.equal(Sp.of("nonsense"), "fury"); assert.equal(Sp.of("__proto__"), "fury");
+  assert.ok(!Sp.tabs("fury").includes("arms") && Sp.tabs("arms").includes("arms") && !Sp.tabs("arms").includes("quiz")); assert.deepEqual(Sp.tabs("prot"), ["gear", "talents", "fights"]);
+  assert.ok(Sp.sims("arms") && Sp.sims("fury") && !Sp.sims("prot"));
+  const b = Sp.bar("arms"); assert.equal((b.match(/data-spec=/g) || []).length, 3); assert.match(b, /data-spec='arms' aria-pressed='true'/); assert.match(b, /data-spec='fury' aria-pressed='false'/);
+});
+
+test("spec: the sim plays Arms with Arms talents and wowsims' Arms rotation, and Fury exactly as before", () => {
+  const a = C.request(S, AK("st"), { scene: "one", spec: "arms" }, S.arms.talents), f = C.request(S, AK("st"), { scene: "one" }, FURY), pa = player(a), pf = player(f);
+  assert.deepEqual(pa.rotation, S.arms.rotation); assert.equal(pa.talentsString, S.arms.talents);
+  assert.deepEqual(pf.rotation, player(S.scenes.one).rotation, "Fury keeps the template's rotation"); assert.deepEqual(C.request(S, AK("st"), { scene: "one", spec: "fury" }, FURY), f, "naming Fury changes nothing");
+  assert.deepEqual(pa.equipment.items[15], {}, "no off hand"); assert.equal(pa.equipment.items[14].id, AK("st").mh[0]); assert.equal(pa.consumables.mhImbueId, S.stones[String(AK("st").mh[0])]); assert.equal(pa.consumables.ohImbueId, 0);
+  assert.deepEqual(a.encounter, f.encounter, "the same fight"); assert.deepEqual(a.raid.buffs, f.raid.buffs); assert.deepEqual(a.raid.debuffs, f.raid.debuffs);
+  // the Fury switches name parts of the Fury rotation: on Arms they change nothing; the Hamstring filler exists in both
+  for (const o of [{ op: false }, { spear: false }, { rend: false }, { hs: "40" }, { cleave: 40 }]) assert.deepEqual(player(C.request(S, AK("st"), Object.assign({ scene: "one", spec: "arms" }, o), S.arms.talents)).rotation, S.arms.rotation, JSON.stringify(o));
+  const noHam = player(C.request(S, AK("st"), { scene: "one", spec: "arms", ham: false }, S.arms.talents)).rotation.priorityList;
+  assert.equal(noHam.length, S.arms.rotation.priorityList.length - 1); assert.ok(!noHam.some(x => (x.action.groupReference || {}).groupName === "Hamstring Weave ON/OFF"));
+  assert.deepEqual(P.gains(AK("st"), { spec: "arms" }).filter(j => j.id.startsWith("r:")).map(j => j.id), ["r:ham"]); assert.equal(P.gains(AK("st"), {}).filter(j => j.id.startsWith("r:")).length, 4);
+  assert.ok(!P.weights(AK("st"), {}).some(j => j.id === "w:oh") && P.weights(G.presets[0].kits.st.kit, {}).some(j => j.id === "w:oh"), "no off-hand weight without an off hand");
+  assert.ok(!C.pawn({ ap: 1, str: 2, mh: 3 }, "x").includes("OffHandDps"));
+});
+
+test("spec: an Arms number never comes from a Fury number", () => {
+  const g = Sp.attach(copy(G)); g.gear.gains.st["head|12640"] = 999; g.gear.swaps.phase1.st["head|12640"] = 888; delete g.gear.swaps.arms_raid;
+  for (const key of ["arms_raid", "mine@arms"]) { const os = M.options(g, I, "st", "head", AK("st"), {}, "", key, null);
+    assert.ok(os.length > 50); for (const o of os) assert.ok(o.id === AK("st").head[0] ? o.d === 0 : o.d === null && /Arms/.test(o.why || "") || I[String(o.id)].x, key + ": " + o.id + " has a number with no Arms run behind it"); }
+  assert.equal(M.options(g, I, "st", "head", g.presets.find(p => p.key === "phase1").kits.st.kit, {}, "", "phase1", null).find(o => o.id === 12640).d !== null, true, "control: Fury reads its own run");
+  g.gear.swaps.arms_raid = { st: { ["head|" + AK("st").head[0]]: 0, "head|12640": -7.5 } };
+  for (const key of ["arms_raid", "mine@arms"]) assert.equal(M.options(g, I, "st", "head", AK("st"), {}, "", key, null).find(o => o.id === 12640).d, -7.5, key + " reads the Arms run");
+  const e = M.estimate(g, g.presets.find(p => p.key === "arms_raid"), "st", Object.assign({}, AK("st"), { head: [12640, 1506] }), I); assert.equal(e.dps, Math.round((G.arms.kits.st.dps - 7.5) * 10) / 10);
+});
+
+test("spec: for Arms a two-hander is the weapon; outside the Arms pool it says why; with one worn there is no off hand", () => {
+  const g = Sp.attach(copy(G)), hide = { notsim: true }, arms = M.options(g, I, "st", "mh", AK("st"), hide, "", "arms_raid", null), fury = M.options(g, I, "st", "mh", g.presets[3].kits.st.kit, hide, "", "phase1", null);
+  for (const i of G.arms.pool2h) assert.ok(arms.some(o => o.id === i), i + " is offered to Arms"); assert.ok(!fury.some(o => M.twoH(I[String(o.id)])), "Fury's list hides two-handers as before");
+  const outside = Object.keys(I).map(Number).find(i => M.twoH(I[String(i)]) && !G.arms.pool2h.includes(i)); assert.ok(outside && !arms.some(o => o.id === outside));
+  assert.match(M.options(g, I, "st", "mh", AK("st"), {}, "", "arms_raid", null).find(o => o.id === outside).why, /outside the Arms pool/);
+  const sh = M.sheet(g, I, AK("st")); assert.equal(Math.round(sh.ap), G.arms.sheet.v.ap, "the Arms kit reads the Arms sheet"); assert.equal(Math.round(M.sheet(g, I, g.sheet.kit).ap), G.sheet.v.ap, "the Fury kit reads the Fury sheet");
+});
+
+test("spec: the two-hander list measures against the kit's own weapon and says why a PvP rank weapon is not in the kit", () => {
+  const g = Sp.attach(copy(G));
+  for (const sc of ["st", "mt"]) { const h = AR.rank(g, I, sc, AK(sc)), own = AK(sc).mh[0], ws = G.arms.weapons[sc], base = ws.find(w => w.id === own).dps;
+    assert.equal((h.match(/data-wpn=/g) || []).length, ws.length); assert.match(h, new RegExp("data-wpn='" + own + "' aria-pressed='true'[^]*?<b>0\\.0</b><small>this kit</small>"));
+    for (const w of ws.filter(x => /^PvP rank/.test(x.src))) { const row = h.slice(h.indexOf("data-wpn='" + w.id + "'"), h.indexOf("</li>", h.indexOf("data-wpn='" + w.id + "'")));
+      assert.match(row, /class='tag bad'>PvP rank</); assert.match(row, /left out of the ready-made kit/); if (w.dps > base) assert.ok(text(row).includes("+" + (Math.round((w.dps - base) * 10) / 10).toFixed(1)), sc + " " + w.id); }
+    assert.ok(!text(h).includes(String(ws[0].dps)), "no total from the study on the Gear tab, only gaps"); }
+  const tab = AR.render(g, I); assert.ok(!/vs best|>Best</.test(tab), "the Arms tab no longer calls a weapon outside the kit Best"); assert.match(tab, /In the kit/); assert.match(tab, /not in the kit/);
+  assert.ok(AR.rotation(g, "st").includes("Mortal Strike") && AR.rotation(g, "mt").includes("Sweeping Strikes")); assert.match(T.render(g, "spec", "arms"), /Mortal Strike 1\/1/); assert.match(T.render(g, "spec", "prot"), /Last Stand 1\/1/);
+  assert.match(T.render(g, "spec", "fury"), /Spearing Strike \(recommended\)/);
+});
+
+test("spec page: Fury by default; pressing Arms or Protection changes the kits, the lists and what the sim plays", async () => {
+  for (const phone of [false, true]) {
+    const p = await open("", { phone }); assert.equal(p.opts().spec, "fury"); assert.match(p.html("spec"), /data-spec='fury' aria-pressed='true'/); assert.ok(!p.html("presets").includes("data-preset='arms_raid'") && !p.html("presets").includes("data-preset='tank_main'"), "Fury lists only Fury kits");
+    p.fire("click", "spec", "arms"); assert.equal(p.opts().spec, "arms"); assert.equal(p.opts().p, "arms_raid"); assert.match(p.html("spec"), /data-spec='arms' aria-pressed='true'/);
+    assert.deepEqual((p.html("presets").match(/data-preset='(\w+)'/g) || []), ["data-preset='arms_raid'"]); assert.match(p.html("rank"), /Two-handers/); assert.match(p.html("cols"), /data-noslot='oh'/); assert.ok(p.html("cols").includes(I[String(AK("st").mh[0])].n));
+    assert.match(p.html("side"), /data-simrun/); assert.ok(!p.html("cols").includes("data-condwear"), "no Fury conditions kit offered to Arms");
+    p.fire("click", "tab", "quiz"); assert.deepEqual(p.shown(), ["gear"]); p.fire("click", "tab", "rotation"); assert.match(p.html("rotation"), /Mortal Strike/); p.fire("click", "tab", "talents"); assert.match(p.html("talents"), /Mortal Strike 1\/1/);
+    p.fire("click", "tab", "settings"); assert.ok(p.html("settings").includes("data-simopt='ham'") && !p.html("settings").includes("data-simopt='spear'") && !p.html("settings").includes("data-simopt='hs'"), "only the switch the Arms rotation has");
+    p.fire("click", "tab", "arms"); assert.deepEqual(p.shown(), ["arms"]);
+    p.fire("click", "spec", "prot"); assert.equal(p.opts().p, "tank_main"); assert.deepEqual(p.shown(), ["gear"]); assert.ok(!/data-simrun/.test(p.html("side"))); assert.match(p.html("side"), /threat a second/);
+    assert.deepEqual((p.html("presets").match(/data-preset='(\w+)'/g) || []), ["data-preset='tank_main'", "data-preset='tank_threat'"]);
+    p.fire("click", "spec", "fury"); assert.equal(p.opts().p, "phase1"); assert.match(p.html("rank"), /Ranking/); assert.match(p.html("cols"), /data-slot='oh'/);
+  }
+});
+
+test("spec page: a link from before the switch opens the spec its kit or tab belongs to, and the address keeps the spec", async () => {
+  assert.equal((await open("p=tank_threat")).opts().spec, "prot"); assert.equal((await open("tab=arms")).opts().spec, "arms"); assert.equal((await open("tab=gear&p=phase1&scen=st")).opts().spec, "fury");
+  const a = await open("spec=arms&p=phase1"); assert.equal(a.opts().p, "arms_raid", "a Fury kit in an Arms address: the Arms kit"); const b = await open(a.hash()); assert.equal(b.opts().spec, "arms"); assert.equal(b.hash(), a.hash());
+  const c = await open("spec=__proto__&tab=constructor"); assert.equal(c.opts().spec, "fury"); assert.deepEqual(c.shown(), ["gear"]);
+  const d = await open(""); d.fire("click", "preset", "tank_main"); assert.equal(d.opts().spec, "prot", "a kit brings its spec with it");
+});
+
+test("spec page: one press on a two-hander wears it with Crusader and no off hand; a two-hander picked for Fury empties the off hand too", async () => {
+  const p = await open("spec=arms"), other = G.arms.weapons.st.find(w => w.id !== AK("st").mh[0]).id; p.fire("click", "wpn", String(other));
+  let k = M.unpack(p.opts().k); assert.deepEqual(k.mh, [other, 1900]); assert.deepEqual(k.oh, [0, 0]); assert.match(p.html("rank"), new RegExp("data-wpn='" + other + "' aria-pressed='true'")); assert.match(p.html("cols"), /data-noslot='oh'/);
+  p.fire("click", "wpn", "999999999"); assert.deepEqual(M.unpack(p.opts().k).mh, [other, 1900], "an id that is not an item is ignored");
+  const f = await open(""); f.fire("click", "slot", "mh"); f.fire("click", "item", String(AK("st").mh[0])); k = M.unpack(f.opts().k); assert.equal(k.mh[0], AK("st").mh[0]); assert.deepEqual(k.oh, [0, 0]);
+});
+
+test("spec page: Simulate sends the picked spec's talents and rotation", async () => {
+  for (const [hash, want] of [["spec=arms", "arms"], ["", "fury"]]) {
+    const p = await open(hash), seen = []; p.ctx.SimRun.run = async req => { seen.push(req); return { avg: 1000, se: 1, sd: 50, n: 3000, by: {} }; };
+    p.fire("click", "simrun"); await new Promise(r => setTimeout(r, 20)); assert.equal(seen.length, 1, want + ": one run");
+    const pl = player(seen[0]); assert.equal(pl.talentsString, want === "arms" ? S.arms.talents : FURY); assert.equal(JSON.stringify(pl.rotation) === JSON.stringify(S.arms.rotation), want === "arms", want + " rotation");
+    assert.match(p.html("side") + p.html("simout"), /1000\.0/);
+  }
+  const t = await open("spec=prot"), seen = []; t.ctx.SimRun.run = async req => { seen.push(req); return { avg: 1, se: 1, sd: 1, n: 1, by: {} }; }; t.fire("click", "simrun"); await new Promise(r => setTimeout(r, 20)); assert.equal(seen.length, 0, "Protection is not simmed in the page");
+});
+
+test("spec: the Arms item lists are measured on the Arms kits, and nothing a player can farm beats a kit by more than sim noise", () => {
+  const sw = G.gear.swaps.arms_raid, B = J("data/bake.json");
+  for (const sc of ["st", "mt"]) { const t = sw[sc]; assert.ok(Object.keys(t).length > 1400, sc + ": every slot's list");
+    for (const s of M.SLOTS) { const i = AK(sc)[s][0]; if (i) assert.equal(t[s + "|" + i], 0, sc + " " + s + ": the kit's own piece is the zero"); }
+    for (const i of G.arms.pool2h) if (i !== AK(sc).mh[0]) assert.equal(typeof t["mh|" + i], "number", sc + ": two-hander " + i + " has its number");
+    for (const w of G.arms.weapons[sc]) assert.equal(t["mh|" + w.id], w.id === AK(sc).mh[0] ? 0 : Math.round((w.dps - G.arms.kits[sc].dps) * 10) / 10, sc + ": the list and the picker agree on " + w.id);
+    for (const [k, d] of Object.entries(t)) { const it = I[k.split("|")[1]]; if (it.k === "pvp" || it.rep || it.k === "unseen" || it.k === "unknown") continue; assert.ok(d <= 3, sc + " " + k + " " + it.n + " beats the Arms kit by " + d); } }
+  // what the page shows before anybody presses Simulate: the Arms kits' own runs, filed under the Arms talents
+  const sig = JSON.stringify({ t: "arms" }), at = (kit, scene) => B.runs[B.kits.indexOf(P.key(kit)) + "|" + scene + "|base|" + sig];
+  for (const [sc, scene] of [["st", "one"], ["st", "two"], ["mt", "pack"], ["mt", "adds"]]) assert.ok(at(AK(sc), scene) && at(AK(sc), scene)[0] > 1000, sc + " " + scene + " is baked");
+  assert.ok(Math.abs(at(AK("st"), "one")[0] - G.arms.kits.st.dps) < 4 && Math.abs(at(AK("mt"), "adds")[0] - G.arms.kits.mt.dps) < 4, "the baked runs and the kit numbers are the same sim");
+  assert.ok(!Object.keys(B.runs).some(k => k.endsWith(sig) && B.kits[Number(k.split("|")[0])] !== P.key(AK("st")) && B.kits[Number(k.split("|")[0])] !== P.key(AK("mt"))), "Arms runs only on Arms kits");
+});
+
+test("spec page: Arms shows its number before a run, and its picker shows Arms numbers, never 'not simmed' for a pooled piece", async () => {
+  const p = await open("spec=arms"); assert.match(text(p.html("side")), /1188\.1 DPS, one boss Best in slot , already simmed/);
+  p.fire("click", "slot", "head"); const h = p.html("#picker"); assert.ok((h.match(/class='d ns'>not simmed/g) || []).length === 0, "a head piece in the list has no Arms number"); assert.match(h, /data-item=/);
+  p.fire("click", "close"); p.fire("click", "slot", "mh"); const m = text(p.html("#picker")); assert.match(m, /Destiny/); assert.ok(!/Persuader/.test(m), "one-handers are out of the Arms weapon list by default"); assert.match(m, /PvP rank \d+/);
+  p.fire("change", "simopt", "scene", { value: "adds" }); assert.match(text(p.html("side")), /1419\.4 DPS, boss \+ adds/); assert.ok(text(p.html("cols")).includes(I[String(AK("mt").mh[0])].n), "boss + adds wears the adds kit");
+  const f = await open(""); assert.match(text(f.html("side")), /DPS, one boss Best in slot , already simmed/); assert.ok(!text(f.html("side")).includes("1188.1"));
+});

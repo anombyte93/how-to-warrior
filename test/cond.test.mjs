@@ -33,7 +33,7 @@ test("conditions: the bar is on Gear, Settings and Boss guides only, with a day 
   const h = VC.bar(g, C.ofBoss(g, "hyjal_bandalar", true)); assert.match(h, /data-night='0' aria-pressed='false'>Day/); assert.match(h, /data-night='1' aria-pressed='true'>Night/);
   assert.match(h, /<select data-cond='mob'[\s\S]*<option value='Humanoid' selected>Humanoid/); assert.match(h, /<select data-cond='area'[\s\S]*<option value='ForestGrassland.Mountainous' selected>/);
   assert.match(text(h), /Humanoid, Forest and Grassland \+ Mountainous, Night/); assert.match(text(h), /Bandalar/); assert.doesNotMatch(h, /hyjal_|MobType|AreaType|ForestGrassland</);
-  const p = await open(""); for (const tab of p.PAGES) { p.fire("click", "tab", tab); for (const b of ["gear", "settings", "fights"]) assert.equal(!!p.bar(b), b === tab, tab + " / " + b); }
+  const p = await open(""); for (const tab of p.PAGES.filter(t => t !== "arms")) { p.fire("click", "tab", tab); for (const b of ["gear", "settings", "fights"]) assert.equal(!!p.bar(b), b === tab, tab + " / " + b); }
 });
 test("conditions: picking a boss sets the enemy type and area from it and keeps the time; a change by hand is custom", () => {
   const b = C.ofBoss(g, "hyjal_bandalar", true); assert.deepEqual(b, { night: true, mob: "Humanoid", area: "ForestGrassland.Mountainous", boss: "hyjal_bandalar" }); assert.equal(C.custom(b), false);

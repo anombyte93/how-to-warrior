@@ -10,10 +10,11 @@
     for (const c of S.CONS) { const v = S.cur(set, c.key); for (const id of [0, ...c.opts.map(x => x.id)]) if (id !== v) out.push({ id: "c:" + c.key + ":" + id, kit, opt: merge(opt, { set: S.withCons(set, c.key, id) }) }); }
     for (const b of S.BUFFS) out.push({ id: "b:" + b.key, kit, opt: merge(opt, { set: S.withBuff(set, b.key, !S.buffOn(set, b.key)) }) });
     for (const x of S.DEBUFFS) { if (x.note) continue; const v = S.debOf(set, x.key); for (const k of ["", ...x.opts.map(o => o.key)]) if (k !== v) out.push({ id: "d:" + x.key + ":" + k, kit, opt: merge(opt, { set: S.withDeb(set, x.key, k) }) }); }
-    for (const k of TOG) out.push({ id: "r:" + k, kit, opt: merge(opt, { [k]: opt[k] === false }) });
+    for (const k of opt.spec === "arms" ? ["ham"] : TOG) out.push({ id: "r:" + k, kit, opt: merge(opt, { [k]: opt[k] === false }) });   // the Arms rotation has only the Hamstring switch
     return out;
   }
-  const weights = (kit, opt) => C.STATS.map(s => ({ id: "w:" + s[0], kit, opt: merge(opt, { bonus: s[2] }) }));
+  const stats = kit => C.STATS.filter(s => s[0] !== "oh" || M.id(kit, "oh"));   // no off hand, no off-hand weight
+  const weights = (kit, opt) => stats(kit).map(s => ({ id: "w:" + s[0], kit, opt: merge(opt, { bonus: s[2] }) }));
   const why = (kit, refs, items) => W.merged(W.diffs(kit, refs, items)).map(d => ({ id: "y:" + d.key, kit: W.wear(kit, d), opt: {}, diff: d }));
   const wearAll = (kit, swaps) => { const k = M.copy(kit); for (const s of swaps) { const tw = M.TWIN[s.slot]; if (M.id(k, s.slot) === s.to || tw && M.id(k, tw) === s.to) continue; k[s.slot] = [s.to, (kit[s.slot] || [0, 0])[1]]; } return k; };
   // each enemy type with its own swaps: your kit against it, then your kit with the swap
@@ -31,6 +32,6 @@
   function enemies(g, sim) { for (const r of g.fights) for (const b of r.bosses) { const f = (sim.bosses || {})[b.key] || {}, t = f.targets || []; b.n = t.length || 1; b.steady = !t.length || t[0].id !== 99999; if (Array.isArray(f.areaTypes)) b.areas = f.areaTypes.map(a => String(a).replace(/^AreaType/, "")); } return g; }
   // one name for a kit, whichever finger a ring is on
   function key(kit) { const k = M.copy(kit); for (const [a, b] of [["finger1", "finger2"], ["trinket1", "trinket2"]]) if (M.id(k, a) > M.id(k, b)) [k[a], k[b]] = [k[b], k[a]]; return M.pack(k); }
-  const api = { key, enemies, gains, weights, why, types, boss, wearAll };
+  const api = { key, enemies, gains, weights, stats, why, types, boss, wearAll };
   if (node) module.exports = api; else root.PlanRuns = api;
 })(typeof window !== "undefined" ? window : globalThis);

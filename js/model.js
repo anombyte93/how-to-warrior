@@ -16,7 +16,14 @@
   // DPS per item, each simmed alone on the chosen preset's own kit (its worn items are 0); an imported kit has no such run
   // and reads the general one. A slot's own value wins: a ring in the other finger replaces a different ring.
   const tankKey = (g, key) => { const p = g.presets.find(x => x.key === key); return !!p && p.group === "Tank"; };
-  const table = (g, scen, key) => U.own(U.own(g.gear.swaps || {}, key || "") || {}, scen) || (tankKey(g, key) ? {} : U.own(g.gear.gains, scen) || {});   // never Fury DPS for a tank
+  // an Arms kit: the Arms ready-made kit, or your own gear while Arms is picked ("mine@arms")
+  const ARMS = "arms_raid", armsKey = (g, key) => /@arms$/.test(String(key || "")) || (g.presets.find(x => x.key === key) || {}).spec === "arms";
+  // a two-hander is left out of the Fury lists (items.json "x"); for Arms it is the weapon
+  const twoH = it => !!it && /^two-hander/.test(it.x || "");
+  // why an item is left out of the lists: the Fury reason (items.json "x"), or for Arms a two-hander the Arms pool does not hold (guide.json "arms".pool2h)
+  const leftOut = (g, it, arms, i) => !it ? "" : arms && twoH(it) ? ((U.own(g, "arms") || {}).pool2h || []).includes(Number(i)) ? "" : "a two-hander outside the Arms pool: low item level or quality, or no known source yet"
+    : it.x || (arms && Array.isArray(it.sl) && (it.sl.includes("mh") || it.sl.includes("oh")) ? "a one-hander: the Arms kits play a two-hander, and two one-handers sim far lower" : "");
+  const table = (g, scen, key) => U.own(U.own(g.gear.swaps || {}, key || "") || {}, scen) || (tankKey(g, key) ? {} : armsKey(g, key) ? U.own(U.own(g.gear.swaps || {}, ARMS) || {}, scen) || {} : U.own(g.gear.gains, scen) || {});   // never Fury DPS for a tank or for Arms
   function gain(g, scen, slot, iid, key) {
     const t = table(g, scen, key), v = U.own(t, slot + "|" + iid), w = TWIN[slot] ? U.own(t, TWIN[slot] + "|" + iid) : undefined;
     return v !== undefined ? v : w !== undefined ? w : null;
@@ -92,8 +99,10 @@
   const TWO = 20 * 1.1 * 15.75, twoSet = (g, items, kit) => TWO / (1 - sheet(g, items, kit).dr / 100);
   // a swap's worth when you would give up `a.n` DPS for that 2-set's Stamina: DPS plus its share of that
   const worth = (o, a) => o.d === null || Array.isArray(o.d) ? null : Math.round((o.d + (a && a.n ? a.n * (o.eh || 0) / a.ref : 0)) * 10) / 10;
+  // the reference: the Fury raid kit's sheet, or with a two-hander in hand the Arms kit's (guide.json "arms".sheet), each the sim's own
+  const sheetRef = (g, items, kit) => twoH(items[String(id(kit, "mh"))]) && U.own(U.own(g, "arms") || {}, "sheet") || g.sheet;
   function sheet(g, items, kit) {
-    const r = g.sheet.v, a = gearStats(g, items, g.sheet.kit), b = gearStats(g, items, kit), d = k => b[k] - a[k];
+    const ref = sheetRef(g, items, kit), r = ref.v, a = gearStats(g, items, ref.kit), b = gearStats(g, items, kit), d = k => b[k] - a[k];
     const v = { str: r.str + 1.1 * d("str"), agi: r.agi + 1.1 * d("agi"), sta: r.sta + 1.1 * d("sta"), hit: r.hit + d("hit"), exp: r.exp + d("exp"), haste: r.haste + d("haste"), arp: r.arp + d("arp"), sets: b.sets };
     v.ap = r.ap + 2 * (v.str - r.str) + d("ap"); v.crit = r.crit + (v.agi - r.agi) / 20 + d("crit"); v.hp = r.hp + 15.75 * (v.sta - r.sta) + d("hp");
     v.hitOh = v.hit + r.hitOh - r.hit; v.armor = b.arm + 2 * v.agi; v.dr = reduce(v.armor); v.res = b.res.map((x, i) => x + (i === 3 ? 10 : 0));
@@ -118,7 +127,7 @@
   const fits = (it, slot) => !!it && Array.isArray(it.sl) && it.sl.includes(base(slot));
   function deltaOf(g, scen, slot, from, to, key) {
     const d = delta(g, scen, slot, from, to, key), own = !!U.own(U.own(g.gear.swaps || {}, key || "") || {}, scen);
-    return { d, how: d === null ? null : own || tankKey(g, key) ? "kit" : "general" };
+    return { d, how: d === null ? null : own || tankKey(g, key) ? "kit" : "general" };   // your own gear as Arms reads the Arms kit's run: "general"
   }
   const clash = (items, kit, slot, i) => { const lc = (items[String(i)] || {}).lc; return !!lc && SLOTS.some(s => s !== slot && (items[String(id(kit, s))] || {}).lc === lc); };
   const matches = (it, query) => !query || it.n.toLowerCase().includes(query.toLowerCase());
@@ -133,20 +142,20 @@
   const presetPick = (g, key, scen, slot) => { const p = key && g.presets.find(x => x.key === key), k = p && U.own(p.kits || {}, scen); return k && k.kit ? id(k.kit, slot) : 0; };
   function hiddenBy(g, items, slot, kit, hide, query, key, scen) {
     const n = {}, from = id(kit, slot), pk = presetPick(g, key, scen || "st", slot);
-    for (const i of candidates(items, slot, kit, query)) { if (i === from || i === pk) continue; const it = items[String(i)], f = Object.assign(flags(it), { notsim: !!it.x });
+    for (const i of candidates(items, slot, kit, query)) { if (i === from || i === pk) continue; const it = items[String(i)], f = Object.assign(flags(it), { notsim: !!leftOut(g, it, armsKey(g, key), i) });
       for (const k of Object.keys(f)) if (f[k] && hide && hide[k]) n[k] = (n[k] || 0) + 1; }
     return n;
   }
   function options(g, items, scen, slot, kit, hide, query, key, alive) {
-    const from = id(kit, slot), pk = presetPick(g, key, scen, slot), out = [];
+    const from = id(kit, slot), pk = presetPick(g, key, scen, slot), arms = armsKey(g, key), res = [];
     for (const i of candidates(items, slot, kit, query)) {
-      const it = items[String(i)], f = Object.assign(flags(it), { notsim: !!it.x }); if (i !== from && i !== pk && Object.keys(f).some(x => f[x] && hide && hide[x])) continue;
+      const it = items[String(i)], f = Object.assign(flags(it), { notsim: !!leftOut(g, it, arms, i) }); if (i !== from && i !== pk && Object.keys(f).some(x => f[x] && hide && hide[x])) continue;
       const { d, how } = deltaOf(g, scen, slot, from, i, key), o = { id: i, d, how }; if (i === pk && i !== from) o.pre = true;
-      if (d === null) o.why = it.x || (clash(items, kit, slot, i) ? "only one crafted tier piece can be worn at a time, and this kit already wears one" : tankKey(g, key) ? "not in the tank swap run yet" : "in the sim pool, not simmed on this kit yet");
-      if (!tankKey(g, key)) Object.assign(o, tough(g, items, kit, slot, i, alive && alive.mix)); out.push(o);
+      if (d === null) o.why = leftOut(g, it, arms, i) || (clash(items, kit, slot, i) ? "only one crafted tier piece can be worn at a time, and this kit already wears one" : tankKey(g, key) ? "not in the tank swap run yet" : arms ? "not simmed on the Arms kit yet: wear it and press Simulate" : "in the sim pool, not simmed on this kit yet");
+      if (!tankKey(g, key)) Object.assign(o, tough(g, items, kit, slot, i, alive && alive.mix)); res.push(o);
     }
-    const v = o => o.d === null ? -1e9 - (items[String(o.id)].x ? 1e3 : 0) + (items[String(o.id)].l || 0) : Array.isArray(o.d) ? o.d[1] : alive && alive.n ? worth(o, alive) : o.d;
-    return out.sort((a, b) => (b.how === "kit") - (a.how === "kit") || v(b) - v(a));
+    const v = o => o.d === null ? -1e9 - (leftOut(g, items[String(o.id)], arms, o.id) ? 1e3 : 0) + (items[String(o.id)].l || 0) : Array.isArray(o.d) ? o.d[1] : alive && alive.n ? worth(o, alive) : o.d;
+    return res.sort((a, b) => (b.how === "kit") - (a.how === "kit") || v(b) - v(a));
   }
   // Best kit from what you own (ChaseScore's owned list plus what you wear): per slot, the owned item with the best measured
   // change against what is worn now, one slot at a time, never the same item in both rings or trinkets, never two crafted
@@ -173,7 +182,7 @@
     for (const slot of SLOTS) {
       const from = id(kit, slot); let best = null;
       for (const n of Object.keys(items)) {
-        const i = Number(n), it = items[n]; if (have.has(i) || !fits(it, slot) || it.x || it.k === "unseen" || it.k === "pvp") continue;
+        const i = Number(n), it = items[n]; if (have.has(i) || !fits(it, slot) || leftOut(g, it, armsKey(g, key), i) || it.k === "unseen" || it.k === "pvp") continue;
         if (TWIN[slot] && id(kit, TWIN[slot]) === i) continue; if (clash(items, kit, slot, i)) continue;
         const d = delta(g, scen, slot, from, i, key); if (d === null || Array.isArray(d)) continue;
         if (!best || d > best.d) best = { slot, from, to: i, d };
@@ -190,6 +199,6 @@
     const k = {}; p.forEach((x, i) => { const [a, b] = x.split("."); k[SLOTS[i]] = [parseInt(a, 36), b ? parseInt(b, 36) : 0]; }); return k;
   }
   const same = (a, b) => SLOTS.every(s => id(a, s) === id(b, s));
-  const api = { SLOTS, LABEL, TWIN, SCENS, KIND, SCHOOLS, resist, fightEh, id, ownedBest, nextUp, swapList, candidates, hiddenBy, deltaOf, copy, reduce, tough, worth, ehp, twoSet, TWO, preset, kitOf, gain, delta, simmed, enchDelta, estimate, tankKey, table, gearStats, sheet, cost, flags, options, pack, unpack, same };
+  const api = { SLOTS, LABEL, TWIN, SCENS, KIND, SCHOOLS, resist, fightEh, id, ownedBest, nextUp, swapList, candidates, hiddenBy, deltaOf, copy, reduce, tough, worth, ehp, twoSet, TWO, preset, kitOf, gain, delta, simmed, enchDelta, estimate, tankKey, armsKey, twoH, leftOut, sheetRef, table, gearStats, sheet, cost, flags, options, pack, unpack, same };
   if (node) module.exports = api; else root.GuideModel = api;
 })(typeof window !== "undefined" ? window : globalThis);

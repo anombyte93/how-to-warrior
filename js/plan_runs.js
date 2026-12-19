@@ -17,7 +17,10 @@
   const weights = (kit, opt) => stats(kit).map(s => ({ id: "w:" + s[0], kit, opt: merge(opt, { bonus: s[2] }) }));
   // the hit curve: the kit with this much hit rating more or less (10 = 1%), so a list can price hit for the kit you are wearing (fit.js)
   const HIT = [-60, -50, -40, -30, -20, -10, 10, 20, 30];
-  const hit = (kit, opt) => HIT.map(r => { const st = Array(18).fill(0); st[17] = r; return { id: "h:" + r, kit, opt: merge(opt, { bonus: { stats: st } }) }; });
+  // Every baked curve bends at the hit cap (8%: below it a point of hit is worth about 15 DPS, above it 1 to 6). A kit whose own hit
+  // is off the cap (h0, in %) gets one more run on the cap itself, or the bend falls somewhere inside a straight piece of its curve.
+  const CAP = 8, capRating = h0 => { if (typeof h0 !== "number") return null; const r = Math.round((CAP - h0) * 10); return !r || HIT.includes(r) || r < HIT[0] || r > HIT[HIT.length - 1] ? null : r; };
+  const hit = (kit, opt, h0) => { const c = capRating(h0); return (c === null ? HIT : HIT.concat(c)).map(r => { const st = Array(18).fill(0); st[17] = r; return { id: "h:" + r, kit, opt: merge(opt, { bonus: { stats: st } }) }; }); };
   const why = (kit, refs, items) => W.merged(W.diffs(kit, refs, items)).map(d => ({ id: "y:" + d.key, kit: W.wear(kit, d), opt: {}, diff: d }));
   const wearAll = (kit, swaps) => { const k = M.copy(kit); for (const s of swaps) { const tw = M.TWIN[s.slot]; if (M.id(k, s.slot) === s.to || tw && M.id(k, tw) === s.to) continue; k[s.slot] = [s.to, (kit[s.slot] || [0, 0])[1]]; } return k; };
   // each enemy type with its own swaps: your kit against it, then your kit with the swap
@@ -37,6 +40,6 @@
   function key(kit) { const k = M.copy(kit); for (const [a, b] of [["finger1", "finger2"], ["trinket1", "trinket2"]]) if (M.id(k, a) > M.id(k, b)) [k[a], k[b]] = [k[b], k[a]]; return M.pack(k); }
   // one item at a time in a slot of the kit worn now: the exact answer for a list. A two-hander takes both hands.
   const slot = (kit, s, ids, opt, items) => ids.map(i => { const k = M.copy(kit); k[s] = [i, (kit[s] || [0, 0])[1]]; if (s === "mh" && M.twoH((items || {})[String(i)])) k.oh = [0, 0]; return { id: "i:" + s + ":" + i, kit: k, opt }; });
-  const api = { key, enemies, gains, weights, stats, why, types, boss, wearAll, HIT, hit, slot };
+  const api = { key, enemies, gains, weights, stats, why, types, boss, wearAll, HIT, hit, CAP, capRating, slot };
   if (node) module.exports = api; else root.PlanRuns = api;
 })(typeof window !== "undefined" ? window : globalThis);

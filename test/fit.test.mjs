@@ -198,3 +198,19 @@ test("night kit: in a slot the conditions changed, a day number is not shown as 
   const d = await open("night=0"); d.fire("click", "slot", "neck"); assert.ok(listOf(d.html("#picker")).split("|").filter(r => /[+\u2212]\d/.test(r)).length > 10, "control: by day the neck list has its numbers"); assert.ok(!/measured without these conditions/.test(d.html("#picker")));
   const w = await open("night=1"); w.fire("click", "slot", "wrist"); assert.ok(listOf(w.html("#picker")).split("|").filter(r => /[+\u2212]\d/.test(r)).length > 10, "control: a slot the conditions left alone keeps its numbers"); assert.ok(!/measured without these conditions/.test(w.html("#picker")));
 });
+
+// ---- the curve bends at the hit cap: a kit whose own hit is off the cap gets a baked point on it
+test("cap point: P.hit adds a run at the hit cap when the kit's hit is off it, and never a second one on the grid", () => {
+  assert.equal(P.CAP, 8); assert.deepEqual(P.hit(FURY, {}, 8.3).map(j => j.id).filter(i => !P.HIT.includes(Number(i.slice(2)))), ["h:-3"]); assert.equal(P.hit(FURY, {}, 8.3).find(j => j.id === "h:-3").opt.bonus.stats[17], -3);
+  for (const h of [8, 9, 7, 11, 2]) assert.equal(P.hit(FURY, {}, h).length, P.HIT.length, h + "% is on the grid"); assert.equal(P.hit(FURY, {}).length, P.HIT.length, "no hit given: the grid alone");
+  assert.equal(P.hit(FURY, {}, 8.1).length, P.HIT.length + 1); assert.equal(P.hit(FURY, {}, 14.7).length, P.HIT.length, "a cap further than the grid reaches is not asked for");
+});
+test("cap point: every sim-spec kit whose hit is off the cap has it baked, and the fit bends there", () => {
+  let off = 0;
+  for (const p of G.presets) { if (p.group === "Tank" || p.same) continue; const arms = p.spec === "arms";
+    for (const [sc, scene] of [["st", "one"], ["mt", "adds"]]) { const kit = M.kitOf(p, sc).kit, n = B.kits.indexOf(P.key(kit)), h0 = M.gearStats(G, I, kit).hit, r = Math.round((P.CAP - h0) * 10), sg = arms ? ARMS : ""; if (!r || P.HIT.includes(r)) continue; off++;
+      const run = B.runs[n + "|" + scene + "|h:" + r + sg], base = B.runs[n + "|" + scene + "|base" + sg]; assert.ok(run, p.key + " " + sc + ": a run at the cap (h:" + r + ")");
+      const f = Fit.from(G, I, B, p.key, sc); assert.ok(Math.abs(f.curveAt(P.CAP) - (run[0] - base[0])) < 0.051, p.key + " " + sc + ": the curve passes through it");
+      const below = (f.curveAt(P.CAP) - f.curveAt(P.CAP - 0.5)) / 0.5, above = (f.curveAt(h0 + 1) - f.curveAt(Math.max(h0, P.CAP))) / (h0 + 1 - Math.max(h0, P.CAP)); assert.ok(below > above + 3, p.key + " " + sc + ": steeper below the cap (" + below.toFixed(1) + ") than above (" + above.toFixed(1) + ")"); } }
+  assert.ok(off >= 3, "control: " + off + " kits are off the cap");
+});

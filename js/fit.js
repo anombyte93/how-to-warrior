@@ -22,6 +22,7 @@
     const n = (bake.kits || []).indexOf(P.key(ref)), scene = scen === "mt" ? "adds" : "one", run = id => own(bake.runs || {}, n + "|" + scene + "|" + id + (arms ? SIG : "")), b = n < 0 ? null : run("base"); if (!b) return null;
     const hit = kit => M.gearStats(g, items, kit).hit, h0 = hit(ref), pts = [[h0, 0]];
     for (const r of P.HIT) { const x = run("h:" + r); if (!x) return null; pts.push([h0 + r / 10, x[0] - b[0]]); }
+    const cr = P.capRating(h0), cx = cr === null ? null : run("h:" + cr); if (cx) pts.push([h0 + cr / 10, cx[0] - b[0]]);   // the point on the hit cap, where the curve bends
     const cv = curve(pts), at = kit => cv.at(hit(kit)), wear = (kit, slot, i) => { const k = Object.assign({}, kit); k[slot] = [i, (kit[slot] || [0, 0])[1]]; return k; };
     // A ring or trinket has a row for each of the two slots, each against that slot's own ready-made piece. Where only the twin
     // slot's row exists (the item sits in the twin slot of the ready-made kit, or was never run here), that row is moved over by
@@ -37,7 +38,7 @@
     function delta(kit, slot, to) { const fr = M.id(kit, slot); if (fr === to) return 0; const a = rest(slot, fr), b2 = rest(slot, to); return a === null || b2 === null ? null : r1(b2 - a + at(wear(kit, slot, to)) - at(kit)); }
     // the whole kit against the ready-made one (pieces with no number are left out)
     function total(kit) { let d = 0; for (const s of M.SLOTS) { const x = rest(s, M.id(kit, s)); if (x !== null) d += x; } return r1(d + at(kit)); }
-    return { key: pk, scen, ref, h0, hit, at, rest, delta, total };
+    return { curveAt: h => cv.at(h), key: pk, scen, ref, h0, hit, at, rest, delta, total };
   }
   // What a slot may wear in a search: every item with a number in the kit's table that the filters do not hide (hide: the picker's
   // { pvp, exalted, unseen, ... }), that is not ruled out (never: a Set of ids) and, given an owned Set, that you own.

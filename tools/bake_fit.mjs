@@ -8,11 +8,11 @@ import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 const require = createRequire(import.meta.url), F = n => new URL("../data/" + n + ".json", import.meta.url), J = n => JSON.parse(readFileSync(F(n), "utf8"));
 const C = require("../js/sim_core.js"), P = require("../js/plan_runs.js"), M = require("../js/model.js"), Sp = require("../js/spec.js");
-const g = Sp.attach(J("guide")), sim = J("sim"), b = J("bake"), [, , mode, dir, resFile] = process.argv, FURY = g.talents.find(t => t.key === "spear").string, ARMS = JSON.stringify({ t: "arms" });
+const g = Sp.attach(J("guide")), sim = J("sim"), items = J("items"), b = J("bake"), [, , mode, dir, resFile] = process.argv, FURY = g.talents.find(t => t.key === "spear").string, ARMS = JSON.stringify({ t: "arms" });
 const jobs = [], seen = new Set();
 for (const p of g.presets) { if (p.group === "Tank" || p.same) continue; const arms = p.spec === "arms";
   for (const [sc, scene] of [["st", "one"], ["mt", "adds"]]) { const kit = M.kitOf(p, sc).kit, i = b.kits.indexOf(P.key(kit)); if (i < 0) throw new Error(p.key + " " + sc + ": the kit has no baked run of its own");
-    for (const j of P.hit(kit, {})) { const key = i + "|" + scene + "|" + j.id + (arms ? "|" + ARMS : ""); if (seen.has(key)) continue; seen.add(key);
+    for (const j of P.hit(kit, {}, M.gearStats(g, items, kit).hit)) { const key = i + "|" + scene + "|" + j.id + (arms ? "|" + ARMS : ""); if (seen.has(key)) continue; seen.add(key);
       const q = C.request(sim, kit, Object.assign({ scene }, j.opt, arms ? { spec: "arms" } : {}), arms ? sim.arms.talents : FURY); q.simOptions = { iterations: 5000, randomSeed: "20261217" };
       const text = JSON.stringify(q); jobs.push({ key, text, name: createHash("sha1").update(text).digest("hex").slice(0, 16) }); } } }
 if (mode === "build") {

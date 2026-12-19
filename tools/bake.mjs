@@ -11,7 +11,7 @@ const [, , mode, dir, n] = process.argv, talents = g.talents.find(t => t.key ===
 const add = (kit, scene, list) => { const k = P.key(kit) + "|" + scene; for (const j of [{ id: "base", kit, opt: {} }, ...list]) { const key = k + "|" + j.id; if (!seen.has(key)) { seen.add(key); jobs.push({ key, kit: j.kit, opt: Object.assign({ scene }, j.opt) }); } } };
 for (const p of g.presets.filter(p => p.group !== "Tank" && !p.same)) for (const [scene, sc] of [["one", "st"], ["pack", "mt"]]) {
   const kit = M.kitOf(p, sc).kit, full = p.key !== "pre_unseen"; add(kit, scene, []); add(kit, scene === "one" ? "two" : "adds", []);
-  add(kit, scene === "one" ? "one" : "adds", P.hit(kit, {}));   // the hit curve, on the fight the kit's item list is measured on
+  add(kit, scene === "one" ? "one" : "adds", P.hit(kit, {}, M.gearStats(g, items, kit).hit));   // the hit curve, on the fight the kit's item list is measured on
   if (full) { add(kit, scene, P.gains(kit, {})); add(kit, scene, P.weights(kit, {})); if (p.group === "Pre-raid") add(kit, scene, P.why(kit, refs, items)); }
   if (full && scene === "one") { for (const t of P.types(g, kit)) add(kit, "one", [t.base, t.job]); for (const r of g.fights) for (const b of r.bosses) if (sim.bosses[b.key]) add(kit, "boss:" + b.key, P.boss(b, kit)); }
 }

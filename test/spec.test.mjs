@@ -234,3 +234,16 @@ test("fury pre-raid, built in on 19 Dec: each kit is one kit for both fights, to
   for (const s of M.SLOTS) { const it = I[String(pre.kits.st.kit[s][0])]; assert.ok(!(it.ah && it.ah.seen === false), it.n + " is not an unseen craft"); if (!["mh", "oh", "ranged"].includes(s)) assert.equal(it.tier, "pre_raid", it.n); }
   assert.deepEqual(raw.arms.versus_pre, { st: { arms: raw.arms.more[0].kits.st.dps, fury: 1062.9 }, mt: { arms: raw.arms.more[0].kits.mt.dps, fury: 1223.5 } }); assert.ok(!/16 Dec/.test(raw.arms.versus_pre_note));
 });
+test("review: the Fury pre-raid weapon pairs, set pairs and ranking are measured on the kits as they are now", () => {
+  const raw = J("data/guide.json"), K = need("../js/view_rank.js"), by = k => raw.presets.find(p => p.key === k), sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+  for (const [key, sc] of [["pre_now", "st"], ["pre_now", "mt"], ["pre_unseen", "st"]]) { const kit = by(key).kits[sc].kit, T = raw.gear.swaps[key][sc], mh = kit.mh[0], oh = kit.oh[0], W = raw.weapon_pairs[key][sc];
+    const one = W.filter(r => (r[0] === mh) !== (r[1] === oh)).map(r => ({ r, t: r[0] === mh ? T["oh|" + r[1]] : T["mh|" + r[0]] })).filter(x => x.t !== undefined);
+    assert.ok(one.length >= 8, key + " " + sc + ": pairs that change one hand, " + one.length); const own = W.filter(r => r[0] === mh && r[1] === oh).map(r => r[2]); assert.ok(own.length <= 1 && own.every(v => v === 0) && (own.length === 1 || sc === "mt"), key + " " + sc + ": the kit's own pair, where listed, is the zero");
+    for (const x of one) assert.ok(Math.abs(x.r[2] - x.t) < 7, key + " " + sc + ": pair " + x.r.join(" + ") + " against the same weapon in the item list, " + x.t);
+    assert.ok(W.every((r, i) => !i || r[2] <= W[i - 1][2]), "best pair first");
+    for (const e of raw.pairs[key][sc]) { assert.ok(Math.abs(e.dps - sum(e.parts) - e.bonus) < 0.11, e.name + ": together = parts + bonus");
+      for (const [s, i] of Object.entries(e.items)) { const t = kit[s][0] === i ? 0 : T[s + "|" + i]; if (t !== undefined) assert.ok(Math.abs(e.parts[s] - t) < 5, key + " " + sc + " " + e.name + " " + s + ": " + e.parts[s] + " against the item list's " + t); } } }
+  assert.deepEqual(raw.weapon_pairs.pre_crafted, raw.weapon_pairs.pre_now); assert.deepEqual(raw.pairs.pre_crafted, raw.pairs.pre_now);
+  for (const pool of ["pre", "soon"]) for (const sc of ["st", "mt"]) { const L = raw.ladder[pool][sc]; L.slice(1).forEach((r, i) => assert.ok(K.diff(L[0].kit, r.kit).length >= 2, pool + " " + sc + " row " + (i + 2) + " is two pieces or more from the top kit")); }
+  for (const sc of ["st", "mt"]) { const L = raw.ladder.pre[sc]; assert.equal(L.length, 10); assert.ok(L[0].dps - L[1].dps < 3, sc + ": the second kit is the next best two-piece change, not " + (L[0].dps - L[1].dps).toFixed(1) + " behind"); assert.ok(L.every(r => !r.kit.finger1[0] || r.kit.finger1[0] !== r.kit.finger2[0]), "no ring twice"); }
+});

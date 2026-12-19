@@ -39,7 +39,9 @@ test("fit: a curve is straight between its points and keeps its last slope beyon
 
 test("fit: on the ready-made kit itself every number is the baked one", () => {
   for (const [key, kit] of [["phase1", FURY], [Sp.ARMS, ARMSKIT]]) { const f = Fit.from(G, I, B, key, "st"); assert.ok(f, key + " has a curve"); let n = 0;
-    for (const s of M.SLOTS) for (const o of opts(key, kit, s)) { assert.ok(Math.abs(f.delta(kit, s, o.id) - o.d) <= 0.05, key + " " + s + " " + I[String(o.id)].n); n++; }
+    for (const s of M.SLOTS) for (const o of opts(key, kit, s)) { if (G.gear.swaps[key].st[s + "|" + o.id] === undefined) { assert.ok(Number.isFinite(f.delta(kit, s, o.id)), "a row read from the twin slot still has a number"); continue; }
+      assert.ok(Math.abs(f.delta(kit, s, o.id) - o.d) <= 0.05, key + " " + s + " " + I[String(o.id)].n); n++; }
+    for (const [a, b] of [["finger1", "finger2"], ["trinket1", "trinket2"]]) assert.ok(Math.abs(f.rest(a, M.id(kit, b)) + f.rest(b, M.id(kit, a))) < 1e-9, key + ": the two " + a.slice(0, -1) + "s changing places is worth nothing");
     assert.ok(n > 300); assert.equal(f.total(kit), 0, "the kit itself: nothing to add"); assert.ok(Math.abs(f.hit(kit) - M.gearStats(G, I, kit).hit) < 1e-9); }
 });
 
@@ -107,4 +109,49 @@ test("slot sim page: the button sims the shown items on the kit worn; the list s
   const h = p.html("#picker .opts"), t = text(h); assert.equal((h.match(/Simmed on your gear/g) || []).length, sent.length - 1);   // the page redraws the list inside the open picker (the stand-in document keeps the two apart) assert.ok(listOf(h).includes(" +9.0"), "the best answer leads: " + listOf(h).slice(0, 80)); assert.match(t, /a tie, inside sim noise/);
   p.fire("click", "close"); p.fire("click", "slot", "wrist"); p.fire("click", "item", String(noHit(Sp.ARMS, ARMSKIT, "wrist"))); p.fire("click", "slot", "neck"); assert.ok(!/Simmed on your gear/.test(p.html("#picker")), "another swap: those answers were for another kit");
   const tk = await open("spec=prot"); tk.fire("click", "slot", "neck"); assert.ok(!/data-slotsim/.test(tk.html("#picker")), "tank kits are not simmed in the page");
+});
+
+// ---- the best-kit finder: whole kits searched with the fitted numbers, then the finalists simmed
+const RULE = { pvp: true, exalted: true, gone: true, notsim: true, unseen: true, nosrc: true, raid: false }, packed = k => M.pack(k);
+const legal = (kit, arms) => { const ids = M.SLOTS.map(s => M.id(kit, s)).filter(Boolean), lcs = ids.map(i => (I[String(i)] || {}).lc).filter(Boolean);
+  assert.ok(M.id(kit, "finger1") !== M.id(kit, "finger2") && M.id(kit, "trinket1") !== M.id(kit, "trinket2"), "no ring or trinket twice"); assert.equal(new Set(lcs).size, lcs.length, "one piece of a limited kind");
+  for (const s of M.SLOTS) { const it = I[String(M.id(kit, s))]; if (it) assert.ok(it.sl.includes(s.replace(/[12]$/, "")), it.n + " fits " + s); }
+  if (arms) { assert.equal(M.id(kit, "oh"), 0, "Arms: no off hand"); assert.ok(M.twoH(I[String(M.id(kit, "mh"))]), "Arms: a two-hander"); } else assert.ok(M.id(kit, "oh") && M.id(kit, "mh") !== M.id(kit, "oh")); };
+test("finder: from a ready-made kit, with everything a kit may wear allowed, nothing the estimate finds beats it by much; every kit is legal and no two are the same", () => {
+  for (const [key, kit, arms] of [["phase1", FURY, false], [Sp.ARMS, ARMSKIT, true]]) { const f = Fit.from(G, I, B, key, "st"), pool = Fit.pool(G, I, f, RULE, new Set(), null), ks = Fit.best(f, I, kit, pool, 6);
+    assert.ok(ks.length >= 3 && ks.length <= 6, key + ": " + ks.length + " kits"); assert.equal(new Set(ks.map(k => packed(k.kit))).size, ks.length); for (let n = 1; n < ks.length; n++) assert.ok(ks[n].est <= ks[n - 1].est, "best first");
+    for (const k of ks) { legal(k.kit, arms); assert.ok(Math.abs(k.est - f.total(k.kit)) < 0.06, "its number is the fit's"); for (const s of M.SLOTS) assert.ok(!unseenItem(M.id(k.kit, s)), "no unseen craft: " + s); }
+    assert.ok(ks[0].est >= 0 && ks[0].est <= 8, key + ": the best the estimate finds is " + ks[0].est + " over the ready-made kit (picking the luckiest of many 3,000-fight numbers reads high; the page sims the finalists)"); }
+});
+const unseenItem = i => { const it = I[String(i)]; return !!(it && it.ah && it.ah.seen === false); };
+test("finder: with pieces you cannot get it searches the whole kit again, never worse than swapping those slots alone", () => {
+  for (const [key, kit, arms] of [["phase1", FURY, false], [Sp.ARMS, ARMSKIT, true]]) { const f = Fit.from(G, I, B, key, "st"), ring = ["finger1", "finger2"].find(s => hitOf(M.id(kit, s)) > 1), never = new Set([M.id(kit, "back"), M.id(kit, ring)]);
+    const pool = Fit.pool(G, I, f, RULE, never, null), ks = Fit.best(f, I, kit, pool, 6, never), top = ks[0]; assert.ok(top, key); for (const k of ks) { legal(k.kit, arms); for (const s of M.SLOTS) assert.ok(!never.has(M.id(k.kit, s)), "a banned piece is not worn"); }
+    let naive = M.copy(kit); for (const s of ["back", ring]) { const o = M.options(G, I, "st", s, naive, HIDE, "", key, null, f).filter(x => typeof x.d === "number" && !never.has(x.id) && x.id !== M.id(naive, M.TWIN[s] || ""))[0]; naive = wear(naive, s, o.id); }
+    assert.ok(top.est >= f.total(naive) - 0.05, key + ": " + top.est + " against one slot at a time " + f.total(naive)); assert.ok(f.hit(top.kit) > f.h0 - 2.6, key + ": it finds hit elsewhere or does without, knowingly"); }
+});
+test("finder: only what you own, and a piece with no number stays where it is", () => {
+  const f = Fit.from(G, I, B, "phase1", "st"), owned = new Set([M.id(FURY, "neck"), ...opts("phase1", FURY, "neck").slice(0, 2).map(o => o.id)]), ks = Fit.best(f, I, FURY, Fit.pool(G, I, f, RULE, new Set(), owned), 6);
+  for (const k of ks) for (const s of M.SLOTS) assert.ok(M.id(k.kit, s) === M.id(FURY, s) || owned.has(M.id(k.kit, s)), s + ": only owned pieces come in");
+  const odd = Object.keys(I).map(Number).find(i => (I[String(i)].sl || []).includes("neck") && M.gain(G, "st", "neck", i, "phase1") === null), mine = wear(FURY, "neck", odd);
+  for (const k of Fit.best(f, I, mine, Fit.pool(G, I, f, RULE, new Set(), null), 6)) assert.equal(M.id(k.kit, "neck"), odd, "the piece without a number is kept");
+});
+test("finder page: the button finds kits, sims them and lists them best first; one press wears a kit; a piece can be ruled out", async () => {
+  const p = await open("spec=arms"), sent = [], cloak = noHit(Sp.ARMS, ARMSKIT, "back");
+  p.ctx.SimRun = { stop() {}, run: async () => ({}), many: async (qs, n) => { sent.push(...qs.map(q => JSON.parse(JSON.stringify(q)))); return qs.map((q, i) => ({ avg: 1100 + 3 * i, se: 0.5, sd: 50, n })); } };
+  assert.match(p.html("find"), /data-find/); assert.ok(!/data-findown/.test(p.html("find")), "no owned list, no 'only what I own'"); assert.ok(!/data-findwear/.test(p.html("find")));
+  p.fire("click", "slot", "back"); p.fire("click", "item", String(cloak)); p.fire("click", "close"); p.fire("click", "find", ""); await tick();
+  assert.ok(sent.length >= 3 && sent.length <= 7, sent.length + " runs: the kit worn and the finalists"); assert.ok(sent.some(q => ids(q).includes(cloak)), "the kit worn is one of them");
+  const h = p.html("find"), rows = [...h.matchAll(/data-findwear='(\d+)'/g)].map(m => Number(m[1])); assert.ok(rows.length >= 2); assert.match(text(h), /simmed/);
+  const nums = [...text(h).matchAll(/([+-]\d+\.\d) DPS/g)].map(m => Number(m[1])); assert.ok(nums.length >= 2 && nums.every((x, n) => !n || x <= nums[n - 1]), "best first: " + nums.join(" "));
+  const ban = Number((/data-findban='(\d+)'/.exec(h) || [])[1]); assert.ok(ban, "a piece of a found kit can be ruled out");
+  p.fire("click", "findwear", String(rows[0])); const worn = M.unpack(p.opts().k); assert.notEqual(M.pack(worn), M.pack(wear(ARMSKIT, "back", cloak)), "the kit changed"); assert.equal(M.id(worn, "oh"), 0);
+  p.fire("click", "findban", String(ban)); await tick(); const h2 = p.html("find"); assert.match(h2, new RegExp("data-findallow='" + ban + "'")); assert.ok(![...h2.matchAll(/data-findban='(\d+)'/g)].some(m => Number(m[1]) === ban), "the ruled-out piece is in no found kit");
+  const t = await open("spec=prot"); assert.ok(!/data-find/.test(t.html("find")), "tank kits have no finder");
+});
+test("finder: a ready-made piece you took off can come back; nothing found is worse than the ready-made kit", () => {
+  for (const [key, kit] of [["phase1", FURY], [Sp.ARMS, ARMSKIT]]) { const f = Fit.from(G, I, B, key, "st"), worn = wear(kit, "back", noHit(key, kit, "back")), cloak = M.id(kit, "back"), pool = Fit.pool(G, I, f, RULE, new Set(), null), ks = Fit.best(f, I, worn, pool, 6);
+    assert.ok(pool("back").includes(cloak), key + ": the ready-made cloak is a choice again"); assert.ok(ks[0].est >= -0.05, key + ": the best kit found is " + ks[0].est + " against the ready-made kit's 0");
+    for (const s of M.SLOTS) if (M.id(kit, s)) assert.ok(pool(s).includes(M.id(kit, s)), key + " " + s + ": the ready-made piece is in the pool");
+    assert.ok(!Fit.pool(G, I, f, RULE, new Set([cloak]), null)("back").includes(cloak), key + ": unless it is ruled out"); assert.ok(!Fit.pool(G, I, f, RULE, new Set(), new Set([M.id(worn, "back")]))("back").includes(cloak), key + ": or not owned"); }
 });

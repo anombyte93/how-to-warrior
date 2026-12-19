@@ -82,6 +82,10 @@ import { createRequire } from "node:module";
 const need = createRequire(import.meta.url), AR = need("../js/view_arms.js"), Sp = need("../js/spec.js");
 const text = h => h.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/&minus;/g, "-").replace(/&middot;/g, ".").replace(/\s+/g, " ");
 
+test("arms guide: no note says the same thing twice", () => {
+  const m = G.arms.meta; for (const t of [m.rotation, m.talents_note || "", ...m.not_verified, G.arms.rotation.note]) { const parts = String(t).split(/[;.] /).map(x => x.trim()).filter(x => x.length > 12); assert.equal(new Set(parts).size, parts.length, "a repeated phrase in: " + t); }
+  assert.equal((m.rotation.match(/checked against top Arms logs/g) || []).length, 1);
+});
 test("arms guide: the study and the log totals are in the data, and they hang together", () => {
   const a = G.arms, u = a.guide; assert.equal(u.kit, "arms_pre_now"); assert.equal(u.dps.one, Math.round(a.more[0].kits.st.dps)); assert.equal(u.dps.adds, Math.round(a.more[0].kits.mt.dps));
   for (const sc of ["one", "adds"]) { const l = u.learn[sc]; assert.equal(l.length, 4); assert.ok(l[0] < l[1] && l[1] < l[2] && l[2] < l[3], sc + ": each step adds DPS"); assert.equal(l[3], u.dps[sc], sc + ": the last step is the full rotation");

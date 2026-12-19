@@ -9,7 +9,7 @@
     { key: "prot", label: "Protection", icon: "inv_shield_06", say: "Tank" }];
   const ARMS = "arms_raid", HOME = { arms: ARMS, fury: "phase1", prot: "tank_main" };
   const TABS = { fury: ["gear", "settings", "talents", "rotation", "results", "stats", "fights", "quiz", "guide"],
-    arms: ["gear", "settings", "talents", "rotation", "results", "stats", "fights", "guide", "arms"], prot: ["gear", "talents", "fights"] };
+    arms: ["gear", "settings", "talents", "rotation", "results", "stats", "fights", "quiz", "guide", "arms"], prot: ["gear", "talents", "fights"] };
   const of = v => LIST.some(s => s.key === v) ? v : "fury", get = v => LIST.find(s => s.key === of(v));
   // a tab whose name follows the spec: "" = the name in index.html stands
   const tabLabel = (spec, tab) => tab === "guide" ? "New to " + get(spec).label + "?" : "";

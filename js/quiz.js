@@ -3,7 +3,7 @@
 (function (root) {
   "use strict";
   const node = typeof module !== "undefined" && module.exports;
-  const P = node ? require("./press.js") : root.GuidePress, R = node ? require("./rotation_words.js") : root.RotationWords;
+  const P = node ? require("./press.js") : root.GuidePress, R = node ? require("./rotation_words.js") : root.RotationWords, AQ = node ? require("./quiz_arms.js") : root.ArmsQuiz;
   const KINDS = [["boss", "One boss"], ["pack", "Five enemies"], ["pull", "Pull order"], ["queue", "Rage and swing timer"], ["stance", "Stance"], ["plan", "Boss plans"]], SAME = 0.05;
   const MOMENT = { boss: 1, pack: 1 };
   function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -46,6 +46,7 @@
   const id = q => { if (q.list) { const s = q.list[q.i]; return q.kind + JSON.stringify([s.t, s.a, s.s, s.r, s.hp, s.cd, s.op, s.rend]); } return q.kind + JSON.stringify([q.text, q.state && [q.state.r, q.state.t], q.want]); };
   // ctx = { quiz: data/quiz.json, bosses, spear }. Moments come up twice as often as each other topic
   function make(ctx, seed, n, kinds) {
+    if (ctx.spec === "arms") return AQ.make(ctx, seed, n, kinds, { rng, shuffle, right, id });   // Arms has its own questions (quiz_arms.js)
     const r = rng(seed), ks = KINDS.map(k => k[0]).filter(k => !kinds || !kinds.length || kinds.includes(k)), deck = ks.flatMap(k => MOMENT[k] ? [k, k] : [k]), out = [], seen = new Set(); let order = [];
     for (let guard = 0; out.length < n && guard < n * 40; guard++) { if (!order.length) order = shuffle(r, deck); const k = order.pop(), q = MOMENT[k] ? moment(r, ctx.quiz, k) : G[k](r, ctx); if (!q || seen.has(id(q))) continue; seen.add(id(q)); out.push(q); }
     return out;
@@ -53,8 +54,10 @@
   // two presses at the same time may go in either order
   const fits = (q, i, k) => q.want.some((x, j) => x === k && q.slots[j] === q.slots[i]);
   const right = (q, a) => q.list ? q.want.includes(a) : Array.isArray(q.want) ? Array.isArray(a) && new Set(a).size === q.want.length && q.want.every((_, i) => fits(q, i, a[i])) : a === q.want;
-  const code = (seed, n, kinds) => seed.toString(36) + "." + n + (kinds && kinds.length && kinds.length < KINDS.length ? "." + kinds.map(k => KINDS.findIndex(x => x[0] === k)).join("") : "");
-  function parse(c) { const m = /^([0-9a-z]{1,7})\.(\d{1,2})(?:\.([0-5]{1,6}))?$/.exec(String(c || "")); if (!m) return null; const n = Number(m[2]); if (n < 1 || n > 30) return null; const d = m[3] ? [...m[3]] : []; if (new Set(d).size !== d.length) return null; return { seed: parseInt(m[1], 36), n, kinds: d.map(i => KINDS[Number(i)][0]) }; }
-  const api = { KINDS, make, right, fits, code, parse, id };
+  // a spec's topics: Arms has its own four, every other spec Fury's six. A shared code lists topics by their place in that list
+  const kinds = spec => spec === "arms" ? AQ.KINDS : KINDS;
+  const code = (seed, n, ks, spec) => { const K = kinds(spec); return seed.toString(36) + "." + n + (ks && ks.length && ks.length < K.length ? "." + ks.map(k => K.findIndex(x => x[0] === k)).join("") : ""); };
+  function parse(c, spec) { const K = kinds(spec), m = /^([0-9a-z]{1,7})\.(\d{1,2})(?:\.([0-5]{1,6}))?$/.exec(String(c || "")); if (!m) return null; const n = Number(m[2]); if (n < 1 || n > 30) return null; const d = m[3] ? [...m[3]] : []; if (new Set(d).size !== d.length || d.some(i => !K[Number(i)])) return null; return { seed: parseInt(m[1], 36), n, kinds: d.map(i => K[Number(i)][0]) }; }
+  const api = { KINDS, kinds, make, right, fits, code, parse, id };
   if (node) module.exports = api; else root.Quiz = api;
 })(typeof window !== "undefined" ? window : globalThis);

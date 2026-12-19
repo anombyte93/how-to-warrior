@@ -29,7 +29,7 @@ test("spec: the three specs, their kits and their tabs", () => {
   assert.deepEqual(Sp.presets(g, "arms").map(p => p.key), ["arms_pre_now", "arms_pre_unseen", "arms_raid"]); assert.deepEqual(Sp.presets(g, "prot").map(p => p.key), ["tank_main", "tank_threat"]);
   assert.deepEqual(Sp.presets(g, "fury").map(p => p.key), ["pre_now", "pre_crafted", "pre_unseen", "phase1"]);
   assert.equal(Sp.attach(g).presets.length, G.presets.length + 3, "attached once"); assert.equal(Sp.of("nonsense"), "fury"); assert.equal(Sp.of("__proto__"), "fury");
-  assert.ok(!Sp.tabs("fury").includes("arms") && Sp.tabs("arms").includes("arms") && !Sp.tabs("arms").includes("quiz")); assert.deepEqual(Sp.tabs("prot"), ["gear", "talents", "fights"]);
+  assert.ok(!Sp.tabs("fury").includes("arms") && Sp.tabs("arms").includes("arms") && Sp.tabs("arms").includes("quiz")); assert.deepEqual(Sp.tabs("prot"), ["gear", "talents", "fights"]);
   assert.ok(Sp.sims("arms") && Sp.sims("fury") && !Sp.sims("prot"));
   const b = Sp.bar("arms"); assert.equal((b.match(/data-spec=/g) || []).length, 3); assert.match(b, /data-spec='arms' aria-pressed='true'/); assert.match(b, /data-spec='fury' aria-pressed='false'/);
 });
@@ -85,7 +85,7 @@ test("spec page: Fury by default; pressing Arms or Protection changes the kits, 
     p.fire("click", "spec", "arms"); assert.equal(p.opts().spec, "arms"); assert.equal(p.opts().p, "arms_raid"); assert.match(p.html("spec"), /data-spec='arms' aria-pressed='true'/);
     assert.deepEqual((p.html("presets").match(/data-preset='(\w+)'/g) || []), ["data-preset='arms_pre_now'", "data-preset='arms_pre_unseen'", "data-preset='arms_raid'"]); assert.match(p.html("presets"), /data-preset='arms_raid'[^>]*aria-pressed='true'/, "the raid kit is the one worn"); assert.match(p.html("rank"), /Two-handers/); assert.match(p.html("cols"), /data-noslot='oh'/); assert.ok(p.html("cols").includes(I[String(AK("st").mh[0])].n));
     assert.match(p.html("side"), /data-simrun/); assert.ok(!p.html("cols").includes("data-condwear"), "no Fury conditions kit offered to Arms");
-    p.fire("click", "tab", "quiz"); assert.deepEqual(p.shown(), ["gear"]); p.fire("click", "tab", "rotation"); assert.match(p.html("rotation"), /Mortal Strike/); p.fire("click", "tab", "talents"); assert.match(p.html("talents"), /Mortal Strike 1\/1/);
+    p.fire("click", "tab", "quiz"); assert.deepEqual(p.shown(), ["quiz"]); assert.match(p.html("quiz"), /data-quizkind='weapon'/); p.fire("click", "tab", "rotation"); assert.match(p.html("rotation"), /Mortal Strike/); p.fire("click", "tab", "talents"); assert.match(p.html("talents"), /Mortal Strike 1\/1/);
     p.fire("click", "tab", "settings"); assert.ok(p.html("settings").includes("data-simopt='ham'") && !p.html("settings").includes("data-simopt='spear'") && !p.html("settings").includes("data-simopt='hs'"), "only the switch the Arms rotation has");
     p.fire("click", "tab", "arms"); assert.deepEqual(p.shown(), ["arms"]);
     p.fire("click", "spec", "prot"); assert.equal(p.opts().p, "tank_main"); assert.deepEqual(p.shown(), ["gear"]); assert.ok(!/data-simrun/.test(p.html("side"))); assert.match(p.html("side"), /threat a second/);

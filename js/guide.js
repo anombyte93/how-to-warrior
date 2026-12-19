@@ -3,7 +3,7 @@
 (function () {
   "use strict";
   const W = window.WowsimsLink, U = window.GuideUI, M = window.GuideModel, G = window.ViewGear, K = window.ViewRank, T = window.ViewTalents, V = window.ViewRotation, F = window.ViewFights, VS = window.ViewSetups,
-    D = window.ViewGuide, X = window.ViewSim, Y = window.ViewWalk, C2 = window.SimCore, S = window.Setup, P = window.PlanRuns, Why = window.Why, N = window.ViewWhy, Q = window.Quiz, Z = window.ViewQuiz, RW = window.RotationWords, C = window.Cond, VC = window.ViewCond, AR = window.ViewArms, Sp = window.GuideSpec, Fit = window.GuideFit;
+    D = window.ViewGuide, X = window.ViewSim, Y = window.ViewWalk, C2 = window.SimCore, S = window.Setup, P = window.PlanRuns, Why = window.Why, N = window.ViewWhy, Q = window.Quiz, AQ = window.ArmsQuiz, Z = window.ViewQuiz, RW = window.RotationWords, C = window.Cond, VC = window.ViewCond, AR = window.ViewArms, Sp = window.GuideSpec, Fit = window.GuideFit;
   const STORE = "htw-import", PAGES = ["gear", "settings", "talents", "rotation", "results", "stats", "fights", "quiz", "guide", "arms"];
   const OLD = { overview: "guide", sim: "gear", races: "guide", tips: "rotation" };             // tabs that moved, so old links still open
   const phone = window.matchMedia("(max-width: 860px)").matches;
@@ -204,8 +204,10 @@
     if (!fury()) return put("rotation", arms() ? AR.rotation(g, opt.rot) : "<p class='lead'>No tank rotation is written here yet.</p>");
     put("rotation", V.render(g, opt.rot, opt.rb, opt.pull, "<div data-sec='walk'>" + Y.render(g, walk, opt.rot, walkSt, press) + "</div>", D.rendBox(study) + D.learn(g, study, opt.rot) + D.mistakes(study, opt.rot) + D.tips(g, study) + D.versus(study), killT));
   }
-  const quizUrl = () => location.origin + location.pathname + "#tab=quiz&quiz=" + opt.quiz;
-  const drawQuiz = () => put("quiz", Z.render(g, quizSt, k => { const b = F.find(g, k); return b && Object.assign({}, b, { icon: F.bossIcon(b) }); }, quizUrl()));
+  const quizUrl = () => location.origin + location.pathname + "#tab=quiz" + (arms() ? "&spec=arms" : "") + "&quiz=" + opt.quiz;
+  // a quiz belongs to the spec it was started in: when the spec has changed by any road (the switch, a kit, an import), it starts over
+  const quizFor = () => { const sp = arms() ? "arms" : "fury"; if (quizSt.spec && quizSt.spec !== sp) { Object.assign(quizSt, { qs: null, kinds: [], shared: null }); opt.quiz = ""; } quizSt.spec = sp; return quizSt; };
+  const drawQuiz = () => put("quiz", Z.render(g, quizFor(), k => { const b = F.find(g, k); return b && Object.assign({}, b, { icon: F.bossIcon(b) }); }, quizUrl()));
   const drawGuide = () => put("guide", arms() ? "<h2>Arms Warrior</h2>" + AR.guide(g, items, opt.rot) : "<h2>Fury Warrior</h2>" + D.overview(g, study) + "<h3>Consumables, best first</h3>" + D.worth(g, study) + "<h3>Which race?</h3>" + D.races(study));
   const DRAW = { gear: drawGear, settings: drawSettings, results: drawResults, stats: drawStats, fights: drawBoss };
   function refresh() { keep(() => { drawSide(); drawBars(); if (DRAW[opt.tab]) DRAW[opt.tab](); }); save(); }                   // the side and the open tab; other tabs draw when opened
@@ -227,7 +229,8 @@
   function setSpec(v) {
     v = Sp.of(v); if (v === opt.spec || !Sp.presets(g, v).length) return; opt.spec = v; opt.p = opt.p === "mine" && imp && Sp.sims(v) ? "mine" : home(); const gr = preset().group;
     if (gr === "Tank") { simOpt.scene = "one"; opt.scen = "st"; } else { opt.pool = POOL[gr] || "raid"; hideFor(gr); }
-    ui.why.clear(); ui.ownNote = ""; kit = M.copy(base()); simSt.stale = !!simSt.res; opt.tab = tabOf(opt.tab); drawAll(); refocus("[data-spec='" + v + "']");
+    ui.why.clear(); ui.ownNote = ""; kit = M.copy(base()); simSt.stale = !!simSt.res; opt.tab = tabOf(opt.tab); Object.assign(quizSt, { qs: null, kinds: [], shared: null }); opt.quiz = "";   // a quiz belongs to its spec
+    drawAll(); refocus("[data-spec='" + v + "']");
   }
   function drawAll() { drawSpec(); drawSide(); drawRotation(); put("talents", T.render(g, opt.talents, opt.spec)); drawQuiz(); drawGuide(); put("arms", AR.render(g, items)); put("credits", D.credits + D.made(study)); show(opt.tab); }
 
@@ -241,10 +244,10 @@
     simSt.busy = simSt.many = false; keep(() => { drawSide(); if (opt.tab === "results") drawResults(); }); busyButtons(); if (document.activeElement === document.body) refocus("[data-simrun]");
   }
   // ---- quiz
-  function quizCtx() { const bosses = g.fights.flatMap(r => r.bosses).map(b => ({ key: b.key, name: b.name, kill_s: b.kill_s, trash: b.trash, icon: b.icon, n: b.n, steady: b.steady, spear: b.spear_bonus, type: (b.types || [])[0] })); return { quiz: quizData, bosses, spear: bosses.filter(b => b.spear) }; }
+  function quizCtx() { const bosses = g.fights.flatMap(r => r.bosses).map(b => ({ key: b.key, name: b.name, kill_s: b.kill_s, trash: b.trash, icon: b.icon, n: b.n, steady: b.steady, spear: b.spear_bonus, type: (b.types || [])[0] })); return { quiz: quizData, bosses, spear: bosses.filter(b => b.spear), spec: arms() ? "arms" : "fury", arms: arms() ? AQ.data(g, items, bosses) : null }; }
   function place(k, at) { const n = quizSt.qs[quizSt.i].want.length, p = quizSt.put, was = p.indexOf(k); if (at === undefined || at < 0) { at = 0; while (at < n && p[at]) at++; } if (at >= n) return; const old = p[at]; if (was >= 0) p[was] = old; p[at] = k; drawQuiz(); }
   function quizStart() {
-    const s = quizSt.shared, seed = s ? s.seed : Math.floor(Math.random() * 2e9), n = s ? s.n : quizSt.n, kinds = s ? s.kinds : quizSt.kinds; opt.quiz = Q.code(seed, n, kinds);
+    const s = quizSt.shared, seed = s ? s.seed : Math.floor(Math.random() * 2e9), n = s ? s.n : quizSt.n, kinds = s ? s.kinds : quizSt.kinds; opt.quiz = Q.code(seed, n, kinds, quizSt.spec);
     Object.assign(quizSt, { qs: Q.make(quizCtx(), seed, n, kinds), i: 0, ans: null, put: [], right: 0, log: [], shared: null }); drawQuiz(); save();
   }
   function answer(a) { if (quizSt.ans !== null) return; quizSt.ans = a; const ok = Q.right(quizSt.qs[quizSt.i], a); quizSt.log.push(ok); if (ok) quizSt.right++; drawQuiz(); refocus("[data-quiznext]"); }
@@ -355,7 +358,7 @@
     if ((b = at("[data-stance]"))) { press.stance = b.dataset.stance; drawWalk(); return refocus("[data-stance='" + press.stance + "']"); }
     // quiz
     if ((b = at("[data-quizn]"))) { quizSt.n = Number(b.dataset.quizn); quizSt.shared = null; drawQuiz(); return refocus("[data-quizn='" + quizSt.n + "']"); }
-    if ((b = at("[data-quizkind]"))) { const k = b.dataset.quizkind, all = Q.KINDS.map(x => x[0]), on = quizSt.kinds.length ? quizSt.kinds : all, nx = on.includes(k) ? on.filter(x => x !== k) : on.concat(k); quizSt.kinds = !nx.length || nx.length === all.length ? [] : all.filter(x => nx.includes(x)); quizSt.shared = null; drawQuiz(); return refocus("[data-quizkind='" + k + "']"); }
+    if ((b = at("[data-quizkind]"))) { const k = b.dataset.quizkind, all = Q.kinds(quizSt.spec).map(x => x[0]), on = quizSt.kinds.length ? quizSt.kinds : all, nx = on.includes(k) ? on.filter(x => x !== k) : on.concat(k); quizSt.kinds = !nx.length || nx.length === all.length ? [] : all.filter(x => nx.includes(x)); quizSt.shared = null; drawQuiz(); return refocus("[data-quizkind='" + k + "']"); }
     if (at("[data-quizgo]")) { quizStart(); return window.scrollTo({ top: 0 }); }
     if (at("[data-quizback]")) { quizSt.qs = null; opt.quiz = ""; drawQuiz(); return save(); }
     if ((b = at("[data-quizans]"))) return answer(b.dataset.quizans);
@@ -443,7 +446,7 @@
     Object.assign(simOpt, X.fromLink(opt.s));
     const c0 = C.fromOpt(g, opt), m0 = (simOpt.set || {}).mob; setCond(!opt.mob && m0 ? C.change(g, c0, "mob", C.mobLabel(m0)) : c0);   // an older link kept the enemy type with the sim's settings
     simOpt.scene = X.SCENES.some(s => s[0] === opt.scene) ? opt.scene : opt.scen === "mt" ? "adds" : "one"; if (tank()) simOpt.scene = "one"; opt.scen = simOpt.scene === "pack" || simOpt.scene === "adds" ? "mt" : "st";
-    quizSt.shared = Q.parse(opt.quiz); if (!quizSt.shared) opt.quiz = ""; kit = M.unpack(opt.k) || M.copy(base()); hideFor(preset().group); ready = true; document.querySelectorAll("main [data-sec]").forEach(x => { if (x.querySelector(".load, [data-retry]")) x.innerHTML = ""; }); drawAll();
+    quizSt.shared = Q.parse(opt.quiz, arms() ? "arms" : "fury"); if (!quizSt.shared) opt.quiz = ""; kit = M.unpack(opt.k) || M.copy(base()); hideFor(preset().group); ready = true; document.querySelectorAll("main [data-sec]").forEach(x => { if (x.querySelector(".load, [data-retry]")) x.innerHTML = ""; }); drawAll();
   }
   init();
 })();

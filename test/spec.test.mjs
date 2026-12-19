@@ -124,9 +124,7 @@ test("kits: a ready-made kit never counts on a craft nobody has listed, outside 
   const bad = [], look = (name, kit) => { for (const [s, v] of Object.entries(kit)) if (unseen(v[0])) bad.push(name + " " + s + " " + I[String(v[0])].n); };
   for (const p of G.presets) if (p.group !== "Not on AH yet") for (const [sc, k] of Object.entries(p.kits || {})) look(p.key + " " + sc, k.kit);
   for (const sc of ["st", "mt"]) { look("arms " + sc, AK(sc)); }
-  // open fault, found by this test on 19 Dec: the tank kit's crafted boots were never listed either. It needs a tank search of its own; when that lands this line goes.
-  const OPEN = ["tank_main st feet Sabatons of Glory"];
-  look("arms sheet", G.arms.sheet.kit); assert.deepEqual(bad, OPEN);
+  look("arms sheet", G.arms.sheet.kit); assert.deepEqual(bad, [], "no open fault: the tank kit's crafted boots went on 19 Dec");
   assert.ok(G.presets.some(p => p.group === "Not on AH yet" && Object.values(p.kits.st.kit).some(v => unseen(v[0]))), "control: the check does find an unseen craft where one is allowed");
   for (const sc of ["st", "mt"]) assert.match(G.kit_notes.arms_raid[sc].legs, /Titanic Leggings[^.]*not[^.]*seen/, sc + ": the legs slot says why Titanic Leggings are not in the kit");
 });
@@ -161,4 +159,19 @@ test("spec page: Arms shows its number before a run, and its picker shows Arms n
   p.fire("click", "close"); p.fire("click", "slot", "mh"); const m = text(p.html("#picker")); assert.match(m, /Destiny/); assert.ok(!/Persuader/.test(m), "one-handers are out of the Arms weapon list by default"); assert.match(m, /PvP rank \d+/);
   p.fire("change", "simopt", "scene", { value: "adds" }); assert.match(text(p.html("side")), /1426\.1 DPS, boss \+ adds/); assert.ok(text(p.html("cols")).includes(I[String(AK("mt").mh[0])].n), "boss + adds wears the adds kit");
   const f = await open(""); assert.match(text(f.html("side")), /DPS, one boss Best in slot , already simmed/); assert.ok(!text(f.html("side")).includes("1196.8"));
+});
+
+// 19 Dec: the tank "Best in slot" kit, searched again with the raid's Protection tier tokens (the 16 Dec search never saw them)
+test("tank kit: Best in slot wears the tier tokens it can get, beats the 16 Dec kit on threat and effective health, and its table is measured on it", () => {
+  const p = G.presets.find(x => x.key === "tank_main"), k = p.kits.st, t = G.gear.swaps.tank_main.st, name = s => I[String(k.kit[s][0])].n;
+  assert.equal(name("feet"), "Sabatons of Glory"); assert.equal(k.kit.feet[0], 280906, "the raid token boots, not the crafted pair nobody has listed"); assert.equal(I["280906"].k, "token");
+  const floor = 1155.88;   // the tank search's own threat floor; 110% of the rebuilt Fury raid kit's threat on the page's sim is 1146.0
+  assert.ok(k.tps >= floor && k.ehp > 85449 + 5000, "threat over the floor and far more effective health than the kit it replaces (1178 / 85449): " + k.tps + " / " + k.ehp); assert.equal(k.leather, 0);
+  assert.equal(Object.values(k.kit).filter(v => (I[String(v[0])] || {}).set === 2103).length, 4, "four pieces of the Protection tier set");
+  for (const f of ["dps", "tps", "hp", "armor", "ehp", "def", "dodge", "parry", "block", "bv", "hit", "exp"]) assert.equal(typeof k[f], "number", f);
+  for (const [s, v] of Object.entries(k.kit)) if (v[0]) assert.deepEqual(t[s + "|" + v[0]], [0, 0], s + ": the kit's own piece is the table's zero");
+  const old = { head: 278315, shoulder: 278297, chest: 278207, feet: 273951 }; for (const [s, i] of Object.entries(old)) if (k.kit[s][0] !== i) { assert.ok(Array.isArray(t[s + "|" + i]), "the piece it replaced has a row: " + s); assert.ok(t[s + "|" + i][1] < 0, s + ": going back costs effective health"); }
+  assert.ok(Object.keys(t).length > 240, "the whole table was measured again: " + Object.keys(t).length + " rows"); for (const v of Object.values(t)) assert.ok(Array.isArray(v) && v.length === 2 && v.every(Number.isFinite));
+  for (const [key, v] of Object.entries(t)) assert.ok(!(v[1] > 400 && k.tps + v[0] >= floor), key + " would be more effective health with threat over the floor: " + v);
+  assert.match(G.kit_notes.tank_main.st.feet, /crafted[^.]*not[^.]*listed/);
 });

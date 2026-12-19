@@ -1,6 +1,6 @@
 # This Is How to Warrior
 
-A Fury Warrior simulator and guide for **WoW Forever, Phase 1**. Everything runs in your browser; nothing is sent anywhere.
+A Warrior simulator and guide for **WoW Forever, Phase 1**: pick Arms, Fury or Protection at the top. The simulator plays Arms and Fury, each with its own talents and rotation; the Protection kits were simmed ahead of time. Everything runs in your browser; nothing is sent anywhere.
 
 - **The sim comes first.** Gear in the middle, Simulate and your stats on the left, kits on the right: the layout
   [wowsims](https://wowsims.com/forever/warrior/dps/) users know, running our own build of it.

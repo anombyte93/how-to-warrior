@@ -48,7 +48,7 @@
   function stats(g, w, st) {
     const btn = "<button type='button' class='" + (w ? "ghost" : "prime") + "' data-weights" + (st && st.busy ? " disabled" : "") + ">" + (w ? "Work them out again on my gear" : "Work out my stat weights") + "</button>";
     if (!w) return "<p class='lead'>What each stat is worth on the gear you have on. About a minute, in your browser.</p>" + btn;
-    const l = C.STATS.map(([k, name]) => ({ k, name, one: w.one[k] * SHOW[k], pack: w.pack[k] * SHOW[k] })).sort((a, b) => b.one - a.one), top = Math.max(...l.map(x => x.pack), 1), f = v => v < 0.05 ? "0.0" : U.fmt(v);
+    const l = C.STATS.filter(x => w.one[x[0]] !== undefined && w.pack[x[0]] !== undefined).map(([k, name]) => ({ k, name, one: w.one[k] * SHOW[k], pack: w.pack[k] * SHOW[k] })).sort((a, b) => b.one - a.one), top = Math.max(...l.map(x => x.pack), 1), f = v => v < 0.05 ? "0.0" : U.fmt(v);
     const box = (sc, t) => { const p = C.pawn(w[sc], "How to Warrior " + t); return "<h4>" + t + "</h4><textarea readonly rows='3' aria-label='Pawn string, " + t + "'>" + U.esc(p) + "</textarea><button type='button' class='ghost' data-copy='pawn-" + sc + "'>Copy for Pawn</button>"; };
     return "<p class='lead'>What each stat adds on " + U.esc(w.who) + ", from our own sim. Changed your gear? Work them out again.</p><ul class='costs st3'>" +
       l.map(x => "<li><span>" + x.name + " <small>" + PER[x.k] + "</small></span><span class='rb'><i style='width:" + Math.max(0, Math.round(100 * x.one / top)) + "%'></i></span><b>" + f(x.one) + " <small>boss</small></b><b>" + f(x.pack) + " <small>pack</small></b></li>").join("") + "</ul><div class='jump'>" + btn + "</div>" +

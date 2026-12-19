@@ -1,13 +1,16 @@
 // The whole page, wired up (js/guide.js), without a browser: see test/helpers/page.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { open } from "./helpers/page.mjs";
+const Sp = createRequire(import.meta.url)("../js/spec.js");
 const SECS = { gear: ["cols", "presets", "rank", "setups"], settings: ["settings"], talents: ["talents"], rotation: ["rotation"], results: ["results"], stats: ["stats"], fights: ["fights", "boss"], quiz: ["quiz"], guide: ["guide"], arms: ["arms"] };
 const clean = (h, at) => { for (const w of ["undefined", "NaN", "[object"]) assert.ok(!h.includes(w), at + ": " + w + " in ..." + h.slice(Math.max(0, h.indexOf(w) - 100), h.indexOf(w) + 30)); };
-test("page: every tab draws from the real data files, on a wide screen and on a phone", async () => {
-  for (const phone of [false, true]) { const p = await open("", { phone });
-    for (const tab of p.PAGES) { p.fire("click", "tab", tab); assert.deepEqual(p.shown(), [tab]); for (const s of SECS[tab]) { assert.ok(p.html(s).length > 40, tab + ": " + s + " is empty"); clean(p.html(s), tab + " " + s); } }
-    clean(p.html("side"), "side"); assert.match(p.html("side"), /data-simrun/); }
+test("page: every tab of every spec draws from the real data files, on a wide screen and on a phone", async () => {
+  for (const phone of [false, true]) for (const sp of Sp.LIST.map(s => s.key)) { const p = await open(sp === "fury" ? "" : "spec=" + sp, { phone }); assert.equal(p.opts().spec, sp);
+    for (const tab of Sp.tabs(sp)) { p.fire("click", "tab", tab); assert.deepEqual(p.shown(), [tab], sp); for (const s of SECS[tab]) { assert.ok(p.html(s).length > 40, sp + " " + tab + ": " + s + " is empty"); clean(p.html(s), sp + " " + tab + " " + s); } }
+    for (const tab of p.PAGES.filter(t => !Sp.tabs(sp).includes(t))) { p.fire("click", "tab", tab); assert.deepEqual(p.shown(), ["gear"], sp + " has no " + tab + " tab"); }
+    clean(p.html("side"), sp + " side"); assert.equal(/data-simrun/.test(p.html("side")), sp !== "prot", sp + ": Simulate"); }
 });
 test("page: every ready-made kit, both fights, every slot's picker and every boss draw", async () => {
   const p = await open(""), g = JSON.parse(JSON.stringify(await (await p.ctx.fetch("data/guide.json")).json()));

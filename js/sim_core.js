@@ -16,7 +16,11 @@
       x.action.condition = JSON.parse(JSON.stringify(x.action.condition), (k, v) => v && v.cmp && v.cmp.lhs && v.cmp.lhs.currentRage && v.cmp.rhs.const.val === String(from) ? { cmp: Object.assign({}, v.cmp, { rhs: { const: { val: String(to) } } }) } : v);
   }
   function request(sim, kit, opt, talents) {
-    const o = Object.assign({}, DEFAULTS, opt), boss = String(o.scene).startsWith("boss:") ? (sim.bosses || {})[String(o.scene).slice(5)] : null, q = copy(boss ? sim.scenes[boss.targets.length > 1 ? "adds" : "one"] : sim.scenes[o.scene] || sim.scenes.one), p = q.raid.parties[0].players[0], rot = p.rotation;
+    const o = Object.assign({}, DEFAULTS, opt), boss = String(o.scene).startsWith("boss:") ? (sim.bosses || {})[String(o.scene).slice(5)] : null, q = copy(boss ? sim.scenes[boss.targets.length > 1 ? "adds" : "one"] : sim.scenes[o.scene] || sim.scenes.one), p = q.raid.parties[0].players[0];
+    // Arms (opt.spec "arms"): wowsims' own Arms rotation from data/sim.json "arms", in place of the template's Fury one. The switches
+    // below that change the Fury rotation by name do not exist in it; only the Hamstring filler does.
+    const arms = o.spec === "arms" && sim.arms && sim.arms.rotation ? sim.arms : null; if (arms) p.rotation = copy(arms.rotation);
+    const rot = p.rotation;
     p.equipment = { items: sim.slots.map(s => { const v = kit[s]; if (!v || !v[0]) return {}; const d = { id: Number(v[0]) }; if (v[1]) d.enchant = Number(v[1]); return d; }) };
     if (S) S.apply(q, o.set, sim.stones, kit);
     p.race = "Race" + o.race; if (talents) p.talentsString = talents;
@@ -29,10 +33,11 @@
       q.encounter.areaTypes = ar; if (z && z.zoneId) q.encounter.zoneId = z.zoneId; else delete q.encounter.zoneId; }   // a raid's own areas bring its zone; any other mix has no zone we know, so none is sent
     if (o.buffs !== "raid") delete q.raid.buffs.windfuryTotem;
     if (o.buffs === "solo") { q.raid.buffs = {}; q.raid.debuffs = {}; p.buffs = {}; }
+    if (!o.ham) drop(rot, "Hamstring Weave ON/OFF");
+    if (arms) { if (o.bonus) p.bonusStats = { stats: o.bonus.stats || [], pseudoStats: o.bonus.pseudoStats ? pad(o.bonus.pseudoStats) : [], apiVersion: sim.api || 0 }; return q; }
     if (!o.op) drop(rot, "Overpower Weaving");
     if (!o.spear) off(rot, s => isSwap(s, 1310222));
     if (!o.rend) drop(rot, "Rend Weave ON/OFF");
-    if (!o.ham) drop(rot, "Hamstring Weave ON/OFF");
     // "smart" keeps rage for the next strike and is what the template plays; a number is the plain rule, queue at that much rage
     if (o.hs !== "smart") { for (const x of rot.priorityList) if (isCast(bare(x.action), 11567)) x.action.condition = copy(sim.hsFlat); }
     if (o.hs !== "smart" && Number(o.hs) !== 40) { if (Number(o.hs) > 60) rageAt(rot, 11567, 60, o.hs); rageAt(rot, 11567, 40, o.hs); }
@@ -47,7 +52,7 @@
     ["haste", "Haste", { stats: at(19, 20) }, 20, "HasteRating", 10], ["exp", "Expertise", { stats: at(21, 20) }, 20, "ExpertiseRating", 10], ["arp", "Armor Penetration", { stats: at(20, 100) }, 100, "ArmorPenetration", 1], ["mh", "Main hand DPS", { pseudoStats: at(0, 5) }, 5, "MeleeDps", 1], ["oh", "Off hand DPS", { pseudoStats: at(1, 5) }, 5, "OffHandDps", 1]];
   // the line Pawn imports: 1 Attack Power = 1; hit, crit, haste and expertise per 1%, because that is what a tooltip shows; the off hand as its difference from the main hand
   function pawn(w, name) {
-    if (!w || !(w.ap > 0)) return ""; const ep = k => (w[k] || 0) / w.ap, o = STATS.map(([k, , , , key, per]) => [key, k === "oh" ? ep("oh") - ep("mh") : Math.max(0, ep(k)) * per]);
+    if (!w || !(w.ap > 0)) return ""; const ep = k => (w[k] || 0) / w.ap, o = STATS.map(([k, , , , key, per]) => [key, k === "oh" ? (w.oh === undefined ? 0 : ep("oh") - ep("mh")) : Math.max(0, ep(k)) * per]);
     return "( Pawn: v1: \"" + String(name).replace(/["():]/g, "") + "\": Class=Warrior," + o.filter(x => x[1]).map(([k, v]) => k + "=" + v.toFixed(3)).join(",") + " )";
   }
   // the parts of one answer the page shows

@@ -267,3 +267,6 @@ test("review page: on a raid kit 'Not on AH yet' is named as never searched, not
   f.ctx.SimRun = { stop() {}, run: async () => ({}), many: async (qs, n) => qs.map((q, i) => ({ avg: 1050 + 3 * i, se: 0.5, sd: 50, n })) }; f.fire("click", "find", ""); await tick(); assert.match(f.html("find"), /data-findwear=/, "control: a list on Ready now");
   f.fire("click", "preset", "pre_crafted"); assert.equal(f.opts().p, "pre_crafted"); assert.ok(!/data-findwear=/.test(f.html("find")), "the list belongs to the kit it was found from");
 });
+test("review page: on a pre-raid kit the finder names the three kinds a filter keeps out, and the four it never searches whatever the filters say", async () => {
+  const p = await open("p=pre_now"), t = text(p.html("find")); assert.match(t, /Not searched: Raid, PvP rank, Exalted pieces, kept out by the item list filters\./); assert.match(t, /Never searched: Not on AH yet, Source unknown, Not in game yet, Not simmed pieces\./);
+});

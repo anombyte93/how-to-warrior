@@ -37,9 +37,11 @@
   function weapons(a, items) {
     return ["st", "mt"].map(sc => { const ws = U.own(a.weapons || {}, sc) || []; if (!ws.length) return "";
       const own = ownOf(a, sc), base = baseOf(a, sc), dw = U.own(a.dual_wield || {}, sc), vs = v => base === null ? "-" : sg(v - base);
-      return "<h4>" + FIGHT[sc] + "</h4><table class='armsw'><thead><tr><th>Weapon</th><th>Where from</th><th>vs the kit's</th></tr></thead><tbody>" +
-        ws.map(w => "<tr><td>" + U.itemLink(w.id, items, 20) + "</td><td><small>" + U.esc(w.src || "") + (pvp(w) ? ": not in the kit" : "") + "</small></td><td>" + (w.id === own ? "In the kit" : vs(w.dps)) + "</td></tr>").join("") +
-        (num(dw) ? "<tr><td>Two one-handers instead (Arms talents)</td><td><small>" + U.esc(a.dual_wield_note || "") + "</small></td><td>" + vs(dw) + "</td></tr>" : "") +
+      // a second column where an enemy type moves the answer: the same rows on a Humanoid (Temerabor's Attack Power counts there)
+      const me = ws.find(w => w.id === own), hum = !!me && num(me.hum) && ws.every(w => num(w.hum)), hv = w => w.id === own ? "In the kit" : sg(w.hum - me.hum);
+      return "<h4>" + FIGHT[sc] + "</h4><table class='armsw'><thead><tr><th>Weapon</th><th>Where from</th><th>vs the kit's" + (hum ? ", any enemy" : "") + "</th>" + (hum ? "<th>On a Humanoid</th>" : "") + "</tr></thead><tbody>" +
+        ws.map(w => "<tr><td>" + U.itemLink(w.id, items, 20) + "</td><td><small>" + U.esc(w.src || "") + (pvp(w) ? ": not in the kit" : "") + "</small></td><td>" + (w.id === own ? "In the kit" : vs(w.dps)) + "</td>" + (hum ? "<td>" + hv(w) + "</td>" : "") + "</tr>").join("") +
+        (num(dw) ? "<tr><td>Two one-handers instead (Arms talents)</td><td><small>" + U.esc(a.dual_wield_note || "") + "</small></td><td>" + vs(dw) + "</td>" + (hum ? "<td></td>" : "") + "</tr>" : "") +
         "</tbody></table>"; }).join("");
   }
   // Gear tab, beside the kit: the two-handers for the fight on screen, best first, one press wears it (Crusader stays on)
@@ -51,7 +53,7 @@
         return "<li><button type='button' class='rk" + (i ? "" : " first") + "' data-wpn='" + Number(w.id) + "' aria-pressed='" + (w.id === worn) + "'><span class='no'>" + (i + 1) + "</span><span class='rd'><b>" +
           (me ? "0.0" : d === null ? "-" : "<span class='" + (d > 0.5 ? "up" : d < -0.5 ? "down" : "") + "'>" + (d > 0 ? "+" : d < 0 ? "&minus;" : "") + U.fmt(Math.abs(d)) + "</span>") + "</b><small>" + (me ? "this kit" : "DPS") + "</small></span><span class='ri'>" +
           "<span class='ics'><span class='iw q" + (it(w.id).q || 0) + "'" + U.tip("item:" + w.id) + ">" + U.ic(it(w.id).i, 28, it(w.id).n || "") + "</span>" + (pvp(w) ? "<span class='tag bad'>PvP rank</span>" : "") + "</span><span class='wn'>" + U.esc(it(w.id).n || w.id) + "</span>" +
-          "<small class='wpn'>" + U.esc(pvp(w) ? "A rank 14 reward: better, and left out of the ready-made kit like every PvP rank weapon" : w.src || "") + "</small></span></button></li>"; }).join("") + "</ol>" +
+          "<small class='wpn'>" + U.esc(pvp(w) ? "A rank 14 reward: better, and left out of the ready-made kit like every PvP rank weapon" : w.note || w.src || "") + "</small></span></button></li>"; }).join("") + "</ol>" +
       "<p class='muted wc'>" + U.esc(a.weapons_note || "") + (num(dw) && base !== null ? " Two one-handers with Arms talents: " + U.fmt(Math.abs(dw - base)) + " DPS " + (dw < base ? "less" : "more") + "." : "") + "</p>";
   }
   // the rotation as the sim plays it: the pull, then the first line that is ready

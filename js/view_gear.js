@@ -112,12 +112,12 @@
           (i ? " <button type='button' class='lnk' data-findban='" + Number(i) + "' title='Leave it out and search again'>can&#39;t get</button>" : "") + "</li>").join("") + "</ul><button type='button' class='ghost' data-findwear='" + r.n + "'" + (st.busy ? " disabled" : "") + ">Wear this kit</button>") + "</li>"; };
     return "<section class='find'>" + head + "<ol class='fkits'>" + st.rows.map(row).join("") + "</ol></section>";
   }
-  // Exact numbers on demand (19 Dec): the items of the list simmed one at a time on the kit worn now. ui.exact(slot, id) gives an
-  // answer when this exact kit, fight and settings have one; it then stands in for the estimate, best answer first.
+  // Exact numbers on demand (19 Dec): the items of the list simmed one at a time on the kit worn now. ui.exactFor(slot) gives id -> an
+  // answer when this exact kit, fight, settings and conditions have one; it then stands in for the estimate, best answer first.
   const SLOTN = 20, simList = (all, worn) => all.filter(o => typeof o.d === "number" && o.id !== worn).slice(0, SLOTN).map(o => o.id);
   function exact(all, slot, ui, alive) {
-    if (!ui.exact) return all; let any = false;
-    for (const o of all) { const x = typeof o.d === "number" || o.d === null && !o.why ? ui.exact(slot, o.id) : null; if (x) { o.d = Math.round(x.d * 10) / 10; o.e = x.e; o.how = "exact"; any = true; } }
+    const ex = ui.exactFor && ui.exactFor(slot); if (!ex) return all; let any = false;
+    for (const o of all) { const x = typeof o.d === "number" || o.d === null && !o.why ? ex(o.id) : null; if (x) { o.d = Math.round(x.d * 10) / 10; o.e = x.e; o.how = "exact"; any = true; } }
     if (!any) return all; const v = o => typeof o.d !== "number" ? -1e9 : alive && alive.n ? M.worth(o, alive) : o.d;
     return all.map((o, n) => [o, n]).sort((x, y) => v(y[0]) - v(x[0]) || x[1] - y[1]).map(x => x[0]);
   }

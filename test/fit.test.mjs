@@ -89,3 +89,22 @@ test("fit page: Fury lists re-price too, and a tank list is as it was", async ()
   p.fire("click", "slot", "neck"); const after = p.html("#picker"); assert.notEqual(listOf(after), listOf(before)); assert.match(text(after), /Priced for your \d+\.\d% hit/); assert.ok(kit);
   const t = await open("spec=prot"); t.fire("click", "slot", "neck"); assert.ok(!/Priced for your/.test(t.html("#picker")));
 });
+
+// ---- exact numbers on demand: the shown items simmed on the kit worn now
+const ids = q => q.raid.parties[0].players[0].equipment.items.map(x => x.id || 0), tick = () => new Promise(r => setTimeout(r, 30));
+test("slot sim: runs one item at a time on the kit worn, a two-hander taking both hands", () => {
+  const jobs = P.slot(FURY, "neck", [1, 2], { scene: "one" }, I); assert.deepEqual(jobs.map(j => j.id), ["i:neck:1", "i:neck:2"]); assert.deepEqual(jobs[0].kit.neck, [1, FURY.neck[1]]); assert.equal(jobs[0].kit.back[0], FURY.back[0]); assert.equal(jobs[0].opt.scene, "one");
+  const two = G.arms.pool2h[0], j = P.slot(FURY, "mh", [two], {}, I)[0]; assert.deepEqual(j.kit.oh, [0, 0], "a two-hander empties the off hand"); assert.deepEqual(j.kit.mh, [two, FURY.mh[1]]); assert.ok(FURY.oh[0], "control: the Fury kit has an off hand");
+});
+test("slot sim page: the button sims the shown items on the kit worn; the list shows those answers until the kit changes", async () => {
+  const p = await open("spec=arms"), sent = [], cloak = noHit(Sp.ARMS, ARMSKIT, "back");
+  p.ctx.SimRun = { stop() {}, run: async () => ({}), many: async (qs, n) => { sent.push(...qs.map(q => JSON.parse(JSON.stringify(q)))); return qs.map((q, i) => ({ avg: 1000 + (i ? 10 - i : 0), se: 1, sd: 50, n })); } };
+  p.fire("click", "slot", "back"); p.fire("click", "item", String(cloak)); p.fire("click", "slot", "neck"); assert.match(p.html("#picker"), /data-slotsim/); assert.ok(!/Simmed on your gear/.test(p.html("#picker")));
+  p.fire("click", "slotsim", ""); await tick(); assert.ok(sent.length >= 12 && sent.length <= 21, sent.length + " runs: the kit and at most 20 items");
+  const base = ids(sent[0]); assert.ok(base.includes(cloak) && base.includes(ARMSKIT.neck[0]), "the first run is the kit worn now, cloak swap and all");
+  for (const q of sent.slice(1)) { const d = ids(q).filter((x, n) => x !== base[n]); assert.equal(d.length, 1, "one piece changed"); assert.ok((I[String(d[0])].sl || []).includes("neck"), "and it is a neck"); assert.ok(ids(q).includes(cloak)); }
+  assert.equal(new Set(sent.slice(1).map(q => ids(q).join())).size, sent.length - 1, "each item once");
+  const h = p.html("#picker .opts"), t = text(h); assert.equal((h.match(/Simmed on your gear/g) || []).length, sent.length - 1);   // the page redraws the list inside the open picker (the stand-in document keeps the two apart) assert.ok(listOf(h).includes(" +9.0"), "the best answer leads: " + listOf(h).slice(0, 80)); assert.match(t, /a tie, inside sim noise/);
+  p.fire("click", "close"); p.fire("click", "slot", "wrist"); p.fire("click", "item", String(noHit(Sp.ARMS, ARMSKIT, "wrist"))); p.fire("click", "slot", "neck"); assert.ok(!/Simmed on your gear/.test(p.html("#picker")), "another swap: those answers were for another kit");
+  const tk = await open("spec=prot"); tk.fire("click", "slot", "neck"); assert.ok(!/data-slotsim/.test(tk.html("#picker")), "tank kits are not simmed in the page");
+});

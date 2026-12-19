@@ -82,7 +82,7 @@
       "</span><span class='src'>" + U.esc([o.text && o.text !== o.name ? o.name : "", o.source || ""].filter(Boolean).join(", ")) + "</span></span>" + (o.id === cur ? "<span class='d'>worn</span>" : o.d === null ? "<span class='d'></span>" : sg(o.d)) + "</button></li>";
     const it = items[String(o.id)];
     return "<li><button type='button' class='opt' data-item='" + o.id + "'" + U.tip("item:" + o.id) + " aria-pressed='" + (o.id === cur) + "'><span class='iw q" + (it.q || 0) + "'>" + U.ic(it.i, 40, "") + (it.l ? "<i>" + it.l + "</i>" : "") +
-      "</span><span class='tx'><span class='nm q" + (it.q || 0) + "'>" + U.esc(it.n) + "</span><span class='src'>" + U.esc(it.src || (o.why ? "" : "source not known")) + "</span>" + (o.pre ? "<span class='why pre'>The ready-made kit's pick</span>" : "") + (it.pm ? "<span class='why'>Its proc is not simmed: " + U.esc(it.pm) + "</span>" : "") + Cn.lines(it, cond, M.SLOTS.some(s => M.id(M.kitOf(M.preset(g, "phase1"), "st").kit, s) === o.id)).map(l => "<span class='why cond" + (l.met === true ? " met" : l.met === false ? " not" : "") + "'>" + U.esc(l.text) + "</span>").join("") + (o.why ? "<span class='why'>Not simmed: " + U.esc(o.why) + "</span>" : o.how === "general" ? "<span class='why'>From the general sim, not this kit's own</span>" : "") + "<span class='tg'>" + chips(it) + "</span></span>" +
+      "</span><span class='tx'><span class='nm q" + (it.q || 0) + "'>" + U.esc(it.n) + "</span><span class='src'>" + U.esc(it.src || (o.why ? "" : "source not known")) + "</span>" + (o.pre ? "<span class='why pre'>The ready-made kit's pick</span>" : "") + (o.how === "exact" ? "<span class='why exact'>Simmed on your gear" + (Math.abs(o.d) <= (o.e || 0) ? ": a tie, inside sim noise" : "") + "</span>" : "") + (it.pm ? "<span class='why'>Its proc is not simmed: " + U.esc(it.pm) + "</span>" : "") + Cn.lines(it, cond, M.SLOTS.some(s => M.id(M.kitOf(M.preset(g, "phase1"), "st").kit, s) === o.id)).map(l => "<span class='why cond" + (l.met === true ? " met" : l.met === false ? " not" : "") + "'>" + U.esc(l.text) + "</span>").join("") + (o.why ? "<span class='why'>Not simmed: " + U.esc(o.why) + "</span>" : o.how === "general" ? "<span class='why'>From the general sim, not this kit's own</span>" : "") + "<span class='tg'>" + chips(it) + "</span></span>" +
       (o.id === cur ? "<span class='d'>worn</span>" : o.d === null ? "<span class='d ns'>not simmed</span>" : Array.isArray(o.d) ? "<span class='d two'>" + sg(o.d[1], "eff. health") + sg(o.d[0], "threat") + "</span>" : dps(o, alive)) + "</button></li>";
   }
   // the most DPS against the pick within 3 DPS of it that gives the most health, when that is 150 health or more
@@ -97,6 +97,19 @@
     const h = M.hiddenBy(g, items, slot, kit, ui.hide, ui.q, key, scen), lab = Object.fromEntries(M.KIND), hs = Object.keys(h).map(k => lab[k] + " " + h[k]);
     return "<li class='cnt muted'>Showing " + os.length + " of " + all.length + (hs.length ? ". Hidden by the filters above: " + U.esc(hs.join(", ")) + "." : ". Nothing hidden.") + "</li>";
   }
+  // Exact numbers on demand (19 Dec): the items of the list simmed one at a time on the kit worn now. ui.exact(slot, id) gives an
+  // answer when this exact kit, fight and settings have one; it then stands in for the estimate, best answer first.
+  const SLOTN = 20, simList = (all, worn) => all.filter(o => typeof o.d === "number" && o.id !== worn).slice(0, SLOTN).map(o => o.id);
+  function exact(all, slot, ui, alive) {
+    if (!ui.exact) return all; let any = false;
+    for (const o of all) { const x = typeof o.d === "number" || o.d === null && !o.why ? ui.exact(slot, o.id) : null; if (x) { o.d = Math.round(x.d * 10) / 10; o.e = x.e; o.how = "exact"; any = true; } }
+    if (!any) return all; const v = o => typeof o.d !== "number" ? -1e9 : alive && alive.n ? M.worth(o, alive) : o.d;
+    return all.map((o, n) => [o, n]).sort((x, y) => v(y[0]) - v(x[0]) || x[1] - y[1]).map(x => x[0]);
+  }
+  function simBtn(ui, all, worn) {
+    const st = ui.slotsim, n = simList(all, worn).length; if (!st || !n) return "";
+    return "<li class='slotsim'><button type='button' class='ghost' data-slotsim" + (st.busy ? " disabled" : "") + ">" + (st.busy && st.mine ? "Simming on your gear: " + st.pct + "%" : "Sim " + (n === 1 ? "this one" : "the first " + n) + " on my gear") + "</button><small class='muted'>Exact numbers for the kit you are wearing, in place of the estimates. About half a minute.</small></li>";
+  }
   // the list says when its numbers are not the ready-made kit's: the kit worn has another hit total, so each item's hit is priced for that (fit.js)
   function priced(g, items, kit, fit) {
     if (!fit) return ""; const d = fit.hit(kit) - fit.h0; if (Math.abs(d) < 0.05) return "";
@@ -110,8 +123,9 @@
         .map(e => Object.assign({ icon: U.own(g.enchant_icon, it.t + "|" + e.id), on, d: d(e) }, e)).sort((a, b) => b.d - a.d);
       return es.length ? es.map(e => row(g, items, e, (kit[slot] || [0, 0])[1], "ench")).join("") : "<li class='muted'>No damage enchant for this slot.</li>";
     }
-    const a = M.tankKey(g, key) || !ui.danger ? null : alive(g, items, kit, ui), all = M.options(g, items, scen, slot, kit, ui.hide, ui.q, key, a, ui.fit), os = ui.more ? all : all.slice(0, PAGE);
-    return all.length ? priced(g, items, kit, ui.fit) + count(g, items, slot, kit, ui, all, os, scen, key) + costly(items, os) + os.map(o => row(g, items, o, M.id(kit, slot), "", a, ui.cond)).join("") + (os.length < all.length ? "<li class='more'><button type='button' class='ghost' data-more>Show all " + all.length + "</button></li>" : "") : M.tankKey(g, key) && !Object.keys(M.table(g, scen, key)).length ? "<li class='muted'>Tank swaps are still being simmed.</li>" : "<li class='muted'>Nothing matches.</li>";
+    const a = M.tankKey(g, key) || !ui.danger ? null : alive(g, items, kit, ui), all = exact(M.options(g, items, scen, slot, kit, ui.hide, ui.q, key, a, ui.fit), slot, ui, a), os = ui.more ? all : all.slice(0, PAGE);
+    ui.shown = simList(all, M.id(kit, slot));   // what a press on "Sim ... on my gear" runs: the list as it is on screen
+    return all.length ? simBtn(ui, all, M.id(kit, slot)) + priced(g, items, kit, ui.fit) + count(g, items, slot, kit, ui, all, os, scen, key) + costly(items, os) + os.map(o => row(g, items, o, M.id(kit, slot), "", a, ui.cond)).join("") + (os.length < all.length ? "<li class='more'><button type='button' class='ghost' data-more>Show all " + all.length + "</button></li>" : "") : M.tankKey(g, key) && !Object.keys(M.table(g, scen, key)).length ? "<li class='muted'>Tank swaps are still being simmed.</li>" : "<li class='muted'>Nothing matches.</li>";
   }
   // Staying alive: dead is 0 DPS. The player says how much DPS they would give up for the 2-set PvP bonus's Stamina;
   // a boss's danger in the logs gives the recommendation (a proposal: low 1, medium 2, high 3, the deadliest 4)
@@ -135,6 +149,6 @@
         M.KIND.map(([k, l]) => "<button type='button' class='fchip' data-hide='" + k + "' aria-pressed='" + !ui.hide[k] + "'>" + l + "</button>").join("") + "</div>" + aliveCtl(g, items, kit, ui, key)) +
       "<ol class='opts'>" + pickerList(g, items, scen, slot, kit, ui, key) + "</ol>";
   }
-  const api = { columns, presets, now, stats, picker, pickerList, costly, aliveCtl, aliveText, aliveRec, alive, chips, gold, LEFT, RIGHT };
+  const api = { columns, presets, now, stats, picker, pickerList, simList, costly, aliveCtl, aliveText, aliveRec, alive, chips, gold, LEFT, RIGHT };
   if (node) module.exports = api; else root.ViewGear = api;
 })(typeof window !== "undefined" ? window : globalThis);

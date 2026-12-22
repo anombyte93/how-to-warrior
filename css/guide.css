@@ -251,3 +251,5 @@ section[data-page] { margin: 0; padding: 0; border: 0; } section + section { mar
 @media (max-width: 1400px) { .sl2 { margin-left: 58px; } .right .sl2 { margin-right: 58px; } }
 @media (max-width: 480px) { .sl2, .right .sl2 { margin: 0 6px 4px 48px; justify-content: flex-start; text-align: left; } }
 @media (max-width: 860px) { .whyq { padding: 3px 10px; } .srcl { padding: 4px 0; } }
+.tipin > .tipo:first-child { margin: 0; padding: 0; border: 0; }
+@media (max-width: 860px) { .swr.lt > small { display: block; grid-column: 2 / -1; grid-row: 2; } .swr.lt > button { grid-row: 3; grid-column: 2; justify-self: start; } .swr.lt > span:empty { display: none; } }

@@ -150,16 +150,16 @@ test("spec: the Arms item lists are measured on the Arms kits, and nothing a pla
   const sig = JSON.stringify({ t: "arms" }), at = (kit, scene) => B.runs[B.kits.indexOf(P.key(kit)) + "|" + scene + "|base|" + sig];
   for (const [sc, scene] of [["st", "one"], ["st", "two"], ["mt", "pack"], ["mt", "adds"]]) assert.ok(at(AK(sc), scene) && at(AK(sc), scene)[0] > 1000, sc + " " + scene + " is baked");
   assert.ok(Math.abs(at(AK("st"), "one")[0] - G.arms.kits.st.dps) < 4 && Math.abs(at(AK("mt"), "adds")[0] - G.arms.kits.mt.dps) < 4, "the baked runs and the kit numbers are the same sim");
-  const armsKits = new Set(Sp.presets(Sp.attach(copy(G)), "arms").flatMap(p => ["st", "mt"].map(sc => P.key(p.kits[sc].kit))));
+  const armsKits = new Set(Sp.presets(Sp.attach(copy(G)), "arms").flatMap(p => ["st", "mt"].flatMap(sc => [P.key(p.kits[sc].kit), ...["", ...Object.keys(G.arms.enemy.rows.st)].map(m => P.key(AR.forEnemy(G, I, p.kits[sc].kit, sc, m, p.key)))])));   // and the same kits with the two-hander their enemy asks for
   assert.ok(!Object.keys(B.runs).some(k => k.endsWith(sig) && !armsKits.has(B.kits[Number(k.split("|")[0])])), "Arms runs only on Arms kits");
 });
 
 test("spec page: Arms shows its number before a run, and its picker shows Arms numbers, never 'not simmed' for a pooled piece", async () => {
-  const p = await open("spec=arms"); assert.match(text(p.html("side")), /1196\.8 DPS, one boss Best in slot , already simmed/);
+  const p = await open("spec=arms"); assert.match(text(p.html("side")), /\d{4}\.\d DPS, one boss Best in slot , already simmed/);
   p.fire("click", "slot", "head"); const h = p.html("#picker"); assert.ok((h.match(/class='d ns'>not simmed/g) || []).length === 0, "a head piece in the list has no Arms number"); assert.match(h, /data-item=/);
   p.fire("click", "close"); p.fire("click", "slot", "mh"); const m = text(p.html("#picker")); assert.match(m, /Destiny/); assert.ok(!/Persuader/.test(m), "one-handers are out of the Arms weapon list by default"); assert.match(m, /PvP rank \d+/);
   p.fire("change", "simopt", "scene", { value: "adds" }); assert.match(text(p.html("side")), /1426\.1 DPS, boss \+ adds/); assert.ok(text(p.html("cols")).includes(I[String(AK("mt").mh[0])].n), "boss + adds wears the adds kit");
-  const f = await open(""); assert.match(text(f.html("side")), /DPS, one boss Best in slot , already simmed/); assert.ok(!text(f.html("side")).includes("1196.8"));
+  const f = await open(""); assert.match(text(f.html("side")), /DPS, one boss Best in slot , already simmed/); assert.notEqual(/(\d{4}\.\d) DPS/.exec(text(f.html("side")))[1], /(\d{4}\.\d) DPS/.exec(text(p.html("side")))[1], "Fury has its own number");
 });
 
 // 19 Dec: the tank "Best in slot" kit, searched again with the raid's Protection tier tokens (the 16 Dec search never saw them)

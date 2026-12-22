@@ -28,7 +28,7 @@ test("hit curve: baked for every ready-made kit the page sims, on the fight its 
 // ---- the re-pricing (js/fit.js)
 const Fit = need("../js/fit.js"), copy = o => JSON.parse(JSON.stringify(o));
 const hitOf = i => ((I[String(i)] || {}).s || {})[17] / 10 || 0, HIDE = { pvp: true, exalted: true, gone: true, notsim: true, unseen: true };
-const FURY = M.kitOf(G.presets.find(p => p.key === "phase1"), "st").kit, ARMSKIT = Object.assign({}, G.arms.kits.st.kit, { mh: [G.arms.enemy.best.st[""], G.arms.kits.st.kit.mh[1]] });   // as the page wears it against any enemy
+const FURY = M.kitOf(G.presets.find(p => p.key === "phase1"), "st").kit, ARMSKIT = G.arms.kits.st.kit, WORN = Object.assign({}, G.arms.kits.st.kit, { mh: [G.arms.enemy.best.st[""], G.arms.kits.st.kit.mh[1]] });   // as the page wears it against any enemy
 const opts = (key, kit, slot) => M.options(G, I, "st", slot, kit, HIDE, "", key, null).filter(o => typeof o.d === "number" && o.id !== M.id(kit, slot));
 const noHit = (key, kit, slot) => opts(key, kit, slot).filter(o => !hitOf(o.id))[0].id, wear = (kit, slot, i) => { const k = copy(kit); k[slot] = [i, kit[slot][1]]; return k; };
 
@@ -76,15 +76,15 @@ const text = h => h.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/&mi
 // "id number" per row, the number as the page shows it (+9.0, \u22122.5), or "worn" / "not simmed"
 const listOf = h => h.split("data-item='").slice(1).map(c => { const at = c.search(/<span class='d[ ']/); return parseInt(c, 10) + " " + ((/[+\u2212]\d+(\.\d)?|worn|not simmed|sim to see/.exec(at < 0 ? "" : c.slice(at).replace(/<[^>]+>/g, " ")) || [""])[0]); }).join("|");
 test("fit page: with a hit cloak off, the neck list is re-priced and says so; the side number is the fitted estimate", async () => {
-  const p = await open("spec=arms"), f = Fit.from(G, I, B, Sp.ARMS, "st"), cloak = noHit(Sp.ARMS, ARMSKIT, "back");
+  const p = await open("spec=arms"), f = Fit.from(G, I, B, Sp.ARMS, "st"), cloak = noHit(Sp.ARMS, WORN, "back");
   p.fire("click", "slot", "neck"); const before = p.html("#picker"); assert.ok(listOf(before).split("|").length > 10, "the neck list has rows"); assert.ok(!/Priced for your/.test(before), "on the ready-made kit nothing is re-priced"); p.fire("click", "close");
   p.fire("click", "slot", "back"); p.fire("click", "item", String(cloak)); assert.equal(M.unpack(p.opts().k).back[0], cloak);
   p.fire("click", "slot", "neck"); const after = p.html("#picker"); assert.notEqual(listOf(after), listOf(before), "the neck list moved"); assert.match(text(after), /Priced for your 7\.3% hit/);
-  const k = wear(ARMSKIT, "back", cloak), hitNeck = opts(Sp.ARMS, ARMSKIT, "neck").find(o => hitOf(o.id) >= 1), want = f.delta(k, "neck", hitNeck.id);
+  const k = wear(WORN, "back", cloak), hitNeck = opts(Sp.ARMS, WORN, "neck").find(o => hitOf(o.id) >= 1), want = f.delta(k, "neck", hitNeck.id);
   assert.ok(listOf(after).split("|").includes(hitNeck.id + " " + (want < 0 ? "\u2212" : "+") + Math.abs(want).toFixed(1)), I[String(hitNeck.id)].n + " shows " + want + ": " + listOf(after).slice(0, 120));
-  p.fire("click", "close"); const base = B.runs[B.kits.indexOf(P.key(ARMSKIT)) + "|one|base" + ARMS][0];
-  assert.match(text(p.html("side")), new RegExp("~" + (base + f.total(k)).toFixed(1).replace(".", "\\.") + " DPS, one boss Estimate for your swaps"));
-  p.fire("click", "reset"); assert.match(text(p.html("side")), /1196\.8 DPS, one boss Best in slot , already simmed/);
+  p.fire("click", "close"); const base = B.runs[B.kits.indexOf(P.key(WORN)) + "|one|base" + ARMS][0];
+  assert.match(text(p.html("side")), new RegExp("~" + (base + f.total(k) - f.total(WORN)).toFixed(1).replace(".", "\\.") + " DPS, one boss Estimate for your swaps"));
+  p.fire("click", "reset"); assert.match(text(p.html("side")), new RegExp(base.toFixed(1).replace(".", "\\.") + " DPS, one boss Best in slot , already simmed"));
 });
 test("fit page: Fury lists re-price too, and a tank list is as it was", async () => {
   const p = await open("night=0"), worn = M.unpack(p.opts().k || "") , kit = worn && worn.back ? worn : FURY, cloak = noHit("phase1", FURY, "back");
@@ -100,17 +100,17 @@ test("slot sim: runs one item at a time on the kit worn, a two-hander taking bot
   const two = G.arms.pool2h[0], j = P.slot(FURY, "mh", [two], {}, I)[0]; assert.deepEqual(j.kit.oh, [0, 0], "a two-hander empties the off hand"); assert.deepEqual(j.kit.mh, [two, FURY.mh[1]]); assert.ok(FURY.oh[0], "control: the Fury kit has an off hand");
 });
 test("slot sim page: the button sims the shown items on the kit worn; the list shows those answers until the kit changes", async () => {
-  const p = await open("spec=arms"), sent = [], cloak = noHit(Sp.ARMS, ARMSKIT, "back");
+  const p = await open("spec=arms"), sent = [], cloak = noHit(Sp.ARMS, WORN, "back");
   p.ctx.SimRun = { stop() {}, run: async () => ({}), many: async (qs, n) => { sent.push(...qs.map(q => JSON.parse(JSON.stringify(q)))); return qs.map((q, i) => ({ avg: 1000 + (i ? 10 - i : 0), se: 1, sd: 50, n })); } };
   p.fire("click", "slot", "back"); p.fire("click", "item", String(cloak)); p.fire("click", "slot", "neck"); assert.match(p.html("#picker"), /data-slotsim/); assert.ok(!/simmed on your gear/i.test(p.html("#picker")));
   p.fire("click", "slotsim", ""); await tick(); assert.ok(sent.length >= 12 && sent.length <= 21, sent.length + " runs: the kit and at most 20 items");
-  const base = ids(sent[0]); assert.ok(base.includes(cloak) && base.includes(ARMSKIT.neck[0]), "the first run is the kit worn now, cloak swap and all");
+  const base = ids(sent[0]); assert.ok(base.includes(cloak) && base.includes(WORN.neck[0]), "the first run is the kit worn now, cloak swap and all");
   for (const q of sent.slice(1)) { const d = ids(q).filter((x, n) => x !== base[n]); assert.equal(d.length, 1, "one piece changed"); assert.ok((I[String(d[0])].sl || []).includes("neck"), "and it is a neck"); assert.ok(ids(q).includes(cloak)); }
   assert.equal(new Set(sent.slice(1).map(q => ids(q).join())).size, sent.length - 1, "each item once");
   const h = p.html("#picker .opts"), t = text(h); assert.equal((h.match(/>simmed on your gear</g) || []).length, sent.length - 1);
   // (the page redraws the list inside the open picker; the stand-in document keeps the two apart)
   assert.match(listOf(h).split("|")[0], / \+9\.0$/, "the best answer leads: " + listOf(h).slice(0, 80)); assert.match(h, /data-note='[^']*Simmed on your gear: a tie, inside sim noise/);
-  p.fire("click", "close"); p.fire("click", "slot", "wrist"); p.fire("click", "item", String(noHit(Sp.ARMS, ARMSKIT, "wrist"))); p.fire("click", "slot", "neck"); assert.ok(!/simmed on your gear/i.test(p.html("#picker")), "another swap: those answers were for another kit");
+  p.fire("click", "close"); p.fire("click", "slot", "wrist"); p.fire("click", "item", String(noHit(Sp.ARMS, WORN, "wrist"))); p.fire("click", "slot", "neck"); assert.ok(!/simmed on your gear/i.test(p.html("#picker")), "another swap: those answers were for another kit");
   const tk = await open("spec=prot"); tk.fire("click", "slot", "neck"); assert.ok(!/data-slotsim/.test(tk.html("#picker")), "tank kits are not simmed in the page");
 });
 
@@ -140,7 +140,7 @@ test("finder: only what you own, and a piece with no number stays where it is", 
   for (const k of Fit.best(f, I, mine, Fit.pool(G, I, f, RULE, new Set(), null), 6)) assert.equal(M.id(k.kit, "neck"), odd, "the piece without a number is kept");
 });
 test("finder page: the button finds kits, sims them and lists them best first; one press wears a kit; a piece can be ruled out", async () => {
-  const p = await open("spec=arms"), sent = [], cloak = noHit(Sp.ARMS, ARMSKIT, "back");
+  const p = await open("spec=arms"), sent = [], cloak = noHit(Sp.ARMS, WORN, "back");
   p.ctx.SimRun = { stop() {}, run: async () => ({}), many: async (qs, n) => { sent.push(...qs.map(q => JSON.parse(JSON.stringify(q)))); return qs.map((q, i) => ({ avg: 1100 + 3 * i, se: 0.5, sd: 50, n })); } };
   assert.match(p.html("find"), /data-find/); assert.ok(!/data-findown/.test(p.html("find")), "no owned list, no 'only what I own'"); assert.ok(!/data-findwear/.test(p.html("find")));
   p.fire("click", "slot", "back"); p.fire("click", "item", String(cloak)); p.fire("click", "close"); p.fire("click", "find", ""); await tick();
@@ -148,7 +148,7 @@ test("finder page: the button finds kits, sims them and lists them best first; o
   const h = p.html("find"), rows = [...h.matchAll(/data-findwear='(\d+)'/g)].map(m => Number(m[1])); assert.ok(rows.length >= 2); assert.match(text(h), /simmed/);
   const nums = [...text(h).matchAll(/([+-]\d+\.\d) DPS/g)].map(m => Number(m[1])); assert.ok(nums.length >= 2 && nums.every((x, n) => !n || x <= nums[n - 1]), "best first: " + nums.join(" "));
   const ban = Number((/data-findban='(\d+)'/.exec(h) || [])[1]); assert.ok(ban, "a piece of a found kit can be ruled out");
-  p.fire("click", "findwear", String(rows[0])); const worn = M.unpack(p.opts().k); assert.notEqual(M.pack(worn), M.pack(wear(ARMSKIT, "back", cloak)), "the kit changed"); assert.equal(M.id(worn, "oh"), 0);
+  p.fire("click", "findwear", String(rows[0])); const worn = M.unpack(p.opts().k); assert.notEqual(M.pack(worn), M.pack(wear(WORN, "back", cloak)), "the kit changed"); assert.equal(M.id(worn, "oh"), 0);
   p.fire("click", "findban", String(ban)); await tick(); const h2 = p.html("find"); assert.match(h2, new RegExp("data-findallow='" + ban + "'")); assert.ok(![...h2.matchAll(/data-findban='(\d+)'/g)].some(m => Number(m[1]) === ban), "the ruled-out piece is in no found kit");
   const t = await open("spec=prot"); assert.ok(!/data-find/.test(t.html("find")), "tank kits have no finder");
 });
@@ -244,11 +244,11 @@ test("finder polish: a ring or trinket that only changes hand is not a move; a s
   assert.ok(!/No kit found/.test(VG.finder(I, { rows: null, never: [], canOwn: false, own: false, busy: false, mine: false, pct: 0 })), "before a search it says nothing of the kind");
 });
 test("finder polish page: a list found for one fight is not shown for another, and the panel says which kinds it does not search", async () => {
-  const p = await open("spec=arms"), cloak = noHit(Sp.ARMS, ARMSKIT, "back");
+  const p = await open("spec=arms"), cloak = noHit(Sp.ARMS, WORN, "back");
   p.ctx.SimRun = { stop() {}, run: async () => ({}), many: async (qs, n) => qs.map((q, i) => ({ avg: 1100 + 3 * i, se: 0.5, sd: 50, n })) };
   p.fire("click", "slot", "back"); p.fire("click", "item", String(cloak)); p.fire("click", "close"); p.fire("click", "find", ""); await tick();
   assert.match(p.html("find"), /data-findwear=/, "control: kits were found on one boss"); assert.match(text(p.html("find")), /Not searched: [^.]*PvP rank/, "it names the kinds the lists hide");
-  p.fire("change", "simopt", "scene", { value: "adds" }); assert.equal(M.pack(M.unpack(p.opts().k)), M.pack(wear(ARMSKIT, "back", cloak)), "control: the changed kit is still worn on the other fight");
+  p.fire("change", "simopt", "scene", { value: "adds" }); assert.equal(M.pack(M.unpack(p.opts().k)), M.pack(wear(WORN, "back", cloak)), "control: the changed kit is still worn on the other fight");
   assert.ok(!/data-findwear=/.test(p.html("find")), "the one-boss list is not shown for boss + adds");
 });
 

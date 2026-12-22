@@ -17,7 +17,7 @@ test("arms page: every enemy type, day and night, in each raid's area and each f
 test("arms page: the kit, its number and the list all move with the enemy, and day or night says it changes nothing", async () => {
   const p = await open("spec=arms"), mh = () => Number(/data-slot='mh'[^>]*data-tip='item:(\d+)/.exec(p.html("cols"))[1]), dps = () => /(\d,?\d{3}\.\d)/.exec(text(p.html("side")))[1], any = dps(); assert.equal(mh(), DESTINY); assert.match(text(p.html("cols")), /Day or night makes no difference to this kit\./);
   p.fire("change", "cond", "mob", { value: "Humanoid" }); assert.equal(mh(), TEMERABOR); assert.notEqual(dps(), any); assert.match(text(p.html("rank")), /against a Humanoid.* 1 0\.0 this kit.*Temerabor/); p.fire("change", "cond", "mob", { value: "Undead" }); assert.equal(mh(), WYR);
-  p.fire("click", "boss", "bandalar"); assert.ok(p.html("cols"));
+  p.fire("click", "boss", "hyjal_bandalar"); assert.ok(p.html("cols"));
 });
 test("two-hander list: search, filters and Show all work, and a PvP rank sword stays listed with its reason", async () => {
   const p = await open("spec=arms"), n = () => (p.html("rank").match(/data-wpn=/g) || []).length + 0; assert.ok(n() >= 12 && n() <= 14); assert.match(p.html("rank"), /class='tag bad'>PvP rank/); p.fire("click", "twof", "pvp"); assert.doesNotMatch(p.html("rank"), /class='tag bad'>PvP rank/);

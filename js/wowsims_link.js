@@ -148,8 +148,8 @@
     if (classId !== 1 && (classId || p.class)) return { ok: false, why: "This export is for a " + className + ". This page plays Warriors so far." };
     const ownedRows = ((j.chasescore || {}).owned || []).map(x => typeof x === "object" && x ? { id: Number(x.id) || 0, enchant: Number(x.enchant) || 0, where: String(x.where || "") } : { id: Number(x) || 0, enchant: 0, where: "" }).filter(x => x.id);
     const owned = ((j.chasescore || {}).owned || []).map(x => Number(typeof x === "object" ? x.id : x)).filter(Boolean);
-    const rc = String(p.race || "").replace(/^Race/, "").toLowerCase(), race = { tauren: "Tauren", orc: "Orc", troll: "Troll", undead: "Undead", scourge: "Undead" }[rc] || "";
-    const tal = /^[0-5]{1,25}(-[0-5]{0,25}){0,2}$/.test(p.talentsString || "") && /[1-5]/.test(p.talentsString) ? p.talentsString : "";   // a wowsims talents string, three trees
+    const rc = String(p.race || "").replace(/^Race/, "").replace(/[^a-z]/gi, "").toLowerCase(), race = { tauren: "Tauren", orc: "Orc", troll: "Troll", undead: "Undead", scourge: "Undead", human: "Human", dwarf: "Dwarf", gnome: "Gnome", nightelf: "NightElf", windshaperskyborne: "WindshaperSkyborne", highorderskyborne: "HighOrderSkyborne" }[rc] || "";
+    const tal = /^[0-5]{0,25}(-[0-5]{0,25}){0,2}$/.test(p.talentsString || "") && /[1-5]/.test(p.talentsString) ? p.talentsString : "";   // a wowsims talents string, three trees
     return { ok: true, json: j, kit, owned, ownedRows, race, tal, suffix: (p.equipment.items || []).some(x => x && x.randomSuffix), talents: p.talentsString || "", className, specField,
       note: classId === 1 && specField === "dpsWarrior" ? "" : "This export is for a " + className + ". The guide is for Fury Warriors." };
   }

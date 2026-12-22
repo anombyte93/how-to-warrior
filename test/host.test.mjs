@@ -11,3 +11,8 @@ test("host: the old address forwards with its whole link, a boss link to the gui
   const { ctx } = await open(""), m = (h, hash) => ctx.Host.moved({ hostname: h, hash }), O = "someone.github.io"; assert.equal(m(O, ""), "https://foreverdiff.gg/simulator"); assert.equal(m(O, "#imp=ab_-c&spec=arms"), "https://foreverdiff.gg/simulator#imp=ab_-c&spec=arms");
   assert.equal(m(O, "#spec=arms&tab=fights&boss=onyxia"), "https://foreverdiff.gg/guides#spec=arms&tab=fights&boss=onyxia"); assert.equal(m("127.0.0.1", "#x"), ""); assert.equal(m("foreverdiff.gg", "#x"), "");
 });
+test("host: what you had saved at the old address comes along, never over something saved here, and leaves the address", async () => {
+  const { ctx } = await open(""), old = { "htw-import": '{"é":1}', "htw-setups": "[]", "other": "x" }, url = ctx.Host.moved({ hostname: "someone.github.io", hash: "#spec=arms" }, { getItem: k => old[k] || null }); assert.match(url, /^https:\/\/foreverdiff\.gg\/simulator#spec=arms&keep=[\w-]+$/);
+  const store = { "htw-setups": "[1]" }, p = await open(url.split("#")[1], { store }); assert.equal(store["htw-import"], '{"é":1}'); assert.equal(store["htw-setups"], "[1]"); assert.ok(!("other" in store)); assert.ok(!/keep=/.test(p.hash())); assert.equal(p.opts().spec, "arms");
+  const bad = await open("spec=arms&keep=%%%"); assert.equal(bad.opts().spec, "arms", "a cut-off link still opens the page");
+});

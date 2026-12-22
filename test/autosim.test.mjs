@@ -10,3 +10,13 @@ test("auto sim page: a swap nobody simmed gets its number a moment later, marked
   p.fire("change", "cond", "area", { value: "Desert" }); p.fire("change", "cond", "area", { value: "Snowy" }); await new Promise(r => setTimeout(r, 900));
   assert.equal(sent.length, 1, "one run, for the last choice"); assert.match(p.html("side"), /1111\.1/); assert.match(p.html("side"), /quick sim/);
 });
+test("auto sim: nothing starts once you have left the guide for another page of the site", async () => {
+  const p = await open("spec=arms", { host: { base: "/guides-app/", data: "data/warrior/" } }), sent = sims(p); p.fire("change", "cond", "area", { value: "Desert" }); p.ctx.document.host.isConnected = false; await new Promise(r => setTimeout(r, 900)); assert.equal(sent.length, 0);
+});
+test("sim runner: a run stopped while the sim downloads leaves no watchdog to fail the next one", async () => {
+  const { readFileSync } = await import("node:fs"), vm = await import("node:vm"); let go; const gate = new Promise(r => { go = r; });
+  const src = readFileSync(new URL("../js/sim_run.js", import.meta.url), "utf8").replace("QUIET = 90000", "QUIET = 300"), ctx = { console, setTimeout, clearTimeout, Promise, navigator: { hardwareConcurrency: 2 }, matchMedia: () => ({ matches: false }), Blob, Uint8Array, Response, DecompressionStream, WebAssembly: { compile: async () => ({}) }, SimCore: { combine: p => p.length } };
+  ctx.Host = { file: x => x }; ctx.fetch = async () => { await gate; return { ok: true, headers: { get: () => null }, body: new Blob([new Uint8Array([0, 1, 2])]).stream() }; };
+  ctx.Worker = class { postMessage(m) { setTimeout(() => this.onmessage({ data: m.module ? { ready: true } : { run: m.run, job: m.job, part: {} } }), m.module ? 1 : 60); } terminate() {} }; ctx.window = ctx; vm.createContext(ctx); vm.runInContext(src, ctx);
+  const first = ctx.SimRun.many([{}], 125, () => {}).catch(e => e.stopped); await new Promise(r => setTimeout(r, 10)); ctx.SimRun.stop(); assert.equal(await first, true); const second = ctx.SimRun.many([{}], 125 * 12, () => {}); go(); assert.deepEqual([...(await second)], [12]);
+});

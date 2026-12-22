@@ -253,3 +253,5 @@ section[data-page] { margin: 0; padding: 0; border: 0; } section + section { mar
 @media (max-width: 860px) { .whyq { padding: 3px 10px; } .srcl { padding: 4px 0; } }
 .tipin > .tipo:first-child { margin: 0; padding: 0; border: 0; }
 @media (max-width: 860px) { .swr.lt > small { display: block; grid-column: 2 / -1; grid-row: 2; } .swr.lt > button { grid-row: 3; grid-column: 2; justify-self: start; } .swr.lt > span:empty { display: none; } }
+@media (min-width: 861px) and (max-width: 1600px) { .tabsbar { gap: 0; } .tabsbar .gap { margin-left: 8px; } .tabsbar button { padding-left: clamp(4px, .75vw, 12px); padding-right: clamp(4px, .75vw, 12px); font-size: clamp(.78rem, 1vw, .95rem); letter-spacing: 0; } }
+@media (min-width: 861px) and (max-width: 1099px) { .tabsbar { flex-wrap: wrap; } .tabsbar button { padding-top: 9px; padding-bottom: 7px; } }

@@ -23,7 +23,7 @@ export async function open(hash = "", { phone = false, data = {}, store = {}, ho
   const document = { body: el(), append() {}, activeElement: null, documentElement: el(), querySelector: get, createElement: () => el({ content: el() }),
     querySelectorAll: s => s === "main > section" ? sections : s === "[data-condbar]" ? bars : s === "dialog[open]" ? [...els.entries()].filter(([k, v]) => /^#(picker|import|about)$/.test(k) && v.open).map(x => x[1]) : [],
     addEventListener: (ev, fn) => { (on[ev] = on[ev] || []).push(fn); } };
-  const ctx = { document, location, console, URLSearchParams, URL, setTimeout, clearTimeout, Promise, JSON, Math, navigator: { clipboard: { writeText: async () => {} } },
+  const ctx = { document, location, console, TextEncoder, TextDecoder, atob, btoa, Uint8Array, URLSearchParams, URL, setTimeout, clearTimeout, Promise, JSON, Math, navigator: { clipboard: { writeText: async () => {} } },
     history: { replaceState: (a, b, url) => { const i = String(url).indexOf("#"); location.hash = i < 0 ? "" : String(url).slice(i); } },
     localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
     CSS: { escape: s => String(s) }, matchMedia: () => ({ matches: phone }), scrollTo() {}, addEventListener() {}, scrollY: 0, innerHeight: 900,

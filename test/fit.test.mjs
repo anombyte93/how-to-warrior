@@ -28,7 +28,7 @@ test("hit curve: baked for every ready-made kit the page sims, on the fight its 
 // ---- the re-pricing (js/fit.js)
 const Fit = need("../js/fit.js"), copy = o => JSON.parse(JSON.stringify(o));
 const hitOf = i => ((I[String(i)] || {}).s || {})[17] / 10 || 0, HIDE = { pvp: true, exalted: true, gone: true, notsim: true, unseen: true };
-const FURY = M.kitOf(G.presets.find(p => p.key === "phase1"), "st").kit, ARMSKIT = G.arms.kits.st.kit;
+const FURY = M.kitOf(G.presets.find(p => p.key === "phase1"), "st").kit, ARMSKIT = Object.assign({}, G.arms.kits.st.kit, { mh: [G.arms.enemy.best.st[""], G.arms.kits.st.kit.mh[1]] });   // as the page wears it against any enemy
 const opts = (key, kit, slot) => M.options(G, I, "st", slot, kit, HIDE, "", key, null).filter(o => typeof o.d === "number" && o.id !== M.id(kit, slot));
 const noHit = (key, kit, slot) => opts(key, kit, slot).filter(o => !hitOf(o.id))[0].id, wear = (kit, slot, i) => { const k = copy(kit); k[slot] = [i, kit[slot][1]]; return k; };
 
@@ -102,15 +102,15 @@ test("slot sim: runs one item at a time on the kit worn, a two-hander taking bot
 test("slot sim page: the button sims the shown items on the kit worn; the list shows those answers until the kit changes", async () => {
   const p = await open("spec=arms"), sent = [], cloak = noHit(Sp.ARMS, ARMSKIT, "back");
   p.ctx.SimRun = { stop() {}, run: async () => ({}), many: async (qs, n) => { sent.push(...qs.map(q => JSON.parse(JSON.stringify(q)))); return qs.map((q, i) => ({ avg: 1000 + (i ? 10 - i : 0), se: 1, sd: 50, n })); } };
-  p.fire("click", "slot", "back"); p.fire("click", "item", String(cloak)); p.fire("click", "slot", "neck"); assert.match(p.html("#picker"), /data-slotsim/); assert.ok(!/Simmed on your gear/.test(p.html("#picker")));
+  p.fire("click", "slot", "back"); p.fire("click", "item", String(cloak)); p.fire("click", "slot", "neck"); assert.match(p.html("#picker"), /data-slotsim/); assert.ok(!/simmed on your gear/i.test(p.html("#picker")));
   p.fire("click", "slotsim", ""); await tick(); assert.ok(sent.length >= 12 && sent.length <= 21, sent.length + " runs: the kit and at most 20 items");
   const base = ids(sent[0]); assert.ok(base.includes(cloak) && base.includes(ARMSKIT.neck[0]), "the first run is the kit worn now, cloak swap and all");
   for (const q of sent.slice(1)) { const d = ids(q).filter((x, n) => x !== base[n]); assert.equal(d.length, 1, "one piece changed"); assert.ok((I[String(d[0])].sl || []).includes("neck"), "and it is a neck"); assert.ok(ids(q).includes(cloak)); }
   assert.equal(new Set(sent.slice(1).map(q => ids(q).join())).size, sent.length - 1, "each item once");
-  const h = p.html("#picker .opts"), t = text(h); assert.equal((h.match(/Simmed on your gear/g) || []).length, sent.length - 1);
+  const h = p.html("#picker .opts"), t = text(h); assert.equal((h.match(/>simmed on your gear</g) || []).length, sent.length - 1);
   // (the page redraws the list inside the open picker; the stand-in document keeps the two apart)
-  assert.match(listOf(h).split("|")[0], / \+9\.0$/, "the best answer leads: " + listOf(h).slice(0, 80)); assert.match(t, /a tie, inside sim noise/);
-  p.fire("click", "close"); p.fire("click", "slot", "wrist"); p.fire("click", "item", String(noHit(Sp.ARMS, ARMSKIT, "wrist"))); p.fire("click", "slot", "neck"); assert.ok(!/Simmed on your gear/.test(p.html("#picker")), "another swap: those answers were for another kit");
+  assert.match(listOf(h).split("|")[0], / \+9\.0$/, "the best answer leads: " + listOf(h).slice(0, 80)); assert.match(h, /data-note='[^']*Simmed on your gear: a tie, inside sim noise/);
+  p.fire("click", "close"); p.fire("click", "slot", "wrist"); p.fire("click", "item", String(noHit(Sp.ARMS, ARMSKIT, "wrist"))); p.fire("click", "slot", "neck"); assert.ok(!/simmed on your gear/i.test(p.html("#picker")), "another swap: those answers were for another kit");
   const tk = await open("spec=prot"); tk.fire("click", "slot", "neck"); assert.ok(!/data-slotsim/.test(tk.html("#picker")), "tank kits are not simmed in the page");
 });
 
@@ -171,7 +171,7 @@ test("review page: slot sim answers made at night are not shown by day when a si
   const p = await open("night=1"), sent = []; p.ctx.SimRun = { stop() {}, run: async () => ({}), many: async (qs, n) => { sent.push(...qs); return qs.map((q, i) => ({ avg: 1000 + (i ? 10 - i : 0), se: 1, sd: 50, n })); } };
   const other = Number(Object.keys(I).find(i => I[i].n === "Gorget of Remorse")); assert.ok(other && !I[String(other)].cond, "control: a plain neck");
   p.fire("click", "slot", "neck"); p.fire("click", "item", String(other)); p.fire("click", "slot", "neck"); p.fire("click", "slotsim", ""); await tick();
-  const h = p.html("#picker .opts"), n = (h.match(/Simmed on your gear/g) || []).length; assert.ok(n >= 10, n + " answers by night"); assert.ok(sent.length > n, "control: the list was simmed");
+  const h = p.html("#picker .opts"), n = (h.match(/>simmed on your gear</g) || []).length; assert.ok(n >= 10, n + " answers by night"); assert.ok(sent.length > n, "control: the list was simmed");
   const cond = listOf(h).split("|").map(r => parseInt(r, 10)).filter(i => (I[String(i)] || {}).cond || (I[String(i)] || {}).set); assert.ok(cond.length, "control: an item of the list reads the conditions or is a set piece");
   p.fire("click", "close"); p.fire("click", "night", "0"); p.fire("click", "slot", "neck"); assert.equal((p.html("#picker").match(/Simmed on your gear/g) || []).length, 0, "by day those answers are gone");
   p.fire("click", "close"); p.fire("click", "night", "1"); p.fire("click", "slot", "neck"); assert.equal((p.html("#picker").match(/Simmed on your gear/g) || []).length, n, "back at night they are the night's answers again");

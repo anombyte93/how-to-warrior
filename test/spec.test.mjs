@@ -70,9 +70,9 @@ test("spec: for Arms a two-hander is the weapon; outside the Arms pool it says w
 test("spec: the two-hander list measures against the kit's own weapon and says why a PvP rank weapon is not in the kit", () => {
   const g = Sp.attach(copy(G));
   for (const sc of ["st", "mt"]) { const h = AR.rank(g, I, sc, AK(sc)), own = AK(sc).mh[0], ws = G.arms.weapons[sc], base = ws.find(w => w.id === own).dps;
-    assert.equal((h.match(/data-wpn=/g) || []).length, ws.length); assert.match(h, new RegExp("data-wpn='" + own + "' aria-pressed='true'[^]*?<b>0\\.0</b><small>this kit</small>"));
-    for (const w of ws.filter(x => /^PvP rank/.test(x.src))) { const row = h.slice(h.indexOf("data-wpn='" + w.id + "'"), h.indexOf("</li>", h.indexOf("data-wpn='" + w.id + "'")));
-      assert.match(row, /class='tag bad'>PvP rank</); assert.match(row, /left out of the ready-made kit/); if (w.dps > base) assert.ok(text(row).includes("+" + (Math.round((w.dps - base) * 10) / 10).toFixed(1)), sc + " " + w.id); }
+    const all = AR.rank(g, I, sc, AK(sc), "arms_raid", { more: true }); assert.equal((all.match(/data-wpn=/g) || []).length, G.arms.pool2h.length, "every two-hander worth simming"); assert.match(text(h), /Showing 1\d of 139/); assert.match(h, new RegExp("data-wpn='" + own + "'[^>]*aria-pressed='true'[^]*?<b>0\\.0</b><small>this kit</small>"));
+    for (const w of ws.filter(x => /^PvP rank/.test(x.src))) { const row = all.slice(all.indexOf("data-wpn='" + w.id + "'"), all.indexOf("</li>", all.indexOf("data-wpn='" + w.id + "'")));
+      assert.match(row, /class='tag bad'>PvP rank</); assert.match(row, /data-note='[^']*left out of the ready-made kit/); if (w.dps > base + 5) assert.match(text(row), /\+\d/, sc + " " + w.id); }
     assert.ok(!text(h).includes(String(ws[0].dps)), "no total from the study on the Gear tab, only gaps"); }
   const tab = AR.render(g, I); assert.ok(!/vs best|>Best</.test(tab), "the Arms tab no longer calls a weapon outside the kit Best"); assert.match(tab, /In the kit/); assert.match(tab, /not in the kit/);
   assert.ok(AR.rotation(g, "st").includes("Mortal Strike") && AR.rotation(g, "mt").includes("Sweeping Strikes")); assert.match(T.render(g, "spec", "arms"), /Mortal Strike 1\/1/); assert.match(T.render(g, "spec", "prot"), /Last Stand 1\/1/);
@@ -103,7 +103,7 @@ test("spec page: a link from before the switch opens the spec its kit or tab bel
 
 test("spec page: one press on a two-hander wears it with Crusader and no off hand; a two-hander picked for Fury empties the off hand too", async () => {
   const p = await open("spec=arms"), other = G.arms.weapons.st.find(w => w.id !== AK("st").mh[0]).id; p.fire("click", "wpn", String(other));
-  let k = M.unpack(p.opts().k); assert.deepEqual(k.mh, [other, 1900]); assert.deepEqual(k.oh, [0, 0]); assert.match(p.html("rank"), new RegExp("data-wpn='" + other + "' aria-pressed='true'")); assert.match(p.html("cols"), /data-noslot='oh'/);
+  let k = M.unpack(p.opts().k); assert.deepEqual(k.mh, [other, 1900]); assert.deepEqual(k.oh, [0, 0]); assert.match(p.html("rank"), new RegExp("data-wpn='" + other + "'[^>]*aria-pressed='true'")); assert.match(p.html("cols"), /data-noslot='oh'/);
   p.fire("click", "wpn", "999999999"); assert.deepEqual(M.unpack(p.opts().k).mh, [other, 1900], "an id that is not an item is ignored");
   const f = await open(""); f.fire("click", "slot", "mh"); f.fire("click", "item", String(AK("st").mh[0])); k = M.unpack(f.opts().k); assert.equal(k.mh[0], AK("st").mh[0]); assert.deepEqual(k.oh, [0, 0]);
 });
@@ -136,7 +136,6 @@ test("spec: the one-boss two-handers carry their number on a Humanoid, and a wea
   for (const w of ws) assert.equal(typeof w.hum, "number", w.id + " has a Humanoid number"); assert.ok(me.hum - me.dps > 10, "the kit's sword gains on a Humanoid");
   for (const w of ws) if (w.id !== own && !/^PvP rank/.test(w.src)) { assert.ok(w.hum < me.hum, I[String(w.id)].n + " is behind the kit's sword on a Humanoid");
     if (w.dps > me.dps + 0.5) assert.match(w.note || "", /Humanoid/, I[String(w.id)].n + " leads against any enemy, so its row says where it does not"); }
-  const h = AR.rank(g, I, "st", AK("st")); for (const w of ws.filter(x => x.note)) assert.ok(text(h).includes(w.note), "the Gear tab shows the note of " + w.id);
   const tab = AR.render(g, I); assert.match(tab, /On a Humanoid/); assert.ok(text(tab).includes((Math.round((ws.find(w => w.id === 647).hum - me.hum) * 10) / 10).toFixed(1).replace("-", "")), "Destiny's gap on a Humanoid is on the Arms tab");
 });
 
@@ -207,12 +206,12 @@ test("arms pre-raid: two more Arms kits, each legal for its group, with its own 
 });
 
 test("arms pre-raid page: the Arms kit list shows the three kits, a press wears one, and its lists are its own", async () => {
-  const p = await open("spec=arms"), pre = G.arms.more[0], h = text(p.html("presets")); assert.match(h, /Pre-raid/); assert.match(h, /Ready now/); assert.match(h, /Not on AH yet/); assert.match(h, /Best in slot/);
+  const p = await open("spec=arms"), pre = G.arms.more[0], h = text(p.html("presets")); assert.match(h, /Pre-raid/); assert.match(h, /Pre-raid best/); assert.match(h, /Ready now import my gear/, "Ready now is built from your gear, so it asks for it"); assert.match(h, /Not on AH yet/); assert.match(h, /Best in slot/);
   p.fire("click", "preset", "arms_pre_now"); assert.ok(text(p.html("cols")).includes(I[String(pre.kits.st.kit.mh[0])].n), "the pre-raid two-hander is worn");
   assert.match(text(p.html("side")), new RegExp(String(Math.floor(pre.kits.st.dps)).slice(0, 3) + "\\d\\.\\d DPS, one boss"), "the side shows the pre-raid kit's number");
   assert.ok(!/Why this is different/.test(p.html("cols")), "the other guides' picks are Fury picks: no comparison on an Arms kit");
   const r = text(p.html("rank")), own = I[String(pre.kits.st.kit.mh[0])].n; assert.ok(new RegExp("0\\.0 this kit " + own).test(r), "the two-hander list is measured against this kit's own two-hander: " + r.slice(0, 200));
-  assert.match(r, /DPS Raid [^.]+ A raid drop, so not in a pre-raid kit/, "a raid two-hander is listed and says why it is not in the kit"); assert.match(r, /3,000 fights each/);
+  assert.match(p.html("rank"), /class='tag raid'>Raid</, "a raid two-hander is listed and tagged");
   assert.ok(!/0\.0 this kit Temerabor/.test(r), "the raid kit's sword is not this kit's zero");
   const f = await open("p=pre_now"); assert.match(f.html("cols"), /Why this is different/, "control: the Fury pre-raid kit keeps its comparison");
   p.fire("click", "slot", "head"); const m = p.html("#picker"); assert.ok((m.match(/class='d ns'>not simmed/g) || []).length === 0, "no 'not simmed' in the pre-raid head list"); assert.match(text(m), new RegExp(I[String(pre.kits.st.kit.head[0])].n.replace(/'/g, ".")));

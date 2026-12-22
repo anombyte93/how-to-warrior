@@ -10,19 +10,28 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 const require = createRequire(import.meta.url), F = n => new URL("../data/" + n + ".json", import.meta.url), raw = n => readFileSync(F(n), "utf8"), J = n => JSON.parse(raw(n));
-const C = require("../js/sim_core.js"), P = require("../js/plan_runs.js"), M = require("../js/model.js"), Cn = require("../js/cond.js"), Sp = require("../js/spec.js");
+const C = require("../js/sim_core.js"), P = require("../js/plan_runs.js"), M = require("../js/model.js"), Cn = require("../js/cond.js"), Sp = require("../js/spec.js"), S = require("../js/setup.js"), AR = require("../js/view_arms.js");
 const g = Sp.attach(J("guide")), sim = J("sim"), items = J("items"), [, , mode, dir, resFile] = process.argv;
 const SIG = JSON.stringify({ t: "arms" }), A = g.arms, pool = new Set(A.pool2h || []), PRESETS = Sp.presets(g, "arms");
 const bake = [], swaps = [], seen = new Set();
 const add = (kit, scene, list) => { for (const j of [{ id: "base", kit, opt: {} }, ...list]) { const key = P.key(kit) + "|" + scene + "|" + j.id + "|" + SIG; if (!seen.has(key)) { seen.add(key); bake.push({ key, kit: j.kit, opt: Object.assign({ scene, spec: "arms" }, j.opt) }); } } };
+// the kit's own number under the conditions bar: each enemy type in each raid's areas, for the four fights, and each boss as its own page asks
+// for it. The kit is the one the page wears there (view_arms.js forEnemy), and the key is the text guide.js sig() gives, so the page finds it.
+const AREAS = ["", ...new Set(g.fights.flatMap(r => r.bosses.map(b => Cn.ofBoss(g, b.key, true).area)))];
+function cond(kit, scene, c) {
+  const set = c.mob ? { cons: {}, buffs: {}, mob: c.mob } : null, cd = Cn.sig(items, { night: true, area: c.area }, [kit], scene), d = {}; if (c.mob) d.m = c.mob; if (cd) d.cd = cd; d.t = "arms";
+  const sg = JSON.stringify(d), key = P.key(kit) + "|" + scene + "|base|" + sg; if (seen.has(key)) return; seen.add(key); bake.push({ key, kit, opt: { scene, spec: "arms", set, night: true, area: c.area } });
+}
 // every item on an Arms kit, one at a time: the pieces the Fury raid kit's own list has (weapons aside), and every two-hander in the Arms pool
 const fury = Object.keys(g.gear.swaps.phase1.st).map(k => k.split("|")).filter(([s]) => s !== "mh" && s !== "oh");
 for (const p of PRESETS) {
   for (const [scene, sc] of [["one", "st"], ["pack", "mt"]]) {
-    const kit = p.kits[sc].kit; if (Cn.reads(items, kit).length) throw new Error(p.key + ": an Arms kit reads the conditions bar: its runs need the bar's own key");
+    const kit = AR.forEnemy(g, items, p.kits[sc].kit, sc, "", p.key); if (Cn.reads(items, kit).time) throw new Error(p.key + ": an Arms kit reads the time of day: its runs need the bar's own key");
     add(kit, scene, []); add(kit, scene === "one" ? "two" : "adds", []); add(kit, scene, P.gains(kit, { spec: "arms" })); add(kit, scene, P.weights(kit, { spec: "arms" }));
     if (p.key !== Sp.ARMS) add(kit, scene === "one" ? "one" : "adds", P.hit(kit, { spec: "arms" }, M.gearStats(g, items, kit).hit));   // the hit curve (the raid kit's came from tools/bake_fit.mjs)
     if (scene === "one") for (const r of g.fights) for (const b of r.bosses) if (sim.bosses[b.key]) add(kit, "boss:" + b.key, []);
+    for (const [m] of S.MOBS) { const k = AR.forEnemy(g, items, p.kits[sc].kit, sc, m, p.key); for (const area of AREAS) for (const sn of scene === "one" ? ["one", "two"] : ["pack", "adds"]) cond(k, sn, { mob: m, area }); }
+    for (const r of g.fights) for (const b of r.bosses) if (sim.bosses[b.key]) { const c = Cn.ofBoss(g, b.key, true), m = Cn.mobKey(c.mob); cond(AR.forEnemy(g, items, p.kits[sc].kit, sc, m, p.key), "boss:" + b.key, { mob: m, area: c.area }); }
   }
   for (const [scene, sc] of [["one", "st"], ["adds", "mt"]]) {
     const kit = p.kits[sc].kit, list = fury.concat([...pool].map(i => ["mh", String(i)]));

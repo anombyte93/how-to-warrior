@@ -149,7 +149,7 @@ test("setups: save per fight, junk dropped, compare lists the swaps, marks list 
 test("kit notes: each ready-made raid slot says why, and the off hand names the Humanoid exception", () => {
   const n = g.kit_notes.phase1.st; assert.ok(Object.keys(n).length >= 14); assert.match(n.oh, /Rumination/); assert.match(n.oh, /Humanoid/);
   const k = pre("phase1").kits; assert.equal(M.id(k.st.kit, "oh"), M.id(k.mt.kit, "oh"));
-  const h = G.columns(g, items, k.st.kit, k.st.kit, {}, n); assert.match(h, /class='kn'/);
+  const h = G.columns(g, items, k.st.kit, k.st.kit, {}, n); assert.ok(!/class='(kn|bootn)'/.test(h), "no reason is printed on the page"); assert.match(h, /data-slot='oh'[^>]*data-note='[^']*Humanoid/); assert.match(h, /class='whyq' data-note='/);
 });
 test("ring picker: the ready-made kit's ring stays listed after you swap it out, whatever the filters hide", () => {
   const k = pre("phase1").kits.st.kit, dj = M.id(k, "finger1"), kit = Object.assign({}, k, { finger1: [278452 in items ? 278452 : M.id(k, "finger2"), 0] });

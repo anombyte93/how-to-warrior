@@ -1,5 +1,5 @@
 // Where items come from (data/loot.json, js/loot.js): every raid item names its boss or says it is not recorded, and a link only ever
-// goes to a boss guide that exists. Hayden, 22 Dec 2026: "it should show what boss its from with a link to the boss guide".
+// goes to a boss guide that exists.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

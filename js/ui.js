@@ -29,7 +29,11 @@
   const fmt = n => n == null ? "-" : (Math.round(n * 10) / 10).toFixed(1);
   const tabs = (group, opts, cur) => "<div class='tabs' role='tablist'>" + opts.map(([k, l]) => "<button type='button' data-opt='" + esc(group) +
     "' data-val='" + esc(k) + "' aria-pressed='" + (k === cur) + "'>" + esc(l) + "</button>").join("") + "</div>";
+  // our own words about a thing, shown by the tooltip under the game's own text (tip.js): one line each, never printed on the page
+  const note = l => { const t = [].concat(l || []).filter(Boolean); return t.length ? " data-note='" + esc(t.join("\n")) + "'" : ""; };
+  // a small mark that opens the same words by mouse, keyboard or a tap
+  const whyBtn = (l, name) => { const n = note(l); return n ? "<button type='button' class='whyq'" + n + " aria-label='" + esc("Why " + (name || "this") + ": " + [].concat(l).filter(Boolean).join(" ")) + "'>why</button>" : ""; };
   const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined;
-  const api = { esc, tip, ic, iconUrl, wh, itemLink, yt, embed, mmss, fmt, tabs, own, YT_RE };
+  const api = { esc, note, whyBtn, tip, ic, iconUrl, wh, itemLink, yt, embed, mmss, fmt, tabs, own, YT_RE };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.GuideUI = api;
 })(typeof window !== "undefined" ? window : globalThis);

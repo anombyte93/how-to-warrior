@@ -16,18 +16,19 @@ function base() {
     get parentElement() { return el(); }, closest() { return null; }, matches() { return false; }, scrollIntoView() {}, remove() {}, append() {}, after() {}, replaceWith() {}, getBoundingClientRect() { return { top: 0, left: 0, right: 0, width: 0, height: 0 }; } });
 }
 // open the page at an address; phone = the narrow layout; data = { name: object } to stand in for a data file
-export async function open(hash = "", { phone = false, data = {}, store = {} } = {}) {
+export async function open(hash = "", { phone = false, data = {}, store = {}, host = null } = {}) {
   const els = new Map(), on = {}, sections = PAGES.map(p => el({ dataset: { page: p }, hidden: true })), bars = sections.filter(s => ["gear", "settings", "fights"].includes(s.dataset.page)).map(s => el({ closest: q => q === "section" ? s : null, page: s.dataset.page }));
   const get = s => { if (!KNOWN.test(s)) return null; if (!els.has(s)) els.set(s, el()); return els.get(s); };
   const location = { hash: hash ? "#" + hash : "", origin: "https://example.test", pathname: "/how-to-warrior/", search: "", reload() {} };
-  const document = { body: el(), activeElement: null, documentElement: el(), querySelector: get, createElement: () => el({ content: el() }),
+  const document = { body: el(), append() {}, activeElement: null, documentElement: el(), querySelector: get, createElement: () => el({ content: el() }),
     querySelectorAll: s => s === "main > section" ? sections : s === "[data-condbar]" ? bars : s === "dialog[open]" ? [...els.entries()].filter(([k, v]) => /^#(picker|import|about)$/.test(k) && v.open).map(x => x[1]) : [],
     addEventListener: (ev, fn) => { (on[ev] = on[ev] || []).push(fn); } };
   const ctx = { document, location, console, URLSearchParams, URL, setTimeout, clearTimeout, Promise, JSON, Math, navigator: { clipboard: { writeText: async () => {} } },
     history: { replaceState: (a, b, url) => { const i = String(url).indexOf("#"); location.hash = i < 0 ? "" : String(url).slice(i); } },
     localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
     CSS: { escape: s => String(s) }, matchMedia: () => ({ matches: phone }), scrollTo() {}, addEventListener() {}, scrollY: 0, innerHeight: 900,
-    fetch: async url => { const m = /^data\/(\w+)\.json$/.exec(url); if (!m) return { ok: false }; return { ok: true, json: async () => (m[1] in data ? JSON.parse(JSON.stringify(data[m[1]])) : JSON.parse(read("data/" + m[1] + ".json"))) }; } };
+    fetch: async url => { const m = (host ? /^\/guides-app\/data\/warrior\/(\w+)\.json$/ : /^data\/(\w+)\.json$/).exec(url); if (!m) return { ok: false }; return { ok: true, json: async () => (m[1] in data ? JSON.parse(JSON.stringify(data[m[1]])) : JSON.parse(read("data/" + m[1] + ".json"))) }; } };
+  if (host) ctx.GuideHost = Object.assign({ root: Object.assign(document, { host: { isConnected: true } }) }, host);
   ctx.window = ctx; vm.createContext(ctx);
   for (const m of read("index.html").matchAll(/<script src="([^"]+)"><\/script>/g)) vm.runInContext(read(m[1]), ctx, { filename: m[1] });
   const html = s => (els.get(s.startsWith("#") ? s : "[data-sec='" + s + "']") || { innerHTML: "" }).innerHTML;

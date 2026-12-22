@@ -3,7 +3,7 @@
 (function (root) {
   "use strict";
   const node = typeof module !== "undefined" && module.exports;
-  const U = node ? require("./ui.js") : root.GuideUI, C = node ? require("./custom.js") : root.GuideCustom, M = node ? require("./model.js") : root.GuideModel, Cn = node ? require("./cond.js") : root.Cond;
+  const U = node ? require("./ui.js") : root.GuideUI, C = node ? require("./custom.js") : root.GuideCustom, M = node ? require("./model.js") : root.GuideModel, Cn = node ? require("./cond.js") : root.Cond, Lo = node ? require("./loot.js") : root.Loot;
   const LEFT = ["head", "neck", "shoulder", "back", "chest", "wrist", "mh", "oh", "ranged"],
     RIGHT = ["hands", "waist", "legs", "feet", "finger1", "finger2", "trinket1", "trinket2"];
   const gold = n => Math.round(n).toLocaleString("en") + "g";
@@ -18,23 +18,29 @@
     return o.join("");
   }
   const enchName = (g, it, en) => { if (!en) return ""; const e = (U.own(g.enchants, String(it.t)) || []).find(x => x.id === en); return e ? e.text || e.name.replace(/^Enchant [^-]+- /, "") : ""; };   // the in-game line, "Strength +8"
-  function slotBtn(g, items, kit, base, s, cond) {
+  function slotBtn(g, items, kit, base, s, cond, why) {
     const [iid, en] = kit[s] || [0, 0], it = items[String(iid)] || {}, changed = M.id(base, s) !== iid;
     if (s === "oh" && !iid && M.twoH(items[String(M.id(kit, "mh"))])) return "<div class='slot none' data-noslot='oh' aria-label='Off hand: none, a two-hander takes both hands'><span class='iw q0'></span><span class='tx'><span class='nm'>Off hand</span><span class='en'>None: a two-hander takes both hands</span></span></div>";
-    return "<button type='button' class='slot" + (changed ? " changed" : "") + (cond ? " cond" : "") + "' data-slot='" + s + "'" + U.tip("item:" + iid + (en ? ":" + en : "")) + " aria-label='" + U.esc(M.LABEL[s] + ": " + (it.n || "empty")) + "'>" +
+    return "<button type='button' class='slot" + (changed ? " changed" : "") + (cond ? " cond" : "") + "' data-slot='" + s + "'" + U.tip("item:" + iid + (en ? ":" + en : "")) + U.note(why) + " aria-label='" + U.esc(M.LABEL[s] + ": " + (it.n || "empty")) + "'>" +
       "<span class='iw q" + (it.q || 0) + "'>" + U.ic(it.i, 52, "") + (it.l ? "<i>" + it.l + "</i>" : "") + "</span>" +
       "<span class='tx'><span class='nm q" + (it.q || 0) + "'>" + U.esc(it.n || M.LABEL[s]) + "</span><span class='en'>" + U.esc(enchName(g, it, en)) + "</span><span class='tg'>" + (it.n ? chips(it) : "") + "</span></span></button>";
   }
   // marks = { slot: key } where our pre-raid pick differs from another guide
   // notes: { slot: one line } why the ready-made kit wears this item (guide.json kit_notes), shown while it is unchanged
   // cond: { slot: true } where the kit was changed for the conditions in the bar; such a slot says so in place of the kit's own note
-  function columns(g, items, kit, base, marks, notes, cond) {
-    const one = s => { const m = U.own(marks || {}, s), cs = !!U.own(cond || {}, s), nt = cs ? "Worn for these conditions." : U.own(notes || {}, s); return "<div class='slotw'>" + slotBtn(g, items, kit, base, s, cs) + (nt ? "<small class='kn'>" + U.esc(nt) + "</small>" : "") + (m ? "<button type='button' class='whyb' data-why='" + U.esc(m) + "' aria-label='Why our " + M.LABEL[s].toLowerCase() + " is different'>Why this is different</button>" : "") + (s === "feet" && (kit.feet || [])[1] === 1887 ? "<small class='bootn'>Run speed instead costs about 4 DPS. Worth it, we think, on fights with a lot of walking.</small>" : "") + "</div>"; };
+  // next: { slot: { id, d } } the runner-up there (model.js nextBest). Every reason is in the tooltip and behind the "why" mark, never a line on the page
+  // (22 Dec: notes are mouseover words, not lines on the page); the line under a slot is where the piece comes from.
+  function columns(g, items, kit, base, marks, notes, cond, next) {
+    const nx = (s, nt) => { const n = U.own(next || {}, s); if (!n || /Next best/.test(nt || "")) return ""; const nm = (items[String(n.id)] || {}).n; return !nm || n.d > 3 ? "" : n.d > -0.5 ? "Next best: " + nm + ", a tie on this kit." : "Next best: " + nm + ", " + U.fmt(-n.d) + " DPS less."; };
+    const one = s => { const m = U.own(marks || {}, s), cs = !!U.own(cond || {}, s), nt = cs ? "Worn for these conditions." : U.own(notes || {}, s), iid = M.id(kit, s);
+      const why = [nt, nx(s, nt), s === "feet" && (kit.feet || [])[1] === 1887 ? "Run speed on the boots instead costs about 4 DPS. Worth it, we think, on fights with a lot of walking." : ""].filter(Boolean);
+      return "<div class='slotw'>" + slotBtn(g, items, kit, base, s, cs, why) + (iid ? "<div class='sl2'>" + Lo.link(g.loot, items, iid) + U.whyBtn(why, "this " + M.LABEL[s].toLowerCase()) + "</div>" : "") + (m ? "<button type='button' class='whyb' data-why='" + U.esc(m) + "' aria-label='Why our " + M.LABEL[s].toLowerCase() + " is different'>Why this is different</button>" : "") + "</div>"; };
     return "<div class='cols'><div class='gmain'><div class='g2'><div class='gcol'>" + LEFT.map(one).join("") + "</div><div class='gcol right'>" + RIGHT.map(one).join("") + "</div></div><div data-sec='why'></div><div data-sec='types'></div></div><aside class='rank' aria-label='Kits'><h3 id='kits'>Our kits <small class='muted'>on one boss</small></h3><div data-sec='presets' class='presets'></div><div data-sec='find'></div><div data-sec='rank'></div></aside></div>";
   }
-  function presets(g, cur, mine, dps, list) {   // dps = { preset key: DPS on one boss in our own sim }; list = the picked spec's kits (all of them when not given)
+  function presets(g, cur, mine, dps, list, sims) {   // mine: gear of yours is in; sims: the picked spec is one our sim plays   // dps = { preset key: DPS on one boss in our own sim }; list = the picked spec's kits (all of them when not given)
     const groups = []; for (const p of list || g.presets) { let x = groups.find(y => y[0] === p.group); if (!x) groups.push(x = [p.group, []]); x[1].push(p); }
-    return (mine ? "<h4>Yours</h4><button type='button' class='pill' data-preset='mine' aria-pressed='" + (cur === "mine") + "'>My gear</button>" : "") +
+    return (mine ? "<h4>Yours</h4><button type='button' class='pill' data-preset='mine' aria-pressed='" + (cur === "mine") + "'>My gear</button><button type='button' class='pill' data-preset='ready' title='The best kit from what you own: worn, bags, bank and mail' aria-pressed='" + (cur === "ready") + "'>Ready now<b><small>from what you own</small></b></button>"
+      : sims ? "<h4>Yours</h4><button type='button' class='pill' data-import title='Import your gear and this builds the best kit from what you own'>Ready now<b><small>import my gear</small></b></button>" : "") +
       groups.map(([n, ps]) => "<h4>" + U.esc(n) + "</h4>" + ps.map(p => "<button type='button' class='pill' data-preset='" + p.key + "' title='" + U.esc(p.note || "") +
         "' aria-pressed='" + (p.key === cur) + "'>" + U.esc(p.label) + "<b>" + (p.same ? "<small>same kit</small>" : n0(p.group === "Tank" ? p.kits.st.tps : U.own(dps || {}, p.key) || p.kits.st.dps) + " <small>" + (p.group === "Tank" ? "threat/s" : "DPS") + "</small>") + "</b></button>").join("")).join("");
   }
@@ -54,8 +60,8 @@
     if (p.group === "Tank") return "<div class='now'><div class='big'><b>" + n0(b.tps) + "</b><small>threat a second</small></div><div class='big two'><b>" + n0(b.ehp) + "</b><small>effective health</small></div><small class='muted'>" + U.esc(p.label) + (dirty ? ", before your swaps" : "") + "</small>" + undo + "</div>";
     // known = this exact kit in our own sim; base = the preset in our own sim, so swaps can be estimated from it
     const k = run || {}, e = M.estimate(g, p, scen, kit, items, k.fit, k.hold), avg = k.known || (k.base ? k.base + e.dps - b.dps : 0), d = k.base ? avg - k.base : 0;
-    if (!avg || !k.known && e.unknown) return "<div class='now'><p class='muted'>Press Simulate to see the DPS of this setup.</p>" + undo + "</div>";
-    return "<div class='now'><div class='big'><b>" + (k.known ? "" : "&asymp;") + avg.toFixed(1) + "</b><small>DPS, " + U.esc(k.fight || "one boss") + "</small></div><small class='muted'>" + (k.known ? (dirty ? "Your swaps" : "<button type='button' class='kitj' data-tokits aria-label='Kit: " + U.esc(p.label) + ". Show all kits'>" + U.esc(p.label) + "</button>") + ", already simmed" : "Estimate for your swaps. Press Simulate.") + "</small>" +
+    if (!avg || !k.known && e.unknown) return "<div class='now'><p class='muted' role='status'>" + (k.auto === "run" ? "Working out the DPS for these choices..." : "Press Simulate to see the DPS of this setup.") + "</p>" + undo + "</div>";
+    return "<div class='now'><div class='big'><b>" + (k.known ? "" : "&asymp;") + avg.toFixed(1) + "</b><small>DPS, " + U.esc(k.fight || "one boss") + "</small></div><small class='muted'>" + (k.known ? (dirty ? "Your swaps" : "<button type='button' class='kitj' data-tokits aria-label='Kit: " + U.esc(p.label) + ". Show all kits'>" + U.esc(p.label) + "</button>") + (k.quick ? ", quick sim, &plusmn;" + U.fmt(k.quick) : ", already simmed") : k.auto === "run" ? "Estimate for your swaps. The sim is on its way." : "Estimate for your swaps. Press Simulate.") + "</small>" +
       (dirty && Math.abs(d) > 0.05 ? "<span class='ref " + (d > 0 ? "up" : "down") + "'>" + (d >= 0 ? "+" : "&minus;") + Math.abs(d).toFixed(1) + " vs " + U.esc(p.label) + "</span>" : "") + undo + "</div>";
   }
   function stats(g, items, p, scen, kit, shut, plain) {   // plain: no "Biggest upgrades" (they are toward the Fury raid kit)
@@ -80,10 +86,12 @@
   function row(g, items, o, cur, kind, alive, cond) {
     if (kind === "ench") return "<li><button type='button' class='opt' data-ench='" + o.id + "'" + U.tip(o.on ? "item:" + o.on + ":" + o.id : "") + " aria-pressed='" + (o.id === cur) + "'>" + U.ic(o.icon, 40, "") + "<span class='tx'><span class='nm q2'>" + U.esc(o.text || o.name) +
       "</span><span class='src'>" + U.esc([o.text && o.text !== o.name ? o.name : "", o.source || ""].filter(Boolean).join(", ")) + "</span></span>" + (o.id === cur ? "<span class='d'>worn</span>" : o.d === null ? "<span class='d'></span>" : sg(o.d)) + "</button></li>";
-    const it = items[String(o.id)];
-    return "<li><button type='button' class='opt' data-item='" + o.id + "'" + U.tip("item:" + o.id) + " aria-pressed='" + (o.id === cur) + "'><span class='iw q" + (it.q || 0) + "'>" + U.ic(it.i, 40, "") + (it.l ? "<i>" + it.l + "</i>" : "") +
-      "</span><span class='tx'><span class='nm q" + (it.q || 0) + "'>" + U.esc(it.n) + "</span><span class='src'>" + U.esc(it.src || (o.why ? "" : "source not known")) + "</span>" + (o.pre ? "<span class='why pre'>The ready-made kit's pick</span>" : "") + (o.how === "exact" ? "<span class='why exact'>Simmed on your gear" + (Math.abs(o.d) <= (o.e || 0) ? ": a tie, inside sim noise" : "") + "</span>" : "") + (it.pm ? "<span class='why'>Its proc is not simmed: " + U.esc(it.pm) + "</span>" : "") + Cn.lines(it, cond, M.SLOTS.some(s => M.id(M.kitOf(M.preset(g, "phase1"), "st").kit, s) === o.id)).map(l => "<span class='why cond" + (l.met === true ? " met" : l.met === false ? " not" : "") + "'>" + U.esc(l.text) + "</span>").join("") + (o.why ? "<span class='why'>Not simmed: " + U.esc(o.why) + "</span>" : o.how === "general" ? "<span class='why'>From the general sim, not this kit's own</span>" : "") + "<span class='tg'>" + chips(it) + "</span></span>" +
-      (o.id === cur ? "<span class='d'>worn</span>" : o.d === null ? "<span class='d ns'>" + (o.day !== undefined ? "sim to see" : "not simmed") + "</span>" : Array.isArray(o.d) ? "<span class='d two'>" + sg(o.d[1], "eff. health") + sg(o.d[0], "threat") + "</span>" : dps(o, alive)) + "</button></li>";
+    const it = items[String(o.id)], conds = Cn.lines(it, cond, M.SLOTS.some(s => M.id(M.kitOf(M.preset(g, "phase1"), "st").kit, s) === o.id));
+    const why = [o.pre ? "The ready-made kit's pick." : "", o.how === "exact" ? "Simmed on your gear" + (Math.abs(o.d) <= (o.e || 0) ? ": a tie, inside sim noise." : ".") : "", it.pm ? "Its proc is not simmed: " + it.pm : "", ...conds.map(l => l.text), o.why ? "Not simmed: " + o.why : o.how === "general" ? "This number is from the general sim, not this kit's own." : ""].filter(Boolean);
+    const marks = (o.pre ? "<span class='tag gold'>our pick</span>" : "") + (o.how === "exact" ? "<span class='tag ok'>simmed on your gear</span>" : "") + (it.pm ? "<span class='tag bad'>proc not simmed</span>" : "") + conds.map(l => "<span class='tag cd" + (l.met === true ? " ok'>works here" : l.met === false ? " bad'>not here" : "'>depends on the fight") + "</span>").join("");
+    return "<li><button type='button' class='opt' data-item='" + o.id + "'" + U.tip("item:" + o.id) + U.note(why) + " aria-pressed='" + (o.id === cur) + "'><span class='iw q" + (it.q || 0) + "'>" + U.ic(it.i, 40, "") + (it.l ? "<i>" + it.l + "</i>" : "") +
+      "</span><span class='tx'><span class='nm q" + (it.q || 0) + "'>" + U.esc(it.n) + "</span>" + (g.loot && !(Lo.of(g.loot, items, o.id)[0] || {}).boss ? "<span class='src'>" + U.esc(Lo.of(g.loot, items, o.id)[0].text) + "</span>" : g.loot ? "" : "<span class='src'>" + U.esc(it.src || "source not known") + "</span>") + "<span class='tg'>" + marks + chips(it) + "</span></span>" +
+      (o.id === cur ? "<span class='d'>worn</span>" : o.d === null ? "<span class='d ns'>" + (o.day !== undefined ? "sim to see" : "not simmed") + "</span>" : Array.isArray(o.d) ? "<span class='d two'>" + sg(o.d[1], "eff. health") + sg(o.d[0], "threat") + "</span>" : dps(o, alive)) + "</button>" + ((Lo.of(g.loot || {}, items, o.id)[0] || {}).boss ? Lo.link(g.loot, items, o.id) : "") + "</li>";
   }
   // the most DPS against the pick within 3 DPS of it that gives the most health, when that is 150 health or more
   function costly(items, os) {

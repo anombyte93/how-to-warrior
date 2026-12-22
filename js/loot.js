@@ -34,6 +34,12 @@
     const out = []; for (const [id, ss] of Object.entries((L || {}).items || {})) for (const s of ss) { const x = line(L, s); if (x.boss === key) { out.push({ id: Number(id), pct: typeof x.pct === "number" ? x.pct : null, who: x.who || "" }); break; } }
     return out;
   }
-  const api = { of, byBoss, line };
+  // the first way to get it, on the page: a press on a raid boss opens its guide. all = every way, for the tooltip
+  function link(L, items, id) {
+    if (!L || !id) return ""; const l = of(L, items, id), x = l[0], more = l.length > 1 ? " <i>+" + (l.length - 1) + " more</i>" : "";
+    return x.boss ? "<button type='button' class='srcl' data-goboss='" + U.esc(x.boss) + "' title='Open the boss guide'>" + U.esc(x.text) + more + "</button>" : "<small class='srct'>" + U.esc(x.text) + more + "</small>";
+  }
+  const all = (L, items, id) => L ? of(L, items, id).slice(0, 6).map(x => x.text) : [];
+  const api = { of, byBoss, line, link, all };
   if (node) module.exports = api; else root.Loot = api;
 })(typeof window !== "undefined" ? window : globalThis);

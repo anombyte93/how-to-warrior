@@ -3,7 +3,7 @@
 (function (root) {
   "use strict";
   const node = typeof module !== "undefined" && module.exports;
-  const U = node ? require("./ui.js") : root.GuideUI, M = node ? require("./model.js") : root.GuideModel;
+  const U = node ? require("./ui.js") : root.GuideUI, M = node ? require("./model.js") : root.GuideModel, Lo = node ? require("./loot.js") : root.Loot;
   const SLOTS = ["head", "neck", "shoulder", "back", "chest", "wrist", "hands", "waist", "legs", "feet", "finger1", "finger2", "trinket1", "trinket2", "mh", "ranged"];
   const LABEL = { head: "Head", neck: "Neck", shoulder: "Shoulders", back: "Back", chest: "Chest", wrist: "Wrists", hands: "Hands", waist: "Waist", legs: "Legs",
     feet: "Feet", finger1: "Ring", finger2: "Ring", trinket1: "Trinket", trinket2: "Trinket", mh: "Two-hander", ranged: "Ranged" };
@@ -51,31 +51,67 @@
         (num(dw) ? "<tr><td>Two one-handers instead (Arms talents)</td><td><small>" + U.esc(a.dual_wield_note || "") + "</small></td><td>" + vs(dw) + "</td>" + (hum ? "<td></td>" : "") + "</tr>" : "") +
         "</tbody></table>"; }).join("");
   }
-  // Gear tab, beside the kit: the two-handers for the fight on screen, best first, one press wears it (Crusader stays on)
-  // key: the ready-made kit worn. The raid kit's list is guide.json "arms".weapons (20,000 fights x 2 each); any other Arms kit with an
-  // item list of its own (a pre-raid kit) reads its two-handers from that list, measured on that kit.
-  function rankOwn(g, items, sc, kit, t) {
-    const a = U.own(g, "arms"), worn = M.id(kit, "mh"), it = id => items[String(id)] || {}, rows = (a.pool2h || []).filter(i => typeof t["mh|" + i] === "number").map(i => ({ id: i, d: t["mh|" + i] })).sort((x, y) => y.d - x.d);
-    const zero = rows.find(r => r.d === 0 && (U.own(g.presets.find(p => U.own(U.own(g.gear.swaps || {}, p.key) || {}, sc) === t) || {}, "kits") || {})[sc].kit.mh[0] === r.id), top = rows.filter((r, i) => i < 12 || r === zero || r.id === worn);
-    const why = r => { const x = it(r.id); return x.k === "pvp" ? "A PvP rank reward: left out of the ready-made kits" : x.k === "raid" || x.k === "token" ? "A raid drop, so not in a pre-raid kit. " + (x.src || "") : x.src || ""; };
-    return "<h3>Two-handers <small class='muted'>" + FIGHT[sc].toLowerCase() + "</small></h3><p class='muted wnote'>Against this kit's own two-hander, nothing else changed, 3,000 fights each. Press one to wear it.</p><ol class='ladder wpl twoh'>" +
-      top.map((r, i) => { const me = r === zero, d = r.d;
-        return "<li><button type='button' class='rk" + (i ? "" : " first") + "' data-wpn='" + Number(r.id) + "' aria-pressed='" + (r.id === worn) + "'><span class='no'>" + (rows.indexOf(r) + 1) + "</span><span class='rd'><b>" +
-          (me ? "0.0" : "<span class='" + (d > 0.5 ? "up" : d < -0.5 ? "down" : "") + "'>" + (d > 0 ? "+" : d < 0 ? "&minus;" : "") + U.fmt(Math.abs(d)) + "</span>") + "</b><small>" + (me ? "this kit" : "DPS") + "</small></span><span class='ri'>" +
-          "<span class='ics'><span class='iw q" + (it(r.id).q || 0) + "'" + U.tip("item:" + r.id) + ">" + U.ic(it(r.id).i, 28, it(r.id).n || "") + "</span>" + (it(r.id).k === "pvp" ? "<span class='tag bad'>PvP rank</span>" : it(r.id).k === "raid" ? "<span class='tag'>Raid</span>" : "") + "</span><span class='wn'>" + U.esc(it(r.id).n || r.id) + "</span>" +
-          "<small class='wpn'>" + U.esc(why(r)) + "</small></span></button></li>"; }).join("") + "</ol>";
+  // ---- the two-handers and the enemy picked (guide.json "arms".enemy, tools/bake_enemy.mjs): all of the Arms pool on the Arms raid kit, against
+  // any enemy and each enemy type. A creature family ("Orc") has no weapon of its own, so it reads the any-enemy numbers.
+  const FOE = { MobTypeBeast: "a Beast", MobTypeDemon: "a Demon", MobTypeDragonkin: "a Dragonkin", MobTypeElemental: "an Elemental", MobTypeGiant: "a Giant", MobTypeHumanoid: "a Humanoid", MobTypeMechanical: "a Mechanical", MobTypeUndead: "an Undead" };
+  const foe = m => FOE[m] ? m : "", against = m => "against " + (FOE[m] || "any enemy"), scenOf = s => s === "mt" ? "mt" : "st";
+  const enemy = (g, sc, m) => { const E = U.own(U.own(g, "arms") || {}, "enemy"); return E && U.own(U.own(E.rows || {}, sc) || {}, foe(m)) || null; };
+  const noiseOf = (g, sc) => { const E = U.own(U.own(g, "arms") || {}, "enemy"); return E && num((E.noise || {})[sc]) ? E.noise[sc] : 2; };
+  const isPvp = it => it.k === "pvp", unseen = it => it.k === "unseen" || !!(it.ah && !it.ah.seen);
+  // each two-hander's DPS in this fight. A pre-raid kit has a run of its own (gear.swaps); how the enemy moves a weapon comes from the raid kit's
+  function values(g, sc, mob, key) {
+    const now = enemy(g, sc, mob), any = enemy(g, sc, ""), t = key && key !== "arms_raid" && (g.presets || []).some(p => p.key === key && p.spec === "arms") ? U.own(U.own(g.gear.swaps || {}, key) || {}, sc) : null;
+    if (t) return i => { const v = t["mh|" + i]; return num(v) ? v + (now && any && num(now[i]) ? now[i] - any[i] : 0) : null; };
+    if (now) return i => num(now[i]) ? now[i] : null; const l = U.own(U.own(U.own(g, "arms") || {}, "weapons") || {}, sc) || []; return i => { const w = l.find(x => x.id === i); return w ? w.dps : null; };
   }
-  function rank(g, items, scen, kit, key) {
-    const a = g && U.own(g, "arms"), sc = scen === "mt" ? "mt" : "st", ws = a && U.own(a.weapons || {}, sc) || []; if (!ws.length) return "<h3>Two-handers</h3><p class='muted'>Not simmed yet.</p>";
-    const t = key && key !== "arms_raid" && (g.presets || []).some(p => p.key === key && p.spec === "arms") ? U.own(U.own(g.gear.swaps || {}, key) || {}, sc) : null; if (t) return rankOwn(g, items, sc, kit, t);
-    const own = ownOf(a, sc), base = baseOf(a, sc), worn = M.id(kit, "mh"), it = id => items[String(id)] || {}, dw = U.own(a.dual_wield || {}, sc);
-    return "<h3>Two-handers <small class='muted'>" + FIGHT[sc].toLowerCase() + "</small></h3><p class='muted wnote'>Against this kit's own two-hander, nothing else changed. Press one to wear it.</p><ol class='ladder wpl twoh'>" +
-      ws.map((w, i) => { const d = base === null ? null : w.dps - base, me = w.id === own;
-        return "<li><button type='button' class='rk" + (i ? "" : " first") + "' data-wpn='" + Number(w.id) + "' aria-pressed='" + (w.id === worn) + "'><span class='no'>" + (i + 1) + "</span><span class='rd'><b>" +
-          (me ? "0.0" : d === null ? "-" : "<span class='" + (d > 0.5 ? "up" : d < -0.5 ? "down" : "") + "'>" + (d > 0 ? "+" : d < 0 ? "&minus;" : "") + U.fmt(Math.abs(d)) + "</span>") + "</b><small>" + (me ? "this kit" : "DPS") + "</small></span><span class='ri'>" +
-          "<span class='ics'><span class='iw q" + (it(w.id).q || 0) + "'" + U.tip("item:" + w.id) + ">" + U.ic(it(w.id).i, 28, it(w.id).n || "") + "</span>" + (pvp(w) ? "<span class='tag bad'>PvP rank</span>" : "") + "</span><span class='wn'>" + U.esc(it(w.id).n || w.id) + "</span>" +
-          "<small class='wpn'>" + U.esc(pvp(w) ? "A rank 14 reward: better, and left out of the ready-made kit like every PvP rank weapon" : w.note || w.src || "") + "</small></span></button></li>"; }).join("") + "</ol>" +
-      "<p class='muted wc'>" + U.esc(a.weapons_note || "") + (num(dw) && base !== null ? " Two one-handers with Arms talents: " + U.fmt(Math.abs(dw - base)) + " DPS " + (dw < base ? "less" : "more") + "." : "") + "</p>";
+  // the two-hander a ready-made kit should hold here. The raid kit takes the best one that is not a PvP rank reward or an unseen craft; a pre-raid
+  // kit also leaves raid drops, and changes its own weapon only for a gap over the sim's noise
+  function best2h(g, items, scen, mob, key, own) {
+    const sc = scenOf(scen), A = U.own(g, "arms") || {}, pre = key && key !== "arms_raid", v = values(g, sc, mob, key); if (!A.enemy) return own;
+    if (!pre) return U.own(U.own(A.enemy.best || {}, sc) || {}, foe(mob)) || own;
+    let top = own; for (const i of A.pool2h || []) { const it = items[String(i)] || {}; if (isPvp(it) || unseen(it) || it.k === "raid" || it.k === "crafted" || v(i) === null) continue; if (v(i) > v(top) + (top === own ? noiseOf(g, sc) : 0)) top = i; } return top;
+  }
+  // a ready-made Arms kit as worn against this enemy: the same kit, with that two-hander (the weapon enchant stays on)
+  function forEnemy(g, items, kit, scen, mob, key) { const own = M.id(kit, "mh"), b = best2h(g, items, scen, mob, key, own); if (!b || b === own) return kit; const k = M.copy(kit); k.mh = [b, (kit.mh || [0, 0])[1]]; k.oh = [0, 0]; return k; }
+  // every two-hander, best first, against the one `own` (the kit's, or the one you wear): [{ id, d, no, tie, me, pvp, raid, owned }]
+  function weaponRows(g, items, o) {
+    const sc = scenOf(o.scen), v = values(g, sc, o.mob, o.key), noise = noiseOf(g, sc), pool = (U.own(g, "arms") || {}).pool2h || [], all = pool.map(id => ({ id, v: v(id) })).filter(x => x.v !== null).sort((x, y) => y.v - x.v); if (!all.length) return [];
+    const ref = all.find(x => x.id === o.own) || all[0]; return all.map((x, i) => { const it = items[String(x.id)] || {}, d = Math.round((x.v - ref.v) * 10) / 10, me = x.id === ref.id; return { id: x.id, d, no: i + 1, me, tie: !me && Math.abs(d) <= noise, pvp: isPvp(it), raid: it.k === "raid" || it.k === "token", owned: !!(o.owned && o.owned.has(x.id)) }; });
+  }
+  // the enemies a two-hander gains on: its number there against any enemy, beside what the middle weapon of the list does (a type changes them all a little)
+  function likes(g, sc, id) {
+    const any = enemy(g, sc, ""); if (!any || !num(any[id])) return []; const pool = Object.keys(any), out = [];
+    for (const m of Object.keys(FOE)) { const e = enemy(g, sc, m); if (!e || !num(e[id])) continue; const ds = pool.filter(i => num(e[i])).map(i => e[i] - any[i]).sort((x, y) => x - y), d = Math.round(e[id] - any[id] - ds[ds.length >> 1]); if (d >= 8) out.push([m, d]); }
+    return out.sort((x, y) => y[1] - x[1]);
+  }
+  const nameOf = (items, i) => (items[String(i)] || {}).n || "item " + i;
+  // why the kit holds this two-hander: the runner-up here, and the enemies another one is better against
+  function whyWeapon(g, items, scen, mob, key, own) {
+    const sc = scenOf(scen), A = U.own(g, "arms") || {}; if (!A.enemy) return [];
+    const ok = r => !r.pvp && !unseen(items[String(r.id)] || {}) && (key === "arms_raid" || !key || !r.raid && (items[String(r.id)] || {}).k !== "crafted"), l = weaponRows(g, items, { scen, mob, key, own }), next = l.find(r => ok(r) && !r.me), out = [];
+    if (next) out.push("Best two-hander found " + against(mob) + ": " + (next.tie ? "a tie with " + nameOf(items, next.id) + " (" + U.fmt(Math.abs(next.d)) + " DPS apart)." : next.d < 0 ? U.fmt(-next.d) + " DPS over " + nameOf(items, next.id) + "." : nameOf(items, next.id) + " reads " + U.fmt(next.d) + " higher alone."));
+    const by = {}; for (const m of ["", ...Object.keys(FOE)]) { if (m === foe(mob)) continue; const b = best2h(g, items, scen, m, key, own); if (b === own) continue; const r = weaponRows(g, items, { scen, mob: m, key, own }).find(x => x.id === b); if (r && !r.tie && r.d > 0) (by[b] = by[b] || []).push([m, r.d]); }
+    for (const [b, ms] of Object.entries(by)) out.push("Hold " + nameOf(items, b) + " " + ms.map(([m, d]) => against(m) + " (+" + U.fmt(d) + ")").join(", ") + "."); const p = l.find(r => r.pvp && r.d > noiseOf(g, sc)); if (p) out.push(nameOf(items, p.id) + " is " + U.fmt(p.d) + " DPS better, but it is a PvP rank reward, and the ready-made kits leave those out."); return out;
+  }
+  // the line over the gear: which two-hander this enemy asks for
+  function enemyLine(g, items, scen, mob, own) { const r = foe(mob) && weaponRows(g, items, { scen, mob, own }).find(x => !x.me && !x.pvp && !unseen(items[String(x.id)] || {})); return !r ? "" : "<b>" + against(mob).replace(/^a/, "A") + ":</b> hold " + U.esc(nameOf(items, own)) + (r.tie ? ", level with " : r.d < 0 ? ", <b class='up'>+" + U.fmt(-r.d) + " DPS</b> over " : ", close to ") + U.esc(nameOf(items, r.id)) + "."; }
+  // Gear tab, beside the kit: all of them, twelve at first; a search and three filters; one press wears it (the weapon enchant stays on)
+  const TWOF = [["raid", "Raid"], ["pvp", "PvP rank"], ["owned", "Only mine"]], FIRST2 = 12;
+  function twoList(g, items, o) {
+    const rows = weaponRows(g, items, o), q = String(o.q || "").trim().toLowerCase(), f = o.filter || {}, it = id => items[String(id)] || {}; if (!rows.length) return "<p class='muted'>Not simmed yet.</p>";
+    const hit = rows.filter(r => (!q || nameOf(items, r.id).toLowerCase().includes(q)) && !(f.raid && r.raid) && !(f.pvp && r.pvp) && !(f.owned && !r.owned)), top = o.more || q ? hit : hit.filter((r, i) => i < FIRST2 || r.me || r.id === o.worn);
+    const li = r => { const why = [r.pvp ? "A PvP rank reward: left out of the ready-made kits." : "", r.tie ? "Inside the sim's noise (" + U.fmt(noiseOf(g, scenOf(o.scen))) + " DPS): call it a tie." : "", ...likes(g, scenOf(o.scen), r.id).map(([m, d]) => "Worth about " + d + " DPS more " + against(m) + ".")].filter(Boolean);
+      return "<li><button type='button' class='rk" + (r.no === 1 ? " first" : "") + "' data-wpn='" + Number(r.id) + "'" + U.tip("item:" + r.id) + U.note(why) + " aria-pressed='" + (r.id === o.worn) + "'><span class='no'>" + r.no + "</span><span class='rd'><b>" + (r.me ? "0.0" : r.tie ? "<span class='tie'>tie</span>" : "<span class='" + (r.d > 0 ? "up" : "down") + "'>" + (r.d > 0 ? "+" : "&minus;") + U.fmt(Math.abs(r.d)) + "</span>") + "</b><small>" + (r.me ? o.yours ? "yours" : "this kit" : r.tie ? (r.d > 0 ? "+" : r.d < 0 ? "&minus;" : "") + U.fmt(Math.abs(r.d)) : "DPS") + "</small></span><span class='ri'>" +
+        "<span class='ics'><span class='iw q" + (it(r.id).q || 0) + "'>" + U.ic(it(r.id).i, 28, "") + "</span>" + (r.pvp ? "<span class='tag bad'>PvP rank</span>" : r.raid ? "<span class='tag raid'>Raid</span>" : "") + (r.owned ? "<span class='tag ok'>yours</span>" : "") + "</span><span class='wn'>" + U.esc(nameOf(items, r.id)) + "</span></span></button>" + Lo.link(g.loot, items, r.id) + "</li>"; };
+    return "<ol class='ladder wpl twoh'>" + top.map(li).join("") + "</ol><p class='muted wc'>" + (hit.length ? (top.length < hit.length ? "Showing " + top.length + " of " + hit.length + ". <button type='button' class='lnk' data-twomore>Show all " + hit.length + "</button>" : hit.length + " of " + rows.length + " two-handers.") : "None of the " + rows.length + " two-handers match.") + "</p>";
+  }
+  function rank(g, items, scen, kit, key, o) {   // o = { mob, own: the kit's own two-hander here, owned: Set, q, more, filter, yours }
+    const x = o || {}, sc = scenOf(scen), A = U.own(g, "arms"); if (!A) return "<h3>Two-handers</h3><p class='muted'>Not simmed yet.</p>"; const left = Object.keys(items).filter(i => M.twoH(items[i])).length - (A.pool2h || []).length;
+    const own = x.own || M.id(kit, "mh"), f = x.filter || {}, dw = U.own(A.dual_wield || {}, sc), base = foe(x.mob) || key && key !== "arms_raid" ? null : values(g, sc, "", key)(own);
+    return "<h3>Two-handers <small class='muted'>" + FIGHT[sc].toLowerCase() + ", " + against(x.mob) + "</small></h3><p class='muted wnote'>Every one worth simming, against " + (x.yours ? "yours" : "this kit's own") + ", nothing else changed. Press one to wear it.</p>" +
+      "<div class='twof'><input type='search' data-twoq placeholder='Find a two-hander' aria-label='Find a two-hander' value='" + U.esc(x.q || "") + "'>" + TWOF.filter(t => t[0] !== "owned" || x.owned).map(([k, l]) => "<button type='button' class='fchip' data-twof='" + k + "' aria-pressed='" + (k === "owned" ? !!f.owned : !f[k]) + "'>" + l + "</button>").join("") + "</div>" +
+      "<div data-sec='twolist'>" + twoList(g, items, { scen, mob: x.mob, key, own, worn: M.id(kit, "mh"), owned: x.owned, q: x.q, more: x.more, filter: f, yours: x.yours }) + "</div>" +
+      "<p class='muted wc'>" + left + " more two-handers are left out: low item level or quality, or no known source." + (num(dw) && num(base) ? " Two one-handers with Arms talents: " + U.fmt(Math.abs(dw - base)) + " DPS " + (dw < base ? "less" : "more") + "." : "") + "</p>";
   }
   // the rotation as the sim plays it: the pull, then the first line that is ready
   function rotation(g, mode) {
@@ -161,6 +197,6 @@
       "<h3>Two-handers, best first</h3><p class='muted'>" + U.esc(a.weapons_note || "") + "</p>" + weapons(a, items) + (a.temerabor ? "<p class='muted'>" + U.esc(a.temerabor) + "</p>" : "") +
       "<div class='gcs'>" + label(a.meta) + "</div>";
   }
-  const api = { render, rank, rotation, guide, learn, mistakes, logs, STEPS };
+  const api = { render, rank, twoList, weaponRows, best2h, forEnemy, whyWeapon, enemyLine, likes, rotation, guide, learn, mistakes, logs, STEPS };
   if (node) module.exports = api; else root.ViewArms = api;
 })(typeof window !== "undefined" ? window : globalThis);

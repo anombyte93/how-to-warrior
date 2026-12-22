@@ -135,7 +135,7 @@
     let j;
     try { j = JSON.parse(text); } catch (e) { return { ok: false, why: BAD }; }
     // the wowsims addon export (WowSimsExporter, ChaseScore): { class, race, talents, gear: { items: [17 rows] }, chasescore: { owned } }
-    if (j && j.gear && Array.isArray(j.gear.items) && !j.player) j = { player: { class: /warrior/i.test(j.class || "warrior") ? "ClassWarrior" : "Class" + (j.class || ""), dpsWarrior: {}, talentsString: j.talents || "",
+    if (j && j.gear && Array.isArray(j.gear.items) && !j.player) j = { player: { class: /warrior/i.test(j.class || "warrior") ? "ClassWarrior" : "Class" + String(j.class || "").charAt(0).toUpperCase() + String(j.class || "").slice(1).toLowerCase(), dpsWarrior: {}, talentsString: j.talents || "",
       equipment: { items: j.gear.items.map(x => x || {}) }, race: j.race || "" }, chasescore: j.chasescore };
     const p = j && (j.player || j.settings && j.settings.player);
     if (!p || !p.equipment) return { ok: false, why: BAD };
@@ -143,10 +143,14 @@
     const classId = { ClassWarrior: 1, ClassPaladin: 2, ClassHunter: 3, ClassRogue: 4, ClassPriest: 5, ClassShaman: 7, ClassMage: 8, ClassWarlock: 9, ClassDruid: 11 }[p.class] || 0;
     const specField = Object.values(SPECS).find(k => k in p) || "";
     const className = CLASSES[classId] || "Unknown class";
+    // a save made while the game was closing has no worn gear in it (ChaseScore before 22 Dec 2026): taking it would throw your last good gear away
+    if (!SLOTS.some(s => kit[s][0])) return { ok: false, why: "This export has no worn gear. In game type /reload, or /cs export, then import again." };
+    if (classId !== 1 && (classId || p.class)) return { ok: false, why: "This export is for a " + className + ". This page plays Warriors so far." };
+    const ownedRows = ((j.chasescore || {}).owned || []).map(x => typeof x === "object" && x ? { id: Number(x.id) || 0, enchant: Number(x.enchant) || 0, where: String(x.where || "") } : { id: Number(x) || 0, enchant: 0, where: "" }).filter(x => x.id);
     const owned = ((j.chasescore || {}).owned || []).map(x => Number(typeof x === "object" ? x.id : x)).filter(Boolean);
     const rc = String(p.race || "").replace(/^Race/, "").toLowerCase(), race = { tauren: "Tauren", orc: "Orc", troll: "Troll", undead: "Undead", scourge: "Undead" }[rc] || "";
     const tal = /^[0-5]{1,25}(-[0-5]{0,25}){0,2}$/.test(p.talentsString || "") && /[1-5]/.test(p.talentsString) ? p.talentsString : "";   // a wowsims talents string, three trees
-    return { ok: true, json: j, kit, owned, race, tal, suffix: (p.equipment.items || []).some(x => x && x.randomSuffix), talents: p.talentsString || "", className, specField,
+    return { ok: true, json: j, kit, owned, ownedRows, race, tal, suffix: (p.equipment.items || []).some(x => x && x.randomSuffix), talents: p.talentsString || "", className, specField,
       note: classId === 1 && specField === "dpsWarrior" ? "" : "This export is for a " + className + ". The guide is for Fury Warriors." };
   }
 
